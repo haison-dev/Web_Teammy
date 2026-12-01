@@ -75,18 +75,25 @@ public sealed class ChatSessionMessageService(IChatRepository repo, IGroupReadOn
         await repo.MarkSessionReadAsync(sessionId, currentUserId, messageId, ct);
     }
 
+    public async Task EnsureCanAccessAsync(Guid sessionId, Guid currentUserId, CancellationToken ct)
+    {
+        var info = await repo.GetSessionInfoAsync(sessionId, ct) ?? throw new NotFoundException("Không tìm thấy phiên trò chuyện.");
+        await EnsureAccessAsync(sessionId, info, currentUserId, ct);
+    }
+
     private async Task EnsureAccessAsync(Guid sessionId, (string Type, Guid? GroupId) info, Guid currentUserId, CancellationToken ct)
     {
         if (info.Type == "group")
         {
-            if (!info.GroupId.HasValue || !await groupQueries.IsActiveMemberAsync(info.GroupId.Value, currentUserId, ct))
-                throw new ForbiddenException("Chỉ thành viên mới được thực hiện.");
+            // Trò chuyện nhóm mở cho thành viên và mentor, giống API trò chuyện của nhóm.
+            if (!info.GroupId.HasValue
+                || (!await groupQueries.IsActiveMemberAsync(info.GroupId.Value, currentUserId, ct)
+                    && !await groupQueries.IsMentorAsync(info.GroupId.Value, currentUserId, ct)))
+                throw new ForbiddenException("Chỉ thành viên hoặc mentor của nhóm mới được tham gia trò chuyện.");
         }
-        else
+        else if (!await repo.IsParticipantAsync(sessionId, currentUserId, ct))
         {
-            var isParticipant = await repo.IsParticipantAsync(sessionId, currentUserId, ct);
-            if (!isParticipant)
-                throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+            throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
         }
     }
 

@@ -16,7 +16,8 @@ public sealed class InvitationService(
     ITopicWriteRepository topicWrite,
     ISemesterReadOnlyQueries semesterQueries,
     IInvitationNotifier invitationNotifier,
-    IActivityLogService activityLogService
+    IActivityLogService activityLogService,
+    IUnitOfWork unitOfWork
 ) : IInvitationService
 {
     public async Task<Guid> InviteUserAsync(Guid groupId, Guid inviteeUserId, Guid invitedByUserId, string? message, CancellationToken ct)
@@ -51,7 +52,7 @@ public sealed class InvitationService(
             GroupId = groupId,
             EntityId = groupId,
             TargetUserId = inviteeUserId,
-            Message = $"Leader invited user {inviteeUserId}",
+            Message = "Trưởng nhóm gửi lời mời tham gia nhóm.",
             Metadata = new { invitationId }
         }, ct);
 
@@ -192,22 +193,25 @@ public sealed class InvitationService(
         var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(currentUserId, inv.SemesterId, ct);
         if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
 
-        await groupRepo.AddMembershipAsync(inv.GroupId, currentUserId, inv.SemesterId, "member", ct);
-        await postRepo.DeleteProfilePostsForUserAsync(currentUserId, inv.SemesterId, ct);
-        await activityLogService.LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_MEMBER_JOINED")
+        var revoked = await unitOfWork.ExecuteAsync(async () =>
         {
-            GroupId = inv.GroupId,
-            EntityId = inv.GroupId,
-            TargetUserId = currentUserId,
-            Message = $"User {currentUserId} joined group via invitation",
-            Metadata = new { invitationId }
+            await groupRepo.AddMembershipAsync(inv.GroupId, currentUserId, inv.SemesterId, "member", ct);
+            await postRepo.DeleteProfilePostsForUserAsync(currentUserId, inv.SemesterId, ct);
+            await activityLogService.LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_MEMBER_JOINED")
+            {
+                GroupId = inv.GroupId,
+                EntityId = inv.GroupId,
+                TargetUserId = currentUserId,
+                Message = "Người dùng tham gia nhóm qua lời mời.",
+                Metadata = new { invitationId }
+            }, ct);
+            await repo.UpdateStatusAsync(invitationId, "accepted", DateTime.UtcNow, ct);
+            await postRepo.RejectPendingApplicationsForUserInGroupAsync(inv.GroupId, currentUserId, ct);
+            await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, inv.SemesterId, ct);
+            return await repo.RevokePendingForUserInSemesterAsync(currentUserId, inv.SemesterId, invitationId, ct);
         }, ct);
-        await repo.UpdateStatusAsync(invitationId, "accepted", DateTime.UtcNow, ct);
-        await BroadcastStatusAsync(inv.InviteeUserId, inv.GroupId, invitationId, "accepted", ct);
 
-        await postRepo.RejectPendingApplicationsForUserInGroupAsync(inv.GroupId, currentUserId, ct);
-        await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, inv.SemesterId, ct);
-        var revoked = await repo.RevokePendingForUserInSemesterAsync(currentUserId, inv.SemesterId, invitationId, ct);
+        await BroadcastStatusAsync(inv.InviteeUserId, inv.GroupId, invitationId, "accepted", ct);
         foreach (var (revokedId, revokedGroupId) in revoked)
         {
             await BroadcastStatusAsync(currentUserId, revokedGroupId, revokedId, "revoked", ct);
@@ -311,27 +315,37 @@ public sealed class InvitationService(
         if (topic.Mentors.All(m => m.MentorId != inv.InviteeUserId))
             throw new ConflictException("Bạn không được phân công làm mentor cho đề tài này.");
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(inv.GroupId, ct);
-        await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, inv.TopicId, inv.InviteeUserId, null, ct);
-        await topicWrite.SetStatusAsync(inv.TopicId.Value, "closed", ct);
-        if (activeCount >= maxMembers)
+        var topicId = inv.TopicId.Value;
+
+        // Lời mời mentor khác của cùng đề tài do trưởng nhóm gửi được chấp nhận theo;
+        // lời mời của nhóm khác cho đề tài này bị từ chối.
+        var (autoAccepted, rejectedSameTopic) = await unitOfWork.ExecuteAsync(async () =>
         {
-            await postRepo.CloseAllOpenPostsForGroupAsync(inv.GroupId, ct);
-        }
-        await repo.UpdateStatusAsync(inv.InvitationId, "accepted", DateTime.UtcNow, ct);
+            await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, topicId, inv.InviteeUserId, null, ct);
+            await topicWrite.SetStatusAsync(topicId, "closed", ct);
+            if (activeCount >= maxMembers)
+                await postRepo.CloseAllOpenPostsForGroupAsync(inv.GroupId, ct);
+            await repo.UpdateStatusAsync(inv.InvitationId, "accepted", DateTime.UtcNow, ct);
+
+            var accepted = new List<(Guid InvitationId, Guid InviteeUserId)>();
+            var pending = await queries.ListPendingMentorInvitesForGroupTopicAsync(inv.GroupId, topicId, inv.InvitationId, ct);
+            foreach (var (otherInvitationId, inviteeUserId, invitedByUserId) in pending)
+            {
+                if (invitedByUserId == inviteeUserId)
+                    continue;
+
+                await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, null, inviteeUserId, null, ct);
+                await repo.UpdateStatusAsync(otherInvitationId, "accepted", DateTime.UtcNow, ct);
+                accepted.Add((otherInvitationId, inviteeUserId));
+            }
+
+            var rejected = await repo.RejectPendingMentorInvitesForTopicAsync(topicId, inv.InvitationId, inv.GroupId, ct);
+            return (accepted, rejected);
+        }, ct);
+
         await BroadcastStatusAsync(inv.InviteeUserId, inv.GroupId, inv.InvitationId, "accepted", ct);
-
-        var autoAcceptInvites = await queries.ListPendingMentorInvitesForGroupTopicAsync(inv.GroupId, inv.TopicId.Value, inv.InvitationId, ct);
-        foreach (var (otherInvitationId, inviteeUserId, invitedByUserId) in autoAcceptInvites)
-        {
-            if (invitedByUserId == inviteeUserId)
-                continue;
-
-            await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, null, inviteeUserId, null, ct);
-            await repo.UpdateStatusAsync(otherInvitationId, "accepted", DateTime.UtcNow, ct);
+        foreach (var (otherInvitationId, inviteeUserId) in autoAccepted)
             await BroadcastStatusAsync(inviteeUserId, inv.GroupId, otherInvitationId, "accepted", ct);
-        }
-
-        var rejectedSameTopic = await repo.RejectPendingMentorInvitesForTopicAsync(inv.TopicId.Value, inv.InvitationId, inv.GroupId, ct);
         foreach (var (otherInvitationId, inviteeUserId, groupId, invitedByUserId) in rejectedSameTopic)
         {
             await BroadcastStatusAsync(inviteeUserId, groupId, otherInvitationId, "rejected", ct);

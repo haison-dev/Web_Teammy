@@ -74,7 +74,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         if (entity.group_id != groupId)
             throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         await db.tasks.Where(t => t.backlog_item_id == backlogItemId)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.backlog_item_id, (Guid?)null), ct);
 
@@ -196,7 +196,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         milestone.target_date = newTargetDate;
         milestone.updated_at = DateTime.UtcNow;
 
-        // Nếu milestone đang ở status "slipped" và new target date trong tương lai, có thể đổi về "in_progress"
+        // Cột mốc đang trễ hạn được gia hạn tới tương lai thì chuyển lại thành đang thực hiện.
         if (string.Equals(milestone.status, "slipped", StringComparison.OrdinalIgnoreCase)
             && newTargetDate >= DateOnly.FromDateTime(DateTime.UtcNow))
         {
@@ -206,7 +206,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<Guid> MoveIncompleteTasksToMilestoneAsync(Guid sourceMilestoneId, Guid groupId, Guid targetMilestoneId, Guid? newMilestoneId, CancellationToken ct)
+    public async Task MoveIncompleteTasksToMilestoneAsync(Guid sourceMilestoneId, Guid targetMilestoneId, CancellationToken ct)
     {
         var sourceMilestone = await db.milestones
             .Include(m => m.milestone_items)
@@ -216,31 +216,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
             .FirstOrDefaultAsync(m => m.milestone_id == sourceMilestoneId, ct)
             ?? throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
 
-        if (sourceMilestone.group_id != groupId)
-            throw new ForbiddenException("Cột mốc nguồn không thuộc nhóm này.");
+        var finalTargetMilestoneId = targetMilestoneId;
 
-        Guid finalTargetMilestoneId;
-
-        // Nếu cần tạo cột mốc mới
-        if (newMilestoneId.HasValue)
-        {
-            finalTargetMilestoneId = newMilestoneId.Value;
-            // Milestone mới đã được tạo trước đó, chỉ cần verify
-            var newMilestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == finalTargetMilestoneId, ct)
-                ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
-            if (newMilestone.group_id != groupId)
-                throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
-        }
-        else
-        {
-            finalTargetMilestoneId = targetMilestoneId;
-            var targetMilestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == targetMilestoneId, ct)
-                ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
-            if (targetMilestone.group_id != groupId)
-                throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
-        }
-
-        // Lấy các backlog items chưa hoàn thành
+        // Hạng mục chưa hoàn thành: backlog chưa xong và chưa có công việc nằm ở cột hoàn thành.
         var incompleteItems = sourceMilestone.milestone_items
             .Where(mi =>
             {
@@ -253,19 +231,19 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
             .ToList();
 
         if (incompleteItems.Count == 0)
-            return finalTargetMilestoneId;
+            return;
 
-        // Xóa links cũ
+        // Gỡ liên kết với cột mốc nguồn
         var oldLinks = await db.milestone_items
             .Where(mi => mi.milestone_id == sourceMilestoneId && incompleteItems.Contains(mi.backlog_item_id))
             .ToListAsync(ct);
         db.milestone_items.RemoveRange(oldLinks);
 
-        // Tạo links mới
+        // Gắn vào cột mốc đích
         var now = DateTime.UtcNow;
         foreach (var backlogItemId in incompleteItems)
         {
-            // Kiểm tra xem đã có link với target milestone chưa
+            // Bỏ qua hạng mục đã có trong cột mốc đích
             var existingLink = await db.milestone_items
                 .FirstOrDefaultAsync(mi => mi.milestone_id == finalTargetMilestoneId && mi.backlog_item_id == backlogItemId, ct);
             if (existingLink is null)
@@ -281,7 +259,6 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         }
 
         await db.SaveChangesAsync(ct);
-        return finalTargetMilestoneId;
     }
 
     private static string NormalizeBacklogStatus(string input)

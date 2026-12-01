@@ -12,7 +12,8 @@ public sealed class AdminUserService(
     IPositionReadOnlyQueries positions,
     IGroupReadOnlyQueries groups,
     IStudentSemesterWriteRepository studentSemesters,
-    ISemesterReadOnlyQueries semesters) : IAdminUserService
+    ISemesterReadOnlyQueries semesters,
+    IUnitOfWork unitOfWork) : IAdminUserService
 {
     public Task<IReadOnlyList<AdminUserListItemDto>> ListAsync(CancellationToken ct)
         => users.GetAllForAdminAsync(ct);
@@ -48,19 +49,23 @@ public sealed class AdminUserService(
 
         var studentSemesterId = await ResolveStudentSemesterAsync(request.Role, request.SemesterId, ct);
 
-        var userId = await repository.CreateUserAsync(
-            request.Email,
-            request.DisplayName,
-            request.StudentCode,
-            request.Gender,
-            request.MajorId,
-            request.Gpa,
-            desiredPositionId,
-            ct);
+        var userId = await unitOfWork.ExecuteAsync(async () =>
+        {
+            var createdId = await repository.CreateUserAsync(
+                request.Email,
+                request.DisplayName,
+                request.StudentCode,
+                request.Gender,
+                request.MajorId,
+                request.Gpa,
+                desiredPositionId,
+                ct);
 
-        await repository.SetSingleRoleAsync(userId, roleId, ct);
-        if (studentSemesterId.HasValue)
-            await studentSemesters.SetCurrentSemesterAsync(userId, studentSemesterId.Value, ct);
+            await repository.SetSingleRoleAsync(createdId, roleId, ct);
+            if (studentSemesterId.HasValue)
+                await studentSemesters.SetCurrentSemesterAsync(createdId, studentSemesterId.Value, ct);
+            return createdId;
+        }, ct);
 
         return await GetAsync(userId, ct);
     }
@@ -93,21 +98,24 @@ public sealed class AdminUserService(
         EnsureValidGpa(request.Gpa);
         var studentSemesterId = await ResolveStudentSemesterAsync(request.Role, request.SemesterId, ct);
 
-        await repository.UpdateUserAsync(
-            userId,
-            request.Email,
-            request.DisplayName,
-            request.StudentCode,
-            request.Gender,
-            request.MajorId,
-            request.Gpa,
-            request.IsActive,
-            request.PortfolioUrl,
-            ct);
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            await repository.UpdateUserAsync(
+                userId,
+                request.Email,
+                request.DisplayName,
+                request.StudentCode,
+                request.Gender,
+                request.MajorId,
+                request.Gpa,
+                request.IsActive,
+                request.PortfolioUrl,
+                ct);
 
-        await repository.SetSingleRoleAsync(userId, roleId, ct);
-        if (studentSemesterId.HasValue)
-            await studentSemesters.SetCurrentSemesterAsync(userId, studentSemesterId.Value, ct);
+            await repository.SetSingleRoleAsync(userId, roleId, ct);
+            if (studentSemesterId.HasValue)
+                await studentSemesters.SetCurrentSemesterAsync(userId, studentSemesterId.Value, ct);
+        }, ct);
     }
 
     /// <summary>Vô hiệu hóa tài khoản; vẫn giữ lịch sử của người dùng.</summary>

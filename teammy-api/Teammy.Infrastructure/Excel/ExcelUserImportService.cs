@@ -15,7 +15,7 @@ public sealed class ExcelUserImportService(
     ISemesterReadOnlyQueries semesterQueries,
     IStudentSemesterReadOnlyQueries studentSemesterReadOnly,
     IStudentSemesterWriteRepository studentSemesterWrite
-) : IUserImportService
+) : IUserSpreadsheetImporter
 {
     private static readonly string[] Headers = { "Email","DisplayName","Role","MajorName","Gender","StudentCode","GPA","SemesterCode" };
     private static readonly HashSet<string> AllowedGenders = new(StringComparer.OrdinalIgnoreCase)
@@ -597,10 +597,7 @@ public sealed class ExcelUserImportService(
     }
 
     private static bool IsValidEmail(string email)
-    {
-        try { _ = new MailAddress(email); return true; }
-        catch { return false; }
-    }
+        => MailAddress.TryCreate(email, out _);
 
     private static bool TryParseDoubleFlexible(string raw, out double value)
     {

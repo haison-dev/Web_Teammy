@@ -66,7 +66,7 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
         if (entity is null)
             return;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         await db.users.Where(u => u.desired_position_id == positionId)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.desired_position_id, (Guid?)null), ct);
 

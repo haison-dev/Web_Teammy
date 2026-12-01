@@ -35,7 +35,7 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
                 using var doc = JsonDocument.Parse(user.skills);
                 skills = doc.RootElement.Clone();
             }
-            catch
+            catch (JsonException)
             {
                 // Bỏ qua JSON sai định dạng
             }
@@ -112,7 +112,7 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
                 using var doc = JsonDocument.Parse(row.User.skills);
                 skills = doc.RootElement.Clone();
             }
-            catch
+            catch (JsonException)
             {
                 // Bỏ qua JSON sai định dạng, coi như null
             }

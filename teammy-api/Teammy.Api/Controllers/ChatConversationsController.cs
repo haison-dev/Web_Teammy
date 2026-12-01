@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
 using Teammy.Application.Chat.Dtos;
 using Teammy.Application.Chat.Services;
-using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Controllers;
 
@@ -17,13 +16,7 @@ public sealed class ChatConversationsController(IChatConversationService service
 
     [HttpPost]
     public async Task<ActionResult<ResponseData<ChatSessionRefDto>>> Create([FromBody] CreateDirectConversationRequest request, CancellationToken ct)
-    {
-        if (request.UserId == Guid.Empty)
-            throw new BadRequestException("Vui lòng cung cấp userId.");
-
-        var sessionId = await service.CreateDirectConversationAsync(CurrentUserId, request.UserId, ct);
-        return Success(new ChatSessionRefDto(sessionId));
-    }
+        => Success(new ChatSessionRefDto(await service.CreateDirectConversationAsync(CurrentUserId, request.UserId, ct)));
 
     [HttpPost("{sessionId:guid}/pin")]
     public async Task<ActionResult<ResponseData<object>>> Pin([FromRoute] Guid sessionId, [FromBody] PinChatSessionRequest request, CancellationToken ct)

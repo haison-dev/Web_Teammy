@@ -566,7 +566,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 t => new { user_id = t.u != null ? (Guid?)t.u.user_id : null, semester_id = (Guid?)t.p.semester_id },
                 sp => new { user_id = sp.user_id, semester_id = sp.semester_id },
                 (t, sps) => new { t.p, t.s, t.m, t.u, t.pos, sps })
-            .SelectMany(x => x.sps.DefaultIfEmpty(), (x, sp) => new { x.p, x.s, x.m, x.u, x.pos, SpDesiredPositionName = sp.desired_position_name })
+            .SelectMany(x => x.sps.DefaultIfEmpty(), (x, sp) => new { x.p, x.s, x.m, x.u, x.pos, SpDesiredPositionName = sp != null ? sp.desired_position_name : null })
             .GroupJoin(db.majors.AsNoTracking(), t => t.u != null ? (Guid?)t.u.major_id : null, um => (Guid?)um.major_id, (t, ums) => new { t.p, t.s, t.m, t.u, t.pos, t.SpDesiredPositionName, ums })
             .SelectMany(x => x.ums.DefaultIfEmpty(), (x, um) => new { x.p, x.s, x.m, x.u, x.pos, x.SpDesiredPositionName, um })
             .Select(x => new ProfilePostDetailDto(
@@ -644,7 +644,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             if (list is null || list.Count == 0) return null;
             return list;
         }
-        catch
+        catch (JsonException)
         {
             return null;
         }

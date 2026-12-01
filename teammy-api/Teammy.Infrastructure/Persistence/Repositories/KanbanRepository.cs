@@ -40,7 +40,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     // Cột
     public async Task<Guid> CreateColumnAsync(Guid boardId, string name, int? position, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
         var count = await db.columns.Where(c => c.board_id == boardId).CountAsync(ct);
         var desired = Math.Clamp(position ?? (count + 1), 1, count + 1);
@@ -76,7 +76,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         var boardId = col.board_id;
         var oldPos = col.position;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
         var count = await db.columns.Where(c => c.board_id == boardId).CountAsync(ct);
         var newPos = Math.Clamp(position, 1, count);
@@ -120,7 +120,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         var boardId = col.board_id;
         var pos = col.position;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         db.columns.Remove(col);
         await db.SaveChangesAsync(ct);
 
@@ -134,17 +134,12 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     // Công việc
     public async Task<Guid> CreateTaskAsync(Guid groupId, Guid columnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct)
     {
-        var column = await db.columns.Include(c => c.board)
-            .FirstOrDefaultAsync(c => c.column_id == columnId, ct)
+        var column = await db.columns.FirstOrDefaultAsync(c => c.column_id == columnId, ct)
             ?? throw new NotFoundException("Không tìm thấy cột.");
-        if (column.board.group_id != groupId)
-            throw new ConflictException("Cột không thuộc bảng của nhóm.");
 
-        backlog_item? backlog = null;
-        if (backlogItemId is Guid backlogId)
-        {
-            backlog = await EnsureBacklogAvailableAsync(backlogId, groupId, null, ct);
-        }
+        var backlog = backlogItemId is Guid backlogId
+            ? await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogId, ct)
+            : null;
 
         var tail = await db.tasks.Where(t => t.column_id == columnId).MaxAsync(t => (decimal?)t.sort_order, ct) ?? 0m;
 
@@ -177,7 +172,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     public async Task UpdateTaskAsync(Guid taskId, Guid? newColumnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct)
     {
-        var t = await db.tasks.Include(x => x.column).ThenInclude(c => c.board)
+        var t = await db.tasks.Include(x => x.column)
               .FirstOrDefaultAsync(x => x.task_id == taskId, ct)
               ?? throw new NotFoundException("Không tìm thấy công việc.");
 
@@ -186,11 +181,8 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
         if (newColumnId is not null && newColumnId.Value != t.column_id)
         {
-            var dest = await db.columns.Include(c => c.board)
-                .FirstOrDefaultAsync(c => c.column_id == newColumnId, ct)
+            var dest = await db.columns.FirstOrDefaultAsync(c => c.column_id == newColumnId, ct)
                 ?? throw new NotFoundException("Không tìm thấy cột.");
-            if (dest.board.group_id != t.group_id)
-                throw new ConflictException("Cột không thuộc bảng của nhóm.");
 
             var tail = await db.tasks.Where(z => z.column_id == newColumnId).MaxAsync(z => (decimal?)z.sort_order, ct) ?? 0m;
             t.column_id = newColumnId.Value;
@@ -219,8 +211,9 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
             }
             else if (backlogItemId != t.backlog_item_id)
             {
-                var backlog = await EnsureBacklogAvailableAsync(backlogItemId!.Value, t.group_id, taskId, ct);
-                t.backlog_item_id = backlogItemId.Value;
+                var backlog = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
+                    ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
+                t.backlog_item_id = backlog.backlog_item_id;
                 ApplyBacklogProgress(backlog, targetColumn.is_done);
             }
             else if (columnChanged && t.backlog_item_id is Guid linkedId)
@@ -249,16 +242,13 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<MoveTaskResponse> MoveTaskAsync(Guid groupId, Guid taskId, MoveTaskRequest req, CancellationToken ct)
+    public async Task<MoveTaskResponse> MoveTaskAsync(Guid taskId, MoveTaskRequest req, CancellationToken ct)
     {
         var task = await db.tasks.FirstOrDefaultAsync(t => t.task_id == taskId, ct)
                  ?? throw new NotFoundException("Không tìm thấy công việc.");
 
-        var srcCol = await db.columns.Include(c => c.board).FirstAsync(c => c.column_id == task.column_id, ct);
-        var dstCol = await db.columns.Include(c => c.board).FirstOrDefaultAsync(c => c.column_id == req.ColumnId, ct)
+        var dstCol = await db.columns.FirstOrDefaultAsync(c => c.column_id == req.ColumnId, ct)
                     ?? throw new NotFoundException("Không tìm thấy cột đích.");
-        if (srcCol.board.group_id != groupId || dstCol.board.group_id != groupId)
-            throw new ConflictException("Công việc hoặc cột không thuộc bảng của nhóm.");
 
         decimal? prev = null, next = null;
         if (req.PrevTaskId is Guid pId)
@@ -346,29 +336,8 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         return e.comment_id;
     }
 
-    public async Task DeleteCommentAsync(Guid commentId, Guid performedBy, CancellationToken ct)
-    {
-        var c = await db.comments.FirstOrDefaultAsync(x => x.comment_id == commentId, ct);
-        if (c is null) return;
-        db.comments.Remove(c);
-        await db.SaveChangesAsync(ct);
-    }
-
-    private async Task<backlog_item> EnsureBacklogAvailableAsync(Guid backlogItemId, Guid groupId, Guid? ignoreTaskId, CancellationToken ct)
-    {
-        var backlog = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId && b.group_id == groupId, ct)
-            ?? throw new ConflictException("Không tìm thấy hạng mục backlog trong nhóm này.");
-
-        if (string.Equals(backlog.status, "archived", StringComparison.OrdinalIgnoreCase))
-            throw new ConflictException("Hạng mục backlog đã được lưu trữ.");
-
-        var linked = await db.tasks.AsNoTracking()
-            .AnyAsync(t => t.backlog_item_id == backlogItemId && (!ignoreTaskId.HasValue || t.task_id != ignoreTaskId.Value), ct);
-        if (linked)
-            throw new ConflictException("Hạng mục backlog đã liên kết với công việc khác.");
-
-        return backlog;
-    }
+    public Task DeleteCommentAsync(Guid commentId, CancellationToken ct)
+        => db.comments.Where(x => x.comment_id == commentId).ExecuteDeleteAsync(ct);
 
     private static void ApplyBacklogProgress(backlog_item backlog, bool columnIsDone)
     {

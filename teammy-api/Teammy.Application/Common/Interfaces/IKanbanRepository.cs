@@ -15,13 +15,12 @@ public interface IKanbanRepository
     Task<Guid> CreateTaskAsync(Guid groupId, Guid columnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct);
     Task UpdateTaskAsync(Guid taskId, Guid? newColumnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct);
     Task DeleteTaskAsync(Guid taskId, CancellationToken ct);
-    Task<MoveTaskResponse> MoveTaskAsync(Guid groupId, Guid taskId, MoveTaskRequest req, CancellationToken ct);
+    Task<MoveTaskResponse> MoveTaskAsync(Guid taskId, MoveTaskRequest req, CancellationToken ct);
 
     // Phân công
     Task ReplaceAssigneesAsync(Guid taskId, IEnumerable<Guid> userIds, CancellationToken ct);
 
     // Bình luận
     Task<Guid> AddCommentAsync(Guid taskId, Guid userId, string content, CancellationToken ct);
-    Task DeleteCommentAsync(Guid commentId, Guid performedBy, CancellationToken ct);
-
+    Task DeleteCommentAsync(Guid commentId, CancellationToken ct);
 }

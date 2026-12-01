@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Announcements.Services;
-using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Controllers;
 
@@ -20,8 +19,7 @@ public sealed class AnnouncementsController(
     [HttpGet("{id:guid}")]
     [Authorize]
     public async Task<ActionResult<ResponseData<AnnouncementDto>>> Get(Guid id, CancellationToken ct)
-        => Success(await service.GetAsync(id, CurrentUserId, ct)
-            ?? throw new NotFoundException("Không tìm thấy thông báo."));
+        => Success(await service.GetAsync(id, CurrentUserId, ct));
 
     [HttpPost]
     [Authorize(Roles = "mentor,moderator,admin")]
