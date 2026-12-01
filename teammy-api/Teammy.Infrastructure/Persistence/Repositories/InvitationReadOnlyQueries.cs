@@ -61,7 +61,7 @@ public sealed class InvitationReadOnlyQueries(AppDbContext db) : IInvitationRead
                 g.group_id,
                 g.name,
                 s.semester_id,
-                string.Concat(s.season ?? "", " ", (s.year.HasValue ? s.year.Value.ToString() : "")),
+                string.Concat(s.season ?? "", " ", (s.year.HasValue ? s.year.GetValueOrDefault().ToString() : "")),
                 g.major_id,
                 m != null ? m.major_name : null,
                 i.topic_id,

@@ -24,6 +24,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddScoped<DevelopmentSeeder>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
         services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
@@ -50,7 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IInvitationReadOnlyQueries, InvitationReadOnlyQueries>();
 
         // Import Excel
-        services.AddScoped<IUserImportService, ExcelUserImportService>();
+        services.AddScoped<IUserSpreadsheetImporter, ExcelUserImportService>();
         services.AddSingleton<ISpreadsheetService, SpreadsheetService>();
 
         // Đề tài

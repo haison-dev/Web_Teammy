@@ -10,8 +10,10 @@ public sealed class ProjectTrackingService(
     IProjectTrackingReadOnlyQueries read,
     IProjectTrackingRepository repo,
     IKanbanRepository kanban,
+    IKanbanReadOnlyQueries kanbanRead,
     IGroupAccessQueries access,
-    IActivityLogService activityLog
+    IActivityLogService activityLog,
+    IUnitOfWork unitOfWork
 ) : IProjectTrackingService
 {
     public async Task<IReadOnlyList<BacklogItemVm>> ListBacklogAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
@@ -63,6 +65,8 @@ public sealed class ProjectTrackingService(
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
         ValidateColumnId(req.ColumnId);
+        if (await kanbanRead.GetColumnGroupIdAsync(req.ColumnId, ct) != groupId)
+            throw new NotFoundException("Không tìm thấy cột trong bảng của nhóm.");
 
         var item = await read.GetBacklogItemAsync(backlogItemId, groupId, ct)
                   ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
@@ -161,10 +165,11 @@ public sealed class ProjectTrackingService(
         return await read.BuildMemberScoresReportAsync(groupId, fromUtc, toUtc, weights, ct);
     }
 
-    public async Task<MilestoneOverdueActionsVm?> GetMilestoneOverdueActionsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct)
+    public async Task<MilestoneOverdueActionsVm> GetMilestoneOverdueActionsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureViewerAccessAsync(groupId, currentUserId, ct);
-        return await read.GetMilestoneOverdueActionsAsync(milestoneId, groupId, ct);
+        return await read.GetMilestoneOverdueActionsAsync(milestoneId, groupId, ct)
+            ?? throw new NotFoundException("Không tìm thấy cột mốc.");
     }
 
     public async Task<MilestoneActionResultVm> ExtendMilestoneAsync(Guid groupId, Guid milestoneId, Guid currentUserId, ExtendMilestoneRequest req, CancellationToken ct)
@@ -178,26 +183,27 @@ public sealed class ProjectTrackingService(
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var oldTargetDate = milestone.TargetDate;
-        await repo.ExtendMilestoneTargetDateAsync(milestoneId, groupId, req.NewTargetDate, ct);
-
-        // Ghi nhật ký hoạt động
-        await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "extend_target_date")
+        await unitOfWork.ExecuteAsync(async () =>
         {
-            GroupId = groupId,
-            EntityId = milestoneId,
-            Message = $"Extended milestone '{milestone.Name}' target date from {oldTargetDate} to {req.NewTargetDate}",
-            Metadata = new Dictionary<string, object>
+            await repo.ExtendMilestoneTargetDateAsync(milestoneId, groupId, req.NewTargetDate, ct);
+            await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "extend_target_date")
             {
-                ["old_target_date"] = oldTargetDate?.ToString() ?? "",
-                ["new_target_date"] = req.NewTargetDate.ToString(),
-                ["milestone_name"] = milestone.Name
-            }
+                GroupId = groupId,
+                EntityId = milestoneId,
+                Message = $"Gia hạn cột mốc '{milestone.Name}' từ {FormatDate(oldTargetDate)} đến {FormatDate(req.NewTargetDate)}.",
+                Metadata = new Dictionary<string, object>
+                {
+                    ["old_target_date"] = oldTargetDate?.ToString("yyyy-MM-dd") ?? "",
+                    ["new_target_date"] = req.NewTargetDate.ToString("yyyy-MM-dd"),
+                    ["milestone_name"] = milestone.Name
+                }
+            }, ct);
         }, ct);
 
         return new MilestoneActionResultVm(
             Success: true,
             Action: "extend",
-            Message: $"Milestone target date extended to {req.NewTargetDate}",
+            Message: $"Đã gia hạn cột mốc đến {FormatDate(req.NewTargetDate)}.",
             NewMilestoneId: null
         );
     }
@@ -212,76 +218,73 @@ public sealed class ProjectTrackingService(
         if (sourceMilestone.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
-        Guid? newMilestoneId = null;
-        Guid targetMilestoneId;
-
-        // Nếu cần tạo cột mốc mới
+        string targetMilestoneName;
+        Guid? existingTargetId = null;
         if (req.CreateNewMilestone)
         {
             if (string.IsNullOrWhiteSpace(req.NewMilestoneName))
                 throw new BadRequestException("Tạo cột mốc mới bắt buộc có NewMilestoneName.");
-
-            // ID do database tự sinh
-            newMilestoneId = await repo.CreateMilestoneAsync(
-                groupId,
-                currentUserId,
-                new CreateMilestoneRequest(
-                    req.NewMilestoneName.Trim(),
-                    req.NewMilestoneDescription?.Trim(),
-                    req.NewMilestoneTargetDate
-                ),
-                ct);
-
-            targetMilestoneId = newMilestoneId.Value;
+            targetMilestoneName = req.NewMilestoneName.Trim();
         }
         else
         {
-            // Khi không tạo mới, cần TargetMilestoneId
             if (!req.TargetMilestoneId.HasValue || req.TargetMilestoneId.Value == Guid.Empty)
                 throw new BadRequestException("Khi không tạo cột mốc mới, bắt buộc có TargetMilestoneId.");
 
-            targetMilestoneId = req.TargetMilestoneId.Value;
-            var targetMilestoneCheck = await read.GetMilestoneAsync(targetMilestoneId, ct)
+            var target = await read.GetMilestoneAsync(req.TargetMilestoneId.Value, ct)
                 ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
-            if (targetMilestoneCheck.GroupId != groupId)
+            if (target.GroupId != groupId)
                 throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
+            if (target.MilestoneId == milestoneId)
+                throw new BadRequestException("Cột mốc đích phải khác cột mốc nguồn.");
+
+            existingTargetId = target.MilestoneId;
+            targetMilestoneName = target.Name;
         }
 
-        var movedMilestoneId = await repo.MoveIncompleteTasksToMilestoneAsync(
-            milestoneId,
-            groupId,
-            targetMilestoneId,
-            newMilestoneId,
-            ct);
-
-        var targetMilestoneInfo = await read.GetMilestoneAsync(targetMilestoneId, ct);
-        var targetMilestoneName = req.CreateNewMilestone
-            ? req.NewMilestoneName
-            : targetMilestoneInfo?.Name ?? "Unknown";
-
-        // Ghi nhật ký hoạt động
-        await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "move_incomplete_tasks")
+        // Tạo cột mốc mới, chuyển công việc và ghi nhật ký phải thành công cùng nhau.
+        var (targetMilestoneId, newMilestoneId) = await unitOfWork.ExecuteAsync(async () =>
         {
-            GroupId = groupId,
-            EntityId = milestoneId,
-            Message = $"Moved incomplete tasks from milestone '{sourceMilestone.Name}' to '{targetMilestoneName}'",
-            Metadata = new Dictionary<string, object>
+            Guid? createdId = null;
+            if (req.CreateNewMilestone)
             {
-                ["source_milestone_id"] = milestoneId.ToString(),
-                ["source_milestone_name"] = sourceMilestone.Name,
-                ["target_milestone_id"] = movedMilestoneId.ToString(),
-                ["target_milestone_name"] = targetMilestoneName,
-                ["created_new_milestone"] = req.CreateNewMilestone
+                createdId = await repo.CreateMilestoneAsync(
+                    groupId,
+                    currentUserId,
+                    new CreateMilestoneRequest(targetMilestoneName, req.NewMilestoneDescription?.Trim(), req.NewMilestoneTargetDate),
+                    ct);
             }
+
+            var targetId = createdId ?? existingTargetId!.Value;
+            await repo.MoveIncompleteTasksToMilestoneAsync(milestoneId, targetId, ct);
+
+            await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "move_incomplete_tasks")
+            {
+                GroupId = groupId,
+                EntityId = milestoneId,
+                Message = $"Chuyển các hạng mục chưa hoàn thành từ cột mốc '{sourceMilestone.Name}' sang '{targetMilestoneName}'.",
+                Metadata = new Dictionary<string, object>
+                {
+                    ["source_milestone_id"] = milestoneId.ToString(),
+                    ["source_milestone_name"] = sourceMilestone.Name,
+                    ["target_milestone_id"] = targetId.ToString(),
+                    ["target_milestone_name"] = targetMilestoneName,
+                    ["created_new_milestone"] = req.CreateNewMilestone
+                }
+            }, ct);
+
+            return (targetId, createdId);
         }, ct);
 
         return new MilestoneActionResultVm(
             Success: true,
             Action: "move_tasks",
-            Message: $"Incomplete tasks moved to milestone '{targetMilestoneName}'",
+            Message: $"Đã chuyển các hạng mục chưa hoàn thành sang cột mốc '{targetMilestoneName}'.",
             NewMilestoneId: newMilestoneId
         );
     }
+
+    private static string FormatDate(DateOnly? date) => date?.ToString("dd/MM/yyyy") ?? "chưa đặt";
 
     public async Task<TimelineVm> GetTimelineAsync(Guid groupId, Guid currentUserId, DateOnly? startDate, DateOnly? endDate, CancellationToken ct)
     {
@@ -317,7 +320,7 @@ public sealed class ProjectTrackingService(
     private static void ValidateMilestoneName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("Vui lòng nhập tên nhóm.");
+            throw new BadRequestException("Vui lòng nhập tên cột mốc.");
     }
 
     private static void ValidateColumnId(Guid columnId)

@@ -2,7 +2,7 @@ using Teammy.Application.Users.Import.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;
 
-public interface IUserImportService
+public interface IUserSpreadsheetImporter
 {
     Task<byte[]> BuildTemplateAsync(CancellationToken ct);
 

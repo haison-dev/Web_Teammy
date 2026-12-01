@@ -14,9 +14,6 @@ public sealed class AnnouncementPlanningOverviewService(
         AnnouncementPlanningOverviewRequest request,
         CancellationToken ct)
     {
-        if (request is null)
-            throw new ArgumentNullException(nameof(request));
-
         var semesterId = request.SemesterId
             ?? (await groupQueries.GetActiveSemesterIdAsync(ct)
                 ?? throw new ConflictException("Hiện không có học kỳ đang hoạt động."));
@@ -102,7 +99,8 @@ public sealed class AnnouncementPlanningOverviewService(
         try
         {
             using var doc = System.Text.Json.JsonDocument.Parse(skillsJson);
-            if (doc.RootElement.TryGetProperty("tags", out var tagsEl) && tagsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("tags", out var tagsEl) && tagsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
             {
                 var tags = new List<string>();
                 foreach (var t in tagsEl.EnumerateArray())
@@ -118,9 +116,9 @@ public sealed class AnnouncementPlanningOverviewService(
                 return tags;
             }
         }
-        catch
+        catch (System.Text.Json.JsonException)
         {
-            // Bỏ qua JSON sai định dạng
+            // Bỏ qua JSON sai định dạng.
         }
 
         return Array.Empty<string>();

@@ -25,6 +25,9 @@ public partial class AppDbContext
         }
     }
 
+    public async Task<OwnedTransaction> BeginOwnedTransactionAsync(CancellationToken ct)
+        => new(Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(ct) : null);
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();

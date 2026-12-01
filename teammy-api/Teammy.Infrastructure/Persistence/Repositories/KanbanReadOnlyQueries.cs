@@ -130,8 +130,32 @@ public async Task<IReadOnlyList<CommentVm>> GetCommentsAsync(Guid taskId, Cancel
             u.avatar_url
         )
     ).ToListAsync(ct);
-    return list; // List<CommentVm> đã triển khai IReadOnlyList<CommentVm>
+    return list;
 }
 
+public Task<Guid?> GetColumnGroupIdAsync(Guid columnId, CancellationToken ct)
+    => db.columns.AsNoTracking()
+        .Where(c => c.column_id == columnId)
+        .Select(c => (Guid?)c.board.group_id)
+        .FirstOrDefaultAsync(ct);
 
+public Task<KanbanTaskRef?> GetTaskRefAsync(Guid taskId, CancellationToken ct)
+    => db.tasks.AsNoTracking()
+        .Where(t => t.task_id == taskId)
+        .Select(t => new KanbanTaskRef(t.group_id, t.backlog_item_id))
+        .FirstOrDefaultAsync(ct);
+
+public Task<KanbanCommentRef?> GetCommentRefAsync(Guid commentId, CancellationToken ct)
+    => db.comments.AsNoTracking()
+        .Where(c => c.comment_id == commentId)
+        .Select(c => new KanbanCommentRef(c.task.group_id, c.user_id))
+        .FirstOrDefaultAsync(ct);
+
+public Task<KanbanBacklogRef?> GetBacklogRefAsync(Guid backlogItemId, Guid groupId, Guid? ignoreTaskId, CancellationToken ct)
+    => db.backlog_items.AsNoTracking()
+        .Where(b => b.backlog_item_id == backlogItemId && b.group_id == groupId)
+        .Select(b => new KanbanBacklogRef(
+            b.status,
+            b.tasks.Any(t => !ignoreTaskId.HasValue || t.task_id != ignoreTaskId.Value)))
+        .FirstOrDefaultAsync(ct);
 }

@@ -1,6 +1,7 @@
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Common.Utils;
 
 namespace Teammy.Application.Announcements.Services;
 
@@ -9,6 +10,8 @@ public sealed class AnnouncementService(
     IAnnouncementReadOnlyQueries readQueries,
     IAnnouncementRecipientQueries recipientQueries,
     ISemesterReadOnlyQueries semesterQueries,
+    IUserReadOnlyQueries userQueries,
+    IGroupAccessQueries groupAccess,
     IAnnouncementNotifier notifier
 ) : IAnnouncementService
 {
@@ -17,16 +20,15 @@ public sealed class AnnouncementService(
     public Task<IReadOnlyList<AnnouncementDto>> ListAsync(Guid currentUserId, AnnouncementFilter filter, CancellationToken ct)
         => readQueries.ListForUserAsync(currentUserId, filter, ct);
 
-    public Task<AnnouncementDto?> GetAsync(Guid announcementId, Guid currentUserId, CancellationToken ct)
-        => readQueries.GetForUserAsync(announcementId, currentUserId, ct);
+    public async Task<AnnouncementDto> GetAsync(Guid announcementId, Guid currentUserId, CancellationToken ct)
+        => await readQueries.GetForUserAsync(announcementId, currentUserId, ct)
+           ?? throw new NotFoundException("Không tìm thấy thông báo.");
 
     public async Task<AnnouncementDto> CreateAsync(Guid currentUserId, CreateAnnouncementRequest request, CancellationToken ct)
     {
-        if (request is null)
-            throw new ArgumentNullException(nameof(request));
-
         var normalizedScope = NormalizeScope(request.Scope);
         ValidateRequest(normalizedScope, request);
+        await EnsureSenderCanTargetAsync(currentUserId, normalizedScope, request.TargetGroupIds, ct);
 
         if (request.SemesterId.HasValue)
         {
@@ -60,8 +62,8 @@ public sealed class AnnouncementService(
             }
         }
 
-        var publishAt = (request.PublishAt ?? DateTime.UtcNow).ToUniversalTime();
-        DateTime? expireAt = request.ExpireAt?.ToUniversalTime();
+        var publishAt = UtcTime.ToUtc(request.PublishAt ?? DateTime.UtcNow);
+        var expireAt = UtcTime.ToUtc(request.ExpireAt);
         if (expireAt.HasValue && expireAt.Value <= publishAt)
             throw new BadRequestException("ExpireAt phải sau PublishAt.");
 
@@ -95,11 +97,9 @@ public sealed class AnnouncementService(
 
     public async Task<AnnouncementRecipientPreviewDto> PreviewRecipientsAsync(Guid currentUserId, AnnouncementRecipientPreviewRequest request, CancellationToken ct)
     {
-        if (request is null)
-            throw new ArgumentNullException(nameof(request));
-
         var scope = NormalizeScope(request.Scope);
         ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds);
+        await EnsureSenderCanTargetAsync(currentUserId, scope, request.TargetGroupIds, ct);
         var normalizedRole = NormalizeRole(request.TargetRole);
         var (page, pageSize) = NormalizePagination(request.Page, request.PageSize);
 
@@ -114,6 +114,24 @@ public sealed class AnnouncementService(
             pageSize,
             ct);
         return new AnnouncementRecipientPreviewDto(scope, request.SemesterId, normalizedRole, request.TargetGroupIds, request.TargetUserIds, recipients);
+    }
+
+    // Mentor chỉ được gửi thông báo cho các nhóm mình hướng dẫn; moderator và admin không bị giới hạn.
+    private async Task EnsureSenderCanTargetAsync(Guid currentUserId, string scope, IReadOnlyList<Guid>? targetGroupIds, CancellationToken ct)
+    {
+        var sender = await userQueries.GetCurrentUserAsync(currentUserId, ct)
+            ?? throw new UnauthenticatedException("Phiên đăng nhập không hợp lệ.");
+        if (!string.Equals(sender.Role, "mentor", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (scope != AnnouncementScopes.Group || targetGroupIds is not { Count: > 0 })
+            throw new ForbiddenException("Mentor chỉ được gửi thông báo cho nhóm mình hướng dẫn (phạm vi group).");
+
+        foreach (var groupId in targetGroupIds.Distinct())
+        {
+            if (!await groupAccess.IsMentorAsync(groupId, currentUserId, ct))
+                throw new ForbiddenException("Mentor chỉ được gửi thông báo cho nhóm mình hướng dẫn.");
+        }
     }
 
     private static string NormalizeScope(string scope)
@@ -206,6 +224,4 @@ public sealed class AnnouncementService(
             targetUserIds,
             ct);
     }
-
-
 }
