@@ -1,9 +1,8 @@
-using System.Collections.Generic;
+using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -52,34 +51,9 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             await UpdateGroupSkillsFromActiveMembersAsync(groupId, ct);
     }
 
-    public async Task UpdateMembershipStatusAsync(Guid groupMemberId, string newStatus, CancellationToken ct)
-    {
-        var m = await db.group_members.FirstOrDefaultAsync(x => x.group_member_id == groupMemberId, ct)
-            ?? throw new KeyNotFoundException("Join request not found");
-        var wasActive = IsActiveStatus(m.status);
-        m.status = newStatus;
-        if (newStatus is "member" or "leader")
-            m.joined_at = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-
-        if (wasActive != IsActiveStatus(newStatus))
-            await UpdateGroupSkillsFromActiveMembersAsync(m.group_id, ct);
-    }
-
-    public async Task DeleteMembershipAsync(Guid groupMemberId, CancellationToken ct)
-    {
-        var m = await db.group_members.FirstOrDefaultAsync(x => x.group_member_id == groupMemberId, ct)
-            ?? throw new KeyNotFoundException("Join request not found");
-        db.group_members.Remove(m);
-        await db.SaveChangesAsync(ct);
-
-        if (IsActiveStatus(m.status))
-            await UpdateGroupSkillsFromActiveMembersAsync(m.group_id, ct);
-    }
-
     public async Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
-        // Do not filter by status; allow leaving regardless of current status value
+        // Không lọc theo trạng thái; cho phép rời nhóm ở mọi trạng thái
         var m = await db.group_members
             .FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == userId, ct);
         if (m is null) return false;
@@ -91,7 +65,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         if (wasActive)
             await UpdateGroupSkillsFromActiveMembersAsync(groupId, ct);
 
-        // Cleanup user-related applications and invitations for this group's posts
+        // Dọn đơn ứng tuyển và lời mời của người dùng liên quan đến bài đăng của nhóm
         var postIds = await db.recruitment_posts.AsNoTracking()
             .Where(p => p.group_id == groupId)
             .Select(p => p.post_id)
@@ -108,7 +82,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             }
         }
 
-        // Invitations are now group-based; clean by group_id
+        // Lời mời gắn theo nhóm nên dọn theo group_id
         var userInvs = await db.invitations
             .Where(i => i.group_id == groupId && i.invitee_user_id == userId)
             .ToListAsync(ct);
@@ -121,13 +95,16 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         var remaining = await db.group_members.AsNoTracking().CountAsync(x => x.group_id == groupId, ct);
         if (remaining == 0)
         {
-            // Remove group's recruitment posts first (defensive, though FK is Cascade)
+            // Xóa bài tuyển của nhóm trước (phòng ngừa, dù khóa ngoại đã cascade)
             var posts = await db.recruitment_posts.Where(p => p.group_id == groupId).ToListAsync(ct);
             if (posts.Count > 0)
             {
                 db.recruitment_posts.RemoveRange(posts);
                 await db.SaveChangesAsync(ct);
             }
+
+            await db.candidates.Where(c => c.applicant_group_id == groupId)
+                .ExecuteDeleteAsync(ct);
 
             var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct);
             if (g != null)
@@ -143,7 +120,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task CloseGroupAsync(Guid groupId, CancellationToken ct)
     {
         var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
-            ?? throw new KeyNotFoundException("Group not found");
+            ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
         g.status = "closed";
         g.updated_at = DateTime.UtcNow;
@@ -156,10 +133,10 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var currentLeader = await db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == currentLeaderUserId && x.status == "leader", ct)
-            ?? throw new InvalidOperationException("Current user is not leader of this group");
+            ?? throw new ConflictException("Người dùng hiện tại không phải trưởng nhóm của nhóm này.");
 
         var newLeader = await db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == newLeaderUserId && x.status == "member", ct)
-            ?? throw new KeyNotFoundException("New leader must be an existing member of the group");
+            ?? throw new NotFoundException("Trưởng nhóm mới phải là thành viên hiện có của nhóm.");
         currentLeader.status = "member";
         await db.SaveChangesAsync(ct);
         newLeader.status = "leader";
@@ -170,7 +147,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? majorId, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct)
     {
         var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
-            ?? throw new KeyNotFoundException("Group not found");
+            ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
         if (name is not null) g.name = name;
         if (description is not null) g.description = description;
@@ -198,7 +175,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task SetStatusAsync(Guid groupId, string newStatus, CancellationToken ct)
     {
         var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
-            ?? throw new KeyNotFoundException("Group not found");
+            ?? throw new NotFoundException("Không tìm thấy nhóm.");
         g.status = newStatus;
         g.updated_at = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
@@ -207,7 +184,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task<IReadOnlyList<GroupMemberRoleDto>> ListMemberRolesAsync(Guid groupId, Guid memberUserId, CancellationToken ct)
     {
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
-            ?? throw new KeyNotFoundException("Member not found in group");
+            ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
         return await (
             from r in db.group_member_roles.AsNoTracking()
@@ -232,10 +209,10 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     {
         var name = NormalizeRole(roleName);
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("roleName is required");
+            throw new BadRequestException("Vui lòng cung cấp roleName.");
 
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
-            ?? throw new KeyNotFoundException("Member not found in group");
+            ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -262,16 +239,16 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     {
         var name = NormalizeRole(roleName);
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("roleName is required");
+            throw new BadRequestException("Vui lòng cung cấp roleName.");
 
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
-            ?? throw new KeyNotFoundException("Member not found in group");
+            ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
         var role = await db.group_member_roles
             .FirstOrDefaultAsync(r => r.group_member_id == member.group_member_id && r.role_name == name, ct);
 
         if (role is null)
-            throw new KeyNotFoundException("Role not found for member");
+            throw new NotFoundException("Thành viên không có vai trò này.");
 
         db.group_member_roles.Remove(role);
         await db.SaveChangesAsync(ct);
@@ -280,7 +257,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task ReplaceMemberRolesAsync(Guid groupId, Guid memberUserId, Guid assignedByUserId, IReadOnlyCollection<string> roleNames, CancellationToken ct)
     {
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
-            ?? throw new KeyNotFoundException("Member not found in group");
+            ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
         var normalized = roleNames?
             .Select(NormalizeRole)
@@ -289,7 +266,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             .ToList() ?? new List<string>();
 
         if (normalized.Count > 1)
-            throw new ArgumentException("Only one role may be assigned to a member.");
+            throw new BadRequestException("Mỗi thành viên chỉ được gán một vai trò.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 

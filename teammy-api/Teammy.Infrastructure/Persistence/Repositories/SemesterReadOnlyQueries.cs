@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Domain.Semesters;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -157,10 +156,10 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
         var p = s.semester_policy;
         if (p is null) return SemesterPhase.Unknown;
         var today = DateOnly.FromDateTime(nowUtc);
-        var teamSelfStart = ToDateOnly(p.team_self_select_start);
-        var teamSelfEnd = ToDateOnly(p.team_self_select_end);
-        var topicSelfStart = ToDateOnly(p.topic_self_select_start);
-        var topicSelfEnd = ToDateOnly(p.topic_self_select_end);
+        var teamSelfStart = p.team_self_select_start;
+        var teamSelfEnd = p.team_self_select_end;
+        var topicSelfStart = p.topic_self_select_start;
+        var topicSelfEnd = p.topic_self_select_end;
         var semesterEnd = s.end_date ?? topicSelfEnd;
         if (teamSelfStart == default ||
             teamSelfEnd == default ||
@@ -177,17 +176,6 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
         if (today <= semesterEnd) return SemesterPhase.TopicSuggesting;
         return SemesterPhase.Finished;
     }
-    private static DateOnly ToDateOnly(DateOnly d) => d;
-
-    private static DateOnly ToDateOnly(DateOnly? d) =>
-        d ?? default;
-
-    private static DateOnly ToDateOnly(DateTime dt) =>
-        DateOnly.FromDateTime(dt);
-
-    private static DateOnly ToDateOnly(DateTime? dt) =>
-        dt.HasValue ? DateOnly.FromDateTime(dt.Value) : default;
-
     private static string NormalizeSeason(string? season)
         => string.IsNullOrWhiteSpace(season) ? string.Empty : season.Trim().ToUpperInvariant();
 

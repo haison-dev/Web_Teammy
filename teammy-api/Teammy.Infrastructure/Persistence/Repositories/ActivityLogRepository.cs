@@ -1,15 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class ActivityLogRepository(AppDbContext db) : IActivityLogRepository
 {
-    private readonly AppDbContext _db = db;
-
     public async Task<ActivityLogDto> InsertAsync(ActivityLogRecord record, CancellationToken ct)
     {
         var entity = new activity_log
@@ -29,8 +26,8 @@ public sealed class ActivityLogRepository(AppDbContext db) : IActivityLogReposit
             created_at = DateTime.UtcNow
         };
 
-        _db.activity_logs.Add(entity);
-        await _db.SaveChangesAsync(ct);
+        db.activity_logs.Add(entity);
+        await db.SaveChangesAsync(ct);
 
         return await BuildQueryById(entity.activity_id)
             .FirstAsync(ct);
@@ -38,7 +35,7 @@ public sealed class ActivityLogRepository(AppDbContext db) : IActivityLogReposit
 
     public async Task<IReadOnlyList<ActivityLogDto>> ListAsync(ActivityLogListRequest request, CancellationToken ct)
     {
-        var baseQuery = _db.activity_logs.AsNoTracking();
+        var baseQuery = db.activity_logs.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(request.EntityType))
             baseQuery = baseQuery.Where(x => x.entity_type == request.EntityType);
@@ -67,17 +64,14 @@ public sealed class ActivityLogRepository(AppDbContext db) : IActivityLogReposit
             .ToListAsync(ct);
     }
 
-    private IQueryable<ActivityLogDto> BuildQuery()
-        => Project(_db.activity_logs.AsNoTracking());
-
     private IQueryable<ActivityLogDto> BuildQueryById(Guid id)
-        => Project(_db.activity_logs.AsNoTracking().Where(log => log.activity_id == id));
+        => Project(db.activity_logs.AsNoTracking().Where(log => log.activity_id == id));
 
     private IQueryable<ActivityLogDto> Project(IQueryable<activity_log> source)
         => from log in source
-           join actor in _db.users.AsNoTracking() on log.actor_id equals actor.user_id into actorJoin
+           join actor in db.users.AsNoTracking() on log.actor_id equals actor.user_id into actorJoin
            from actor in actorJoin.DefaultIfEmpty()
-           join target in _db.users.AsNoTracking() on log.target_user_id equals target.user_id into targetJoin
+           join target in db.users.AsNoTracking() on log.target_user_id equals target.user_id into targetJoin
            from target in targetJoin.DefaultIfEmpty()
            select new ActivityLogDto(
                log.activity_id,

@@ -1,9 +1,8 @@
+using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
-using Teammy.Infrastructure.Persistence;
-using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -106,31 +105,13 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
     public Task<bool> IsLeaderAsync(Guid groupId, Guid userId, CancellationToken ct)
         => db.group_members.AsNoTracking().AnyAsync(x => x.group_id == groupId && x.user_id == userId && x.status == "leader", ct);
 
-    public Task<Guid?> GetGroupLeaderUserIdAsync(Guid groupId, CancellationToken ct)
-        => db.group_members.AsNoTracking()
-            .Where(x => x.group_id == groupId && x.status == "leader")
-            .OrderByDescending(x => x.joined_at)
-            .Select(x => (Guid?)x.user_id)
-            .FirstOrDefaultAsync(ct);
-
     public Task<bool> HasActiveMembershipInSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct)
         => db.group_members.AsNoTracking().AnyAsync(x => x.user_id == userId && x.semester_id == semesterId && (x.status == "pending" || x.status == "member" || x.status == "leader"), ct);
-
-    public Task<bool> HasActiveGroupAsync(Guid userId, Guid semesterId, CancellationToken ct)
-        => db.group_members.AsNoTracking()
-            .Join(db.groups.AsNoTracking(),
-                m => m.group_id,
-                g => g.group_id,
-                (m, g) => new { m, g })
-            .AnyAsync(x => x.m.user_id == userId
-                           && x.m.semester_id == semesterId
-                           && (x.m.status == "member" || x.m.status == "leader")
-                           && x.g.status == "active", ct);
 
     public async Task<(int MaxMembers, int ActiveCount)> GetGroupCapacityAsync(Guid groupId, CancellationToken ct)
     {
         var g = await db.groups.AsNoTracking().FirstOrDefaultAsync(x => x.group_id == groupId, ct)
-            ?? throw new KeyNotFoundException("Group not found");
+            ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var activeCount = await db.group_members.AsNoTracking().CountAsync(x => x.group_id == groupId && (x.status == "member" || x.status == "leader"), ct);
         return (g.max_members, activeCount);
     }
@@ -553,7 +534,7 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             .FirstOrDefaultAsync(ct);
 
         var missing = info.max_members - activeCount;
-        var message = $"Group mentor confirmed but only {activeCount}/{info.max_members} members. Recruit {missing} more member{(missing == 1 ? string.Empty : "s")}.";
+        var message = $"Mentor đã xác nhận nhưng nhóm mới có {activeCount}/{info.max_members} thành viên. Cần tuyển thêm {missing} thành viên.";
 
         return new GroupPendingItemDto(
             "member_reminder",

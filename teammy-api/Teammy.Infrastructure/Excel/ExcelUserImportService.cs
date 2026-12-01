@@ -1,7 +1,6 @@
 using System.Net.Mail;
 using System.Globalization;
 using ClosedXML.Excel;
-using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Application.Users.Import.Dtos;
@@ -15,8 +14,7 @@ public sealed class ExcelUserImportService(
     IMajorReadOnlyQueries majorQueries,
     ISemesterReadOnlyQueries semesterQueries,
     IStudentSemesterReadOnlyQueries studentSemesterReadOnly,
-    IStudentSemesterWriteRepository studentSemesterWrite,
-    IEmailSender emailSender
+    IStudentSemesterWriteRepository studentSemesterWrite
 ) : IUserImportService
 {
     private static readonly string[] Headers = { "Email","DisplayName","Role","MajorName","Gender","StudentCode","GPA","SemesterCode" };
@@ -37,14 +35,14 @@ public sealed class ExcelUserImportService(
         var ws = wb.AddWorksheet("Users");
         var lookup = wb.AddWorksheet("Lookups");
 
-        // Header
+        // Dòng tiêu đề
         for (int i = 0; i < Headers.Length; i++)
             ws.Cell(1, i + 1).Value = Headers[i];
 
         ws.Range("A1:H1").Style.Font.Bold = true;
         ws.Columns(1, 8).Width = 28;
 
-        // Sample rows
+        // Dòng ví dụ
         ws.Cell(2, 1).Value = "alice@example.com";
         ws.Cell(2, 2).Value = "Alice Nguyen";
         ws.Cell(2, 3).Value = roles.FirstOrDefault() ?? "student";
@@ -63,7 +61,7 @@ public sealed class ExcelUserImportService(
         ws.Cell(3, 7).Value = "";
         ws.Cell(3, 8).Value = "FA2025";
 
-        // Lookups
+        // Danh sách tra cứu
         lookup.Cell(1,1).Value = "Roles";
         for (int i = 0; i < roles.Count; i++) lookup.Cell(i+2, 1).Value = roles[i];
 
@@ -73,20 +71,20 @@ public sealed class ExcelUserImportService(
         lookup.Cell(1,5).Value = "Genders";
         for (int i = 0; i < genders.Length; i++) lookup.Cell(i+2, 5).Value = genders[i];
 
-        // Named ranges
+        // Vùng dữ liệu đặt tên
         var rolesRange   = lookup.Range(2,1, roles.Count + 1, 1); rolesRange.AddToNamed("RolesRange");
         var majorsRange  = lookup.Range(2,3, majors.Count + 1,3); majorsRange.AddToNamed("MajorsRange");
         var gendersRange = lookup.Range(2,5, genders.Length + 1,5); gendersRange.AddToNamed("GendersRange");
 
-        // Data validations
+        // Ràng buộc dữ liệu của ô
         ws.Range("C2:C10000").CreateDataValidation().List("=RolesRange", true);
         ws.Range("D2:D10000").CreateDataValidation().List("=MajorsRange", false);
         ws.Range("E2:E10000").CreateDataValidation().List("=GendersRange", false);
 
-        // Required markers
-        ws.Range("A2:A10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // Email required
-        ws.Range("B2:B10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // DisplayName required
-        ws.Range("C2:C10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // Role required
+        // Đánh dấu cột bắt buộc
+        ws.Range("A2:A10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // Bắt buộc có Email
+        ws.Range("B2:B10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // Bắt buộc có DisplayName
+        ws.Range("C2:C10000").Style.Fill.BackgroundColor = XLColor.LightYellow; // Bắt buộc có Role
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
@@ -103,7 +101,7 @@ public sealed class ExcelUserImportService(
         var errors = new List<ImportUsersError>();
         var semesters = await semesterQueries.ListAsync(ct);
 
-        // Read rows
+        // Đọc từng dòng
         for (int r = 2; r <= lastRow; r++)
         {
             string email = ws.Cell(r,1).GetString().Trim();
@@ -117,23 +115,23 @@ public sealed class ExcelUserImportService(
 
             double? gpa = null;
 
-            // GPA parsing notes:
-            // - Excel numeric cells should be read as numbers (culture-independent)
-            // - String cells may contain either decimal dot (3.5) or decimal comma (3,5)
-            // - We must NOT parse decimal comma as thousands separator ("3,5" -> 35)
+            // Lưu ý khi đọc GPA:
+            // - Ô kiểu số của Excel phải đọc là số (không phụ thuộc vùng miền)
+            // - Ô kiểu chữ có thể dùng dấu chấm (3.5) hoặc dấu phẩy thập phân (3,5)
+            // - KHÔNG được hiểu dấu phẩy thập phân là dấu ngăn hàng nghìn ("3,5" -> 35)
             if (!gpaCell.IsEmpty())
             {
                 if (gpaCell.TryGetValue<double>(out var numericGpa))
                 {
                     if (numericGpa < 0)
                     {
-                        errors.Add(new ImportUsersError(r, "GPA must be >= 0"));
+                        errors.Add(new ImportUsersError(r, "GPA phải lớn hơn hoặc bằng 0"));
                         continue;
                     }
 
                     if (numericGpa > 10)
                     {
-                        errors.Add(new ImportUsersError(r, "GPA must be <= 10"));
+                        errors.Add(new ImportUsersError(r, "GPA phải nhỏ hơn hoặc bằng 10"));
                         continue;
                     }
 
@@ -148,13 +146,13 @@ public sealed class ExcelUserImportService(
                         {
                             if (parsedGpa < 0)
                             {
-                                errors.Add(new ImportUsersError(r, "GPA must be >= 0"));
+                                errors.Add(new ImportUsersError(r, "GPA phải lớn hơn hoặc bằng 0"));
                                 continue;
                             }
 
                             if (parsedGpa > 10)
                             {
-                                errors.Add(new ImportUsersError(r, "GPA must be <= 10"));
+                                errors.Add(new ImportUsersError(r, "GPA phải nhỏ hơn hoặc bằng 10"));
                                 continue;
                             }
 
@@ -162,34 +160,34 @@ public sealed class ExcelUserImportService(
                         }
                         else
                         {
-                            errors.Add(new ImportUsersError(r, "GPA format is invalid"));
+                            errors.Add(new ImportUsersError(r, "GPA sai định dạng"));
                             continue;
                         }
                     }
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(name)) continue; // skip empty row
+            if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(name)) continue; // Bỏ qua dòng trống
 
-            // Validate core required
+            // Kiểm tra các cột bắt buộc
             if (string.IsNullOrWhiteSpace(email))
             {
-                errors.Add(new ImportUsersError(r, "Email is required"));
+                errors.Add(new ImportUsersError(r, "Vui lòng nhập Email"));
                 continue;
             }
             if (!IsValidEmail(email))
             {
-                errors.Add(new ImportUsersError(r, "Email format is invalid"));
+                errors.Add(new ImportUsersError(r, "Email sai định dạng"));
                 continue;
             }
             if (string.IsNullOrWhiteSpace(name))
             {
-                errors.Add(new ImportUsersError(r, "DisplayName is required"));
+                errors.Add(new ImportUsersError(r, "Vui lòng nhập DisplayName"));
                 continue;
             }
             if (string.IsNullOrWhiteSpace(role))
             {
-                errors.Add(new ImportUsersError(r, "Role is required"));
+                errors.Add(new ImportUsersError(r, "Vui lòng nhập Role"));
                 continue;
             }
 
@@ -205,20 +203,20 @@ public sealed class ExcelUserImportService(
             ));
         }
 
-        // early exits
+        // Dừng sớm
         if (rows.Count == 0)
             return new ImportUsersResult(0, 0, 0, errors);
 
-        // Deduplicate by email inside file
+        // Loại email trùng trong tệp
         var firstByEmail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filtered = new List<ImportUserRow>();
         foreach (var row in rows)
         {
             if (firstByEmail.Add(row.Email)) filtered.Add(row);
-            else errors.Add(new ImportUsersError(-1, $"Duplicate email in file: {row.Email} (skipped)"));
+            else errors.Add(new ImportUsersError(-1, $"Email bị trùng trong tệp: {row.Email} (đã bỏ qua)"));
         }
 
-        // Deduplicate by student code inside file
+        // Loại mã sinh viên trùng trong tệp
         var firstByStudentCode = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filteredByCode = new List<ImportUserRow>(filtered.Count);
         foreach (var row in filtered)
@@ -232,18 +230,18 @@ public sealed class ExcelUserImportService(
             if (firstByStudentCode.Add(row.StudentCode!))
                 filteredByCode.Add(row);
             else
-                errors.Add(new ImportUsersError(-1, $"Duplicate student code in file: {row.StudentCode} (email: {row.Email})"));
+                errors.Add(new ImportUsersError(-1, $"Mã sinh viên bị trùng trong tệp: {row.StudentCode} (email: {row.Email})"));
         }
 
         int created = 0, skipped = 0;
 
         foreach (var row in filteredByCode)
         {
-            // Role map
+            // Đối chiếu vai trò
             var roleId = await roleQueries.GetRoleIdByNameAsync(row.Role, ct);
             if (roleId is null)
             {
-                errors.Add(new ImportUsersError(-1, $"Role not found: {row.Role} (email: {row.Email})"));
+                errors.Add(new ImportUsersError(-1, $"Không tìm thấy vai trò: {row.Role} (email: {row.Email})"));
                 skipped++;
                 continue;
             }
@@ -256,7 +254,7 @@ public sealed class ExcelUserImportService(
             {
                 if (string.IsNullOrWhiteSpace(row.SemesterCode))
                 {
-                    errors.Add(new ImportUsersError(-1, $"SemesterCode is required for student (email: {row.Email})"));
+                    errors.Add(new ImportUsersError(-1, $"Sinh viên bắt buộc có SemesterCode (email: {row.Email})"));
                     skipped++;
                     continue;
                 }
@@ -264,20 +262,20 @@ public sealed class ExcelUserImportService(
                 semesterId = ResolveSemesterId(row.SemesterCode, semesters);
                 if (!semesterId.HasValue)
                 {
-                    errors.Add(new ImportUsersError(-1, $"Semester not found: {row.SemesterCode} (email: {row.Email})"));
+                    errors.Add(new ImportUsersError(-1, $"Không tìm thấy học kỳ: {row.SemesterCode} (email: {row.Email})"));
                     skipped++;
                     continue;
                 }
             }
 
-            // Major map (optional)
+            // Đối chiếu chuyên ngành (không bắt buộc)
             Guid? majorId = null;
             if (!string.IsNullOrWhiteSpace(row.MajorName))
             {
                 majorId = await majorQueries.FindMajorIdByNameAsync(row.MajorName!, ct);
                 if (majorId is null)
                 {
-                    errors.Add(new ImportUsersError(-1, $"Major not found: {row.MajorName} (email: {row.Email})"));
+                    errors.Add(new ImportUsersError(-1, $"Không tìm thấy chuyên ngành: {row.MajorName} (email: {row.Email})"));
                     skipped++;
                     continue;
                 }
@@ -288,13 +286,13 @@ public sealed class ExcelUserImportService(
                 var codeOwner = await userReadOnlyQueries.GetByStudentCodeAsync(row.StudentCode!, ct);
                 if (codeOwner is not null && (!existingUserId.HasValue || codeOwner.UserId != existingUserId.Value))
                 {
-                    errors.Add(new ImportUsersError(-1, $"StudentCode already exists: {row.StudentCode} (email: {row.Email})"));
+                    errors.Add(new ImportUsersError(-1, $"Mã sinh viên đã tồn tại: {row.StudentCode} (email: {row.Email})"));
                     skipped++;
                     continue;
                 }
             }
 
-            // Exists?
+            // Đã tồn tại?
             if (existingUserId.HasValue)
             {
                 if (isStudent && semesterId.HasValue)
@@ -320,16 +318,6 @@ public sealed class ExcelUserImportService(
             await userWriteRepo.AssignRoleAsync(userId, roleId.Value, ct);
             if (isStudent && semesterId.HasValue)
                 await studentSemesterWrite.SetCurrentSemesterAsync(userId, semesterId.Value, ct);
-
-            var subject = "TEAMMY - Your account is ready";
-            var html = $"""
-<p>Hello {System.Net.WebUtility.HtmlEncode(row.DisplayName)},</p>
-<p>Your TEAMMY account has been created with this email: <b>{System.Net.WebUtility.HtmlEncode(row.Email)}</b>.</p>
-<p>Please login to TEAMMY to complete your profile.</p>
-""";
-            var sent = await emailSender.SendAsync(row.Email, subject, html, ct);
-            if (!sent)
-                errors.Add(new ImportUsersError(-1, $"Email failed to send (email: {row.Email})"));
 
             created++;
         }
@@ -390,7 +378,7 @@ public sealed class ExcelUserImportService(
 
             if (rowIsEmpty)
             {
-                const string emptyMessage = "Row is empty";
+                const string emptyMessage = "Dòng trống";
                 columns.Add(new UserColumnValidation("Email", false, emptyMessage));
                 columns.Add(new UserColumnValidation("DisplayName", false, emptyMessage));
                 columns.Add(new UserColumnValidation("Role", false, emptyMessage));
@@ -399,7 +387,7 @@ public sealed class ExcelUserImportService(
                 columns.Add(new UserColumnValidation("StudentCode", false, emptyMessage));
                 columns.Add(new UserColumnValidation("GPA", false, emptyMessage));
                 columns.Add(new UserColumnValidation("SemesterCode", false, emptyMessage));
-                messages.Add("Row has no data");
+                messages.Add("Dòng không có dữ liệu");
                 invalidCount++;
                 results.Add(new UserImportRowValidation(rowNumber, false, columns, messages));
                 continue;
@@ -412,21 +400,21 @@ public sealed class ExcelUserImportService(
             if (string.IsNullOrWhiteSpace(email))
             {
                 emailValid = false;
-                emailErrors.Add("Email is required");
+                emailErrors.Add("Vui lòng nhập Email");
             }
             else if (!IsValidEmail(email))
             {
                 emailValid = false;
-                emailErrors.Add("Email format is invalid");
+                emailErrors.Add("Email sai định dạng");
             }
             else if (!emailFirstOccurrence.TryAdd(email, rowNumber))
             {
                 emailValid = false;
-                emailErrors.Add("Duplicate email within payload");
+                emailErrors.Add("Email bị trùng trong dữ liệu gửi lên");
             }
             else if (await EmailExistsAsync(email, emailExistsCache, ct))
             {
-                // Existing email is allowed; row will be treated as update/skip.
+                // Cho phép email đã tồn tại; dòng đó sẽ được cập nhật hoặc bỏ qua.
                 emailValid = true;
                 emailExists = true;
             }
@@ -434,14 +422,14 @@ public sealed class ExcelUserImportService(
             columns.Add(new UserColumnValidation("Email", emailValid, emailValid ? null : string.Join("; ", emailErrors)));
 
             bool nameValid = !string.IsNullOrWhiteSpace(displayName);
-            columns.Add(new UserColumnValidation("DisplayName", nameValid, nameValid ? null : "DisplayName is required"));
+            columns.Add(new UserColumnValidation("DisplayName", nameValid, nameValid ? null : "Vui lòng nhập DisplayName"));
 
             bool roleValid = true;
             string? roleError = null;
             if (string.IsNullOrWhiteSpace(role))
             {
                 roleValid = false;
-                roleError = "Role is required";
+                roleError = "Vui lòng nhập Role";
             }
             else
             {
@@ -454,7 +442,7 @@ public sealed class ExcelUserImportService(
                 if (roleId is null)
                 {
                     roleValid = false;
-                    roleError = $"Role '{role}' not found";
+                    roleError = $"Không tìm thấy vai trò '{role}'";
                 }
             }
             columns.Add(new UserColumnValidation("Role", roleValid, roleError));
@@ -472,7 +460,7 @@ public sealed class ExcelUserImportService(
                 if (majorId is null)
                 {
                     majorValid = false;
-                    majorError = $"Major '{major}' not found";
+                    majorError = $"Không tìm thấy chuyên ngành '{major}'";
                 }
             }
             columns.Add(new UserColumnValidation("MajorName", majorValid, majorError));
@@ -485,7 +473,7 @@ public sealed class ExcelUserImportService(
                 if (!AllowedGenders.Contains(normalizedGender))
                 {
                     genderValid = false;
-                    genderError = "Gender must be male, female, or other";
+                    genderError = "Giới tính phải là male, female hoặc other";
                 }
             }
             columns.Add(new UserColumnValidation("Gender", genderValid, genderError));
@@ -496,12 +484,12 @@ public sealed class ExcelUserImportService(
                 if (studentCode.Length > 30)
                 {
                     studentCodeValid = false;
-                    studentCodeError = "StudentCode must be <= 30 characters";
+                    studentCodeError = "Mã sinh viên (StudentCode) tối đa 30 ký tự";
                 }
                 else if (!studentCodeFirstOccurrence.TryAdd(studentCode, rowNumber))
                 {
                     studentCodeValid = false;
-                    studentCodeError = "Duplicate StudentCode within payload";
+                    studentCodeError = "Mã sinh viên bị trùng trong dữ liệu gửi lên";
                 }
                 else
                 {
@@ -512,7 +500,7 @@ public sealed class ExcelUserImportService(
                         if (!userId.HasValue || userId.Value != codeOwner.Value)
                         {
                             studentCodeValid = false;
-                            studentCodeError = "StudentCode already exists in system";
+                            studentCodeError = "Mã sinh viên đã tồn tại trong hệ thống";
                         }
                     }
                 }
@@ -526,12 +514,12 @@ public sealed class ExcelUserImportService(
                 if (gpa < 0)
                 {
                     gpaValid = false;
-                    gpaError = "GPA must be >= 0";
+                    gpaError = "GPA phải lớn hơn hoặc bằng 0";
                 }
                 else if (gpa > 10)
                 {
                     gpaValid = false;
-                    gpaError = "GPA must be <= 10";
+                    gpaError = "GPA phải nhỏ hơn hoặc bằng 10";
                 }
             }
             columns.Add(new UserColumnValidation("GPA", gpaValid, gpaError));
@@ -543,7 +531,7 @@ public sealed class ExcelUserImportService(
                 if (string.IsNullOrWhiteSpace(semesterCode))
                 {
                     semesterValid = false;
-                    semesterError = "SemesterCode is required for student";
+                    semesterError = "Sinh viên bắt buộc có SemesterCode";
                 }
                 else
                 {
@@ -551,7 +539,7 @@ public sealed class ExcelUserImportService(
                     if (!semId.HasValue)
                     {
                         semesterValid = false;
-                        semesterError = $"Semester '{semesterCode}' not found";
+                        semesterError = $"Không tìm thấy học kỳ '{semesterCode}'";
                     }
                     else if (emailExists)
                     {
@@ -560,16 +548,16 @@ public sealed class ExcelUserImportService(
                         {
                             var current = await studentSemesterReadOnly.GetCurrentSemesterIdAsync(userId.Value, ct);
                             if (current.HasValue && current.Value == semId.Value)
-                                messages.Add("Existing student in same semester; row will be skipped.");
+                                messages.Add("Sinh viên đã có trong học kỳ này; dòng sẽ được bỏ qua.");
                             else
-                                messages.Add("Existing student; semester will be updated.");
+                                messages.Add("Sinh viên đã tồn tại; học kỳ sẽ được cập nhật.");
                         }
                     }
                 }
             }
             else if (emailExists)
             {
-                messages.Add("Existing user; row will be skipped.");
+                messages.Add("Người dùng đã tồn tại; dòng sẽ được bỏ qua.");
             }
             columns.Add(new UserColumnValidation("SemesterCode", semesterValid, semesterError));
 
@@ -620,11 +608,11 @@ public sealed class ExcelUserImportService(
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
-        // Normalize common user inputs:
-        // - "3,5" => "3.5" (decimal comma)
-        // - "3.5" stays as-is
-        // - If both separators exist, treat the last one as the decimal separator
-        //   and strip the other as thousands separator.
+        // Chuẩn hóa các kiểu người dùng hay nhập:
+        // - "3,5" => "3.5" (dấu phẩy thập phân)
+        // - "3.5" giữ nguyên
+        // - Nếu có cả hai dấu, dấu đứng sau cùng là dấu thập phân,
+        //   dấu còn lại là dấu ngăn hàng nghìn và bị loại bỏ.
         var s = raw.Trim().Replace(" ", string.Empty);
 
         var hasDot = s.Contains('.');
@@ -636,12 +624,12 @@ public sealed class ExcelUserImportService(
             var lastComma = s.LastIndexOf(',');
             if (lastDot > lastComma)
             {
-                // dot is decimal separator -> remove commas
+                // Dấu chấm là dấu thập phân -> bỏ dấu phẩy
                 s = s.Replace(",", string.Empty);
             }
             else
             {
-                // comma is decimal separator -> remove dots, convert comma to dot
+                // Dấu phẩy là dấu thập phân -> bỏ dấu chấm, đổi phẩy thành chấm
                 s = s.Replace(".", string.Empty).Replace(',', '.');
             }
         }
@@ -651,12 +639,6 @@ public sealed class ExcelUserImportService(
         }
 
         return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-    }
-
-    private static string BuildSemesterCode(string? season, int year)
-    {
-        var s = (season ?? string.Empty).Trim().ToUpperInvariant();
-        return string.IsNullOrWhiteSpace(s) || year <= 0 ? string.Empty : $"{s}{year}";
     }
 
     private static Guid? ResolveSemesterId(string semesterCode, IReadOnlyList<SemesterSummaryDto> semesters)

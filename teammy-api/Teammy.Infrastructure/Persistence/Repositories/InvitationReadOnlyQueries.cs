@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Invitations.Dtos;
-using Teammy.Infrastructure.Persistence;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -71,12 +70,6 @@ public sealed class InvitationReadOnlyQueries(AppDbContext db) : IInvitationRead
             );
         return q.ToListAsync(ct).ContinueWith(t => (IReadOnlyList<InvitationListItemDto>)t.Result, ct);
     }
-
-    public Task<Guid?> FindPendingIdAsync(Guid groupId, Guid inviteeUserId, CancellationToken ct)
-        => db.invitations.AsNoTracking()
-            .Where(i => i.group_id == groupId && i.invitee_user_id == inviteeUserId && i.status == "pending")
-            .Select(i => (Guid?)i.invitation_id)
-            .FirstOrDefaultAsync(ct);
 
     public Task<(Guid InvitationId, string Status, Guid? TopicId)?> FindAnyAsync(Guid groupId, Guid inviteeUserId, CancellationToken ct)
         => db.invitations.AsNoTracking()
