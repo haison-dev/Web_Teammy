@@ -11,7 +11,8 @@ public sealed class UserProfileService(
     IPositionReadOnlyQueries positions,
     IGroupRepository groupRepository,
     IGroupReadOnlyQueries groups,
-    IStudentSemesterReadOnlyQueries studentSemesters) : IUserProfileService
+    IStudentSemesterReadOnlyQueries studentSemesters,
+    IUnitOfWork unitOfWork) : IUserProfileService
 {
     /// <summary>
     /// Sinh viên có thể mời. Học kỳ lấy theo thứ tự: từ yêu cầu, từ nhóm được chỉ định,
@@ -48,7 +49,7 @@ public sealed class UserProfileService(
 
     public async Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateUserProfileRequest request, CancellationToken ct)
     {
-        if (request is null) throw new ArgumentNullException(nameof(request));
+        if (request is null) throw new BadRequestException("Vui lòng gửi dữ liệu yêu cầu.");
         if (string.IsNullOrWhiteSpace(request.DisplayName))
             throw new BadRequestException("Vui lòng nhập DisplayName.");
 
@@ -60,19 +61,7 @@ public sealed class UserProfileService(
             ? null
             : request.Gender.Trim().ToLowerInvariant();
 
-        await write.UpdateProfileAsync(
-            userId,
-            request.DisplayName.Trim(),
-            request.Phone?.Trim(),
-            current.StudentCode,
-            normalizedGender,
-            current.MajorId,
-            skillsJson,
-            request.SkillsCompleted,
-            NormalizePortfolio(request.PortfolioUrl),
-            ct);
-
-        // Vị trí mong muốn được cập nhật qua /me/profile.
+        // Kiểm tra vị trí mong muốn trước khi ghi để không lưu hồ sơ dở dang.
         if (request.DesiredPositionId.HasValue)
         {
             if (!current.MajorId.HasValue)
@@ -83,9 +72,22 @@ public sealed class UserProfileService(
                 throw new BadRequestException("Vị trí mong muốn không thuộc chuyên ngành của người dùng.");
         }
 
-        await write.UpdateDesiredPositionAsync(userId, request.DesiredPositionId, ct);
-
-        await groupRepository.RefreshSkillsForMemberAsync(userId, ct);
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            await write.UpdateProfileAsync(
+                userId,
+                request.DisplayName.Trim(),
+                request.Phone?.Trim(),
+                current.StudentCode,
+                normalizedGender,
+                current.MajorId,
+                skillsJson,
+                request.SkillsCompleted,
+                NormalizePortfolio(request.PortfolioUrl),
+                ct);
+            await write.UpdateDesiredPositionAsync(userId, request.DesiredPositionId, ct);
+            await groupRepository.RefreshSkillsForMemberAsync(userId, ct);
+        }, ct);
 
         return await GetProfileAsync(userId, ct);
     }

@@ -14,7 +14,8 @@ public sealed class ProfilePostService(
     IInvitationRepository invitationRepo,
     IInvitationNotifier invitationNotifier,
     IStudentSemesterReadOnlyQueries studentSemesterQueries,
-    ISemesterReadOnlyQueries semesterQueries) : IProfilePostService
+    ISemesterReadOnlyQueries semesterQueries,
+    IUnitOfWork unitOfWork) : IProfilePostService
 {
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateProfilePostRequest req, CancellationToken ct)
     {
@@ -214,12 +215,15 @@ public sealed class ProfilePostService(
             if (!userMajor.HasValue || userMajor.Value != invitation.GroupMajorId.Value)
                 throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
         }
-        await groupRepo.AddMembershipAsync(invitation.GroupId, currentUserId, invitation.SemesterId, "member", ct);
-        await repo.UpdateApplicationStatusAsync(candidateId, "accepted", ct);
-        await repo.RejectPendingProfileInvitationsAsync(currentUserId, invitation.SemesterId, candidateId, ct);
-        await repo.DeleteProfilePostsForUserAsync(currentUserId, invitation.SemesterId, ct);
-        await repo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, invitation.SemesterId, ct);
-        var revoked = await invitationRepo.RevokePendingForUserInSemesterAsync(currentUserId, invitation.SemesterId, null, ct);
+        var revoked = await unitOfWork.ExecuteAsync(async () =>
+        {
+            await groupRepo.AddMembershipAsync(invitation.GroupId, currentUserId, invitation.SemesterId, "member", ct);
+            await repo.UpdateApplicationStatusAsync(candidateId, "accepted", ct);
+            await repo.RejectPendingProfileInvitationsAsync(currentUserId, invitation.SemesterId, candidateId, ct);
+            await repo.DeleteProfilePostsForUserAsync(currentUserId, invitation.SemesterId, ct);
+            await repo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, invitation.SemesterId, ct);
+            return await invitationRepo.RevokePendingForUserInSemesterAsync(currentUserId, invitation.SemesterId, null, ct);
+        }, ct);
         foreach (var (revokedId, revokedGroupId) in revoked)
         {
             await invitationNotifier.NotifyInvitationStatusAsync(currentUserId, revokedId, "revoked", ct);

@@ -89,7 +89,7 @@ public sealed class TopicWriteRepository : ITopicWriteRepository
 
         if (entity is null) return;
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await using var tx = await _db.BeginOwnedTransactionAsync(ct);
         await _db.groups.Where(g => g.topic_id == topicId)
             .ExecuteUpdateAsync(s => s.SetProperty(g => g.topic_id, (Guid?)null), ct);
         await _db.invitations.Where(i => i.topic_id == topicId)

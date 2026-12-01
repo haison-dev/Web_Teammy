@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
-using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Topics.Dtos;
 using Teammy.Application.Topics.Services;
 
@@ -31,7 +30,7 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     }
 
     [HttpGet]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<TopicListItemDto>>>> GetAll(
         [FromQuery] string? q,
         [FromQuery] Guid? semesterId,
@@ -39,12 +38,12 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
         [FromQuery] Guid? majorId,
         [FromQuery] string? ownedBy,
         CancellationToken ct)
-        => Success(await service.GetAllAsync(q, semesterId, status, majorId, ResolveOwner(ownedBy), ct));
+        => Success(await service.GetAllAsync(q, semesterId, status, majorId, ownedBy, CurrentUserId, ct));
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<TopicDetailDto>>> GetById(Guid id, CancellationToken ct)
-        => Success(await service.GetByIdAsync(id, ct) ?? throw new NotFoundException("Không tìm thấy đề tài."));
+        => Success(await service.GetByIdAsync(id, ct));
 
     [HttpPost]
     [Authorize(Roles = "moderator")]
@@ -97,13 +96,4 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     [Authorize(Roles = "moderator")]
     public async Task<ActionResult<ResponseData<TopicImportValidationResult>>> ValidateImport([FromBody] TopicImportValidationRequest request, CancellationToken ct)
         => Success(await service.ValidateImportAsync(request, ct));
-
-    // "me": chỉ lấy đề tài của chính người gọi.
-    private Guid? ResolveOwner(string? ownedBy)
-        => ownedBy?.Trim().ToLowerInvariant() switch
-        {
-            null or "" or "all" => null,
-            "me" => CurrentUserId,
-            _ => throw new BadRequestException("ownedBy phải là 'me', 'all' hoặc để trống.")
-        };
 }

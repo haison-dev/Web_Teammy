@@ -9,4 +9,7 @@ public interface IChatSessionMessageService
     Task<ChatMessageDto> SetPinAsync(Guid sessionId, Guid messageId, Guid currentUserId, bool pin, CancellationToken ct);
     Task<ChatMessageDto> DeleteMessageAsync(Guid sessionId, Guid messageId, Guid currentUserId, CancellationToken ct);
     Task MarkReadAsync(Guid sessionId, Guid currentUserId, Guid? messageId, CancellationToken ct);
+
+    /// <summary>Báo lỗi 404 hoặc 403 nếu người dùng không thuộc phiên trò chuyện.</summary>
+    Task EnsureCanAccessAsync(Guid sessionId, Guid currentUserId, CancellationToken ct);
 }

@@ -51,14 +51,14 @@ public sealed class SemesterService(
     public Task<IReadOnlyList<SemesterSummaryDto>> GetSemestersAsync(CancellationToken ct)
         => queries.ListAsync(ct);
 
-    public Task<SemesterDetailDto?> GetSemesterAsync(Guid id, CancellationToken ct)
-        => queries.GetByIdAsync(id, ct);
+    public async Task<SemesterDetailDto> GetSemesterAsync(Guid id, CancellationToken ct)
+        => await queries.GetByIdAsync(id, ct) ?? throw new NotFoundException("Không tìm thấy học kỳ.");
 
-    public Task<SemesterDetailDto?> GetActiveSemesterAsync(CancellationToken ct)
-        => queries.GetActiveAsync(ct);
+    public async Task<SemesterDetailDto> GetActiveSemesterAsync(CancellationToken ct)
+        => await queries.GetActiveAsync(ct) ?? throw new NotFoundException("Hiện không có học kỳ đang hoạt động.");
 
-    public Task<SemesterPolicyDto?> GetPolicyAsync(Guid id, CancellationToken ct)
-        => queries.GetPolicyAsync(id, ct);
+    public async Task<SemesterPolicyDto> GetPolicyAsync(Guid id, CancellationToken ct)
+        => await queries.GetPolicyAsync(id, ct) ?? throw new NotFoundException("Không tìm thấy quy định của học kỳ.");
 
     public async Task UpsertPolicyAsync(Guid id, SemesterPolicyUpsertRequest req, CancellationToken ct)
     {

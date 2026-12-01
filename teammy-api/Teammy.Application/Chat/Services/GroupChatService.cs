@@ -8,8 +8,7 @@ public sealed class GroupChatService(IChatRepository chatRepository, IGroupReadO
 {
     public async Task<IReadOnlyList<ChatMessageDto>> ListMessagesAsync(Guid groupId, Guid currentUserId, int limit, int offset, CancellationToken ct)
     {
-        if (!await IsMemberOrMentorAsync(groupId, currentUserId, ct))
-            throw new ForbiddenException("Chỉ thành viên mới được thực hiện.");
+        await EnsureCanAccessAsync(groupId, currentUserId, ct);
 
         var sessionId = await EnsureSessionAndSyncMembersAsync(groupId, ct);
         limit = Math.Clamp(limit, 1, 100);
@@ -22,8 +21,7 @@ public sealed class GroupChatService(IChatRepository chatRepository, IGroupReadO
         if (string.IsNullOrWhiteSpace(request.Content))
             throw new BadRequestException("Vui lòng nhập nội dung.");
 
-        if (!await IsMemberOrMentorAsync(groupId, currentUserId, ct))
-            throw new ForbiddenException("Chỉ thành viên mới được thực hiện.");
+        await EnsureCanAccessAsync(groupId, currentUserId, ct);
 
         var sessionId = await EnsureSessionAndSyncMembersAsync(groupId, ct);
         var message = await chatRepository.AddMessageAsync(sessionId, currentUserId, request.Content.Trim(), request.Type, ct);
@@ -40,10 +38,10 @@ public sealed class GroupChatService(IChatRepository chatRepository, IGroupReadO
         return sessionId;
     }
 
-    private async Task<bool> IsMemberOrMentorAsync(Guid groupId, Guid userId, CancellationToken ct)
+    public async Task EnsureCanAccessAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
-        if (await groupQueries.IsActiveMemberAsync(groupId, userId, ct))
-            return true;
-        return await groupQueries.IsMentorAsync(groupId, userId, ct);
+        if (!await groupQueries.IsActiveMemberAsync(groupId, currentUserId, ct)
+            && !await groupQueries.IsMentorAsync(groupId, currentUserId, ct))
+            throw new ForbiddenException("Chỉ thành viên hoặc mentor của nhóm mới được tham gia trò chuyện.");
     }
 }

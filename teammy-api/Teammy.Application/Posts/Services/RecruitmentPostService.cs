@@ -1,6 +1,7 @@
 using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Common.Utils;
 using Teammy.Application.Groups.Dtos;
 using Teammy.Application.Invitations.Dtos;
 using Teammy.Application.Posts.Dtos;
@@ -14,7 +15,8 @@ public sealed class RecruitmentPostService(
     IGroupRepository groupRepo,
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
-    IInvitationNotifier invitationNotifier) : IRecruitmentPostService
+    IInvitationNotifier invitationNotifier,
+    IUnitOfWork unitOfWork) : IRecruitmentPostService
 {
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateRecruitmentPostRequest req, CancellationToken ct)
     {
@@ -34,26 +36,30 @@ public sealed class RecruitmentPostService(
         if (policy is null || today < policy.TeamSelfSelectStart || today > policy.TeamSelfSelectEnd)
             throw new ConflictException("Đã hết thời gian đăng bài tuyển thành viên.");
         var targetMajorId = req.MajorId ?? detail.MajorId;
-        await repo.CloseAllOpenPostsForGroupAsync(req.GroupId, ct);
-        DateTime expiresAt;
-       expiresAt = DateTime.SpecifyKind(req.ExpiresAt.Value, DateTimeKind.Local)
-                     .ToUniversalTime();
+        if (req.ExpiresAt is not DateTime rawExpiresAt)
+            throw new BadRequestException("Vui lòng nhập thời hạn nhận đơn (ExpiresAt).");
+        var expiresAt = UtcTime.ToUtc(rawExpiresAt);
         if (expiresAt <= DateTime.UtcNow)
             throw new BadRequestException("Thời hạn phải ở tương lai.");
         var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
-        var postId = await repo.CreateRecruitmentPostAsync(
-            semesterId,
-            postType: "group_hiring",
-            groupId: req.GroupId,
-            userId: null,
-            targetMajorId,
-            req.Title,
-            req.Description,
-            req.PositionNeeded,
-            requiredSkillsJson,
-            expiresAt,
-            ct);
-        return postId;
+
+        // Mỗi nhóm chỉ có một bài đang mở: đóng bài cũ và tạo bài mới cùng lúc.
+        return await unitOfWork.ExecuteAsync(async () =>
+        {
+            await repo.CloseAllOpenPostsForGroupAsync(req.GroupId, ct);
+            return await repo.CreateRecruitmentPostAsync(
+                semesterId,
+                postType: "group_hiring",
+                groupId: req.GroupId,
+                userId: null,
+                targetMajorId,
+                req.Title,
+                req.Description,
+                req.PositionNeeded,
+                requiredSkillsJson,
+                expiresAt,
+                ct);
+        }, ct);
     }
 
     // Giao diện luôn hiển thị học kỳ, nhóm và chuyên ngành của bài đăng.
@@ -220,7 +226,7 @@ public sealed class RecruitmentPostService(
             DateTime? expiresAt = null;
             if (req.ExpiresAt.HasValue)
             {
-                var normalized = DateTime.SpecifyKind(req.ExpiresAt.Value, DateTimeKind.Local).ToUniversalTime();
+                var normalized = UtcTime.ToUtc(req.ExpiresAt.Value);
                 if (normalized <= DateTime.UtcNow)
                     throw new BadRequestException("Thời hạn phải ở tương lai.");
                 expiresAt = normalized;
@@ -236,29 +242,34 @@ public sealed class RecruitmentPostService(
         var owner = await EnsureOwnerAndGet(postId, currentUserId, ct);
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(owner.GroupId!.Value, ct);
         if (activeCount >= maxMembers) throw new ConflictException("Nhóm đã đủ thành viên.");
-        var app = await GetApplicationForPostAsync(postId, appId, ct);
-        if (app.ApplicantUserId is null) throw new ConflictException("Đơn ứng tuyển không hợp lệ.");
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(app.ApplicantUserId.Value, owner.SemesterId, ct);
+        var app = await GetPendingApplicationAsync(postId, appId, ct);
+        var applicantId = app.ApplicantUserId!.Value;
+        var groupId = owner.GroupId.Value;
+        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(applicantId, owner.SemesterId, ct);
         if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
-        await groupRepo.AddMembershipAsync(owner.GroupId.Value, app.ApplicantUserId.Value, owner.SemesterId, "member", ct);
-        await repo.DeleteProfilePostsForUserAsync(app.ApplicantUserId.Value, owner.SemesterId, ct);
-        await repo.UpdateApplicationStatusAsync(appId, "accepted", ct);
-        await repo.RejectPendingApplicationsForUserInGroupAsync(owner.GroupId.Value, app.ApplicantUserId.Value, ct);
-        await repo.WithdrawPendingApplicationsForUserInSemesterAsync(app.ApplicantUserId.Value, owner.SemesterId, ct);
-        var revoked = await invitationRepo.RevokePendingForUserInSemesterAsync(app.ApplicantUserId.Value, owner.SemesterId, null, ct);
+
+        var revoked = await unitOfWork.ExecuteAsync(async () =>
+        {
+            await groupRepo.AddMembershipAsync(groupId, applicantId, owner.SemesterId, "member", ct);
+            await repo.DeleteProfilePostsForUserAsync(applicantId, owner.SemesterId, ct);
+            await repo.UpdateApplicationStatusAsync(appId, "accepted", ct);
+            await repo.RejectPendingApplicationsForUserInGroupAsync(groupId, applicantId, ct);
+            await repo.WithdrawPendingApplicationsForUserInSemesterAsync(applicantId, owner.SemesterId, ct);
+            return await invitationRepo.RevokePendingForUserInSemesterAsync(applicantId, owner.SemesterId, null, ct);
+        }, ct);
+
         foreach (var (revokedId, revokedGroupId) in revoked)
         {
-            await invitationNotifier.NotifyInvitationStatusAsync(app.ApplicantUserId.Value, revokedId, "revoked", ct);
+            await invitationNotifier.NotifyInvitationStatusAsync(applicantId, revokedId, "revoked", ct);
             await invitationNotifier.NotifyGroupPendingAsync(revokedGroupId, ct);
         }
-        await invitationNotifier.NotifyGroupPendingAsync(owner.GroupId.Value, ct);
+        await invitationNotifier.NotifyGroupPendingAsync(groupId, ct);
     }
 
     public async Task RejectAsync(Guid postId, Guid appId, Guid currentUserId, CancellationToken ct)
     {
         var owner = await EnsureOwnerAndGet(postId, currentUserId, ct);
-        var app = await GetApplicationForPostAsync(postId, appId, ct);
-        if (app.ApplicantUserId is null) throw new ConflictException("Đơn ứng tuyển không hợp lệ.");
+        await GetPendingApplicationAsync(postId, appId, ct);
 
         await repo.UpdateApplicationStatusAsync(appId, "rejected", ct);
         await invitationNotifier.NotifyGroupPendingAsync(owner.GroupId!.Value, ct);
@@ -329,11 +340,16 @@ public sealed class RecruitmentPostService(
         }
     }
 
-    private async Task<ApplicationDto> GetApplicationForPostAsync(Guid postId, Guid applicationId, CancellationToken ct)
+    // Chỉ đơn đang chờ mới được duyệt hoặc từ chối; đơn đã rút, đã xử lý thì giữ nguyên.
+    private async Task<ApplicationDto> GetPendingApplicationAsync(Guid postId, Guid applicationId, CancellationToken ct)
     {
         var apps = await queries.ListApplicationsAsync(postId, ct);
-        var app = apps.FirstOrDefault(a => a.ApplicationId == applicationId);
-        if (app is null) throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
+        var app = apps.FirstOrDefault(a => a.ApplicationId == applicationId)
+            ?? throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
+        if (app.ApplicantUserId is null)
+            throw new ConflictException("Đơn ứng tuyển không hợp lệ.");
+        if (!string.Equals(app.Status, "pending", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Đơn ứng tuyển đã được xử lý hoặc đã bị rút.");
         return app;
     }
 

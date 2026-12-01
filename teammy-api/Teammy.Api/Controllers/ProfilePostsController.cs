@@ -15,14 +15,14 @@ public sealed class ProfilePostsController(IProfilePostService service) : BaseAp
         => Success(new CreatedDto(await service.CreateAsync(CurrentUserId, req, ct)));
 
     [HttpGet]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<ProfilePostViewDto>>>> List([FromQuery] string? skills, [FromQuery] Guid? majorId, [FromQuery] string? status, CancellationToken ct)
-        => Success(await service.ListAsync(skills, majorId, status, CurrentUserIdOrNull, ct));
+        => Success(await service.ListAsync(skills, majorId, status, CurrentUserId, ct));
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<ProfilePostViewDto>>> GetById([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetAsync(id, CurrentUserIdOrNull, ct));
+        => Success(await service.GetAsync(id, CurrentUserId, ct));
 
     [HttpPut("{id:guid}")]
     [Authorize]

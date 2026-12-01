@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<ISkillDictionaryService, SkillDictionaryService>();
         services.AddScoped<ITopicService, TopicService>();
+        services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         return services;
     }
