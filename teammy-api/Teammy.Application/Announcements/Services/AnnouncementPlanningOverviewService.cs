@@ -1,15 +1,14 @@
-using System.Linq;
-using Teammy.Application.Ai.Models;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Announcements.Dtos;
 
 namespace Teammy.Application.Announcements.Services;
 
 public sealed class AnnouncementPlanningOverviewService(
-    IAiMatchingQueries aiQueries,
+    IPlanningOverviewQueries planningQueries,
     IGroupReadOnlyQueries groupQueries,
     IMajorReadOnlyQueries majorQueries,
-    ISemesterReadOnlyQueries semesterQueries)
+    ISemesterReadOnlyQueries semesterQueries) : IAnnouncementPlanningOverviewService
 {
     public async Task<AnnouncementPlanningOverviewDto> GetOverviewAsync(
         AnnouncementPlanningOverviewRequest request,
@@ -20,13 +19,13 @@ public sealed class AnnouncementPlanningOverviewService(
 
         var semesterId = request.SemesterId
             ?? (await groupQueries.GetActiveSemesterIdAsync(ct)
-                ?? throw new InvalidOperationException("No active semester"));
+                ?? throw new ConflictException("Hiện không có học kỳ đang hoạt động."));
 
         var semesterInfo = await groupQueries.GetSemesterAsync(semesterId, ct)
-            ?? throw new InvalidOperationException("Active semester not found");
+            ?? throw new ConflictException("Không tìm thấy học kỳ đang hoạt động.");
 
         var semesterDetail = await semesterQueries.GetByIdAsync(semesterId, ct)
-            ?? throw new InvalidOperationException("Semester detail not found");
+            ?? throw new ConflictException("Không tìm thấy thông tin chi tiết học kỳ.");
 
         var label = BuildSemesterLabel(semesterInfo.Season, semesterInfo.Year)
             ?? semesterId.ToString();
@@ -36,14 +35,14 @@ public sealed class AnnouncementPlanningOverviewService(
         if (string.IsNullOrWhiteSpace(majorName))
             majorName = null;
 
-        var groupsWithoutTopicAll = await aiQueries.ListGroupsWithoutTopicAsync(semesterId, ct);
+        var groupsWithoutTopicAll = await planningQueries.ListGroupsWithoutTopicAsync(semesterId, ct);
         var groupsWithoutTopic = groupsWithoutTopicAll
             .Where(g => !string.Equals(g.Status, "closed", StringComparison.OrdinalIgnoreCase))
             .Where(g => g.MajorId.HasValue && g.MajorId.Value == request.MajorId)
             .Select(ToGroupItem)
             .ToList();
 
-        // Groups needing members = groups with remaining slots in this semester.
+        // Nhóm cần thành viên là nhóm còn chỗ trống trong học kỳ này.
         var allMajorGroups = await groupQueries.ListGroupsAsync(status: null, majorId: request.MajorId, topicId: null, ct);
         var groupsWithoutMember = allMajorGroups
             .Where(g => g.Semester.SemesterId == semesterId)
@@ -60,7 +59,7 @@ public sealed class AnnouncementPlanningOverviewService(
                 g.Status))
             .ToList();
 
-        var unassigned = await aiQueries.ListUnassignedStudentsAsync(semesterId, request.MajorId, ct);
+        var unassigned = await planningQueries.ListUnassignedStudentsAsync(semesterId, request.MajorId, ct);
         var studentsWithoutGroup = unassigned
             .Select(s => new PlanningStudentItemDto(
                 s.UserId,
@@ -121,7 +120,7 @@ public sealed class AnnouncementPlanningOverviewService(
         }
         catch
         {
-            // ignore malformed JSON
+            // Bỏ qua JSON sai định dạng
         }
 
         return Array.Empty<string>();

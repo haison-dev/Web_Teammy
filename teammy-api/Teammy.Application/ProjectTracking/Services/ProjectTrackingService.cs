@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Text.Json;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
-using Teammy.Application.Kanban.Interfaces;
+using Teammy.Application.Common.Interfaces;
 using Teammy.Application.ProjectTracking.Dtos;
-using Teammy.Application.ProjectTracking.Interfaces;
 
 namespace Teammy.Application.ProjectTracking.Services;
 
@@ -14,8 +11,8 @@ public sealed class ProjectTrackingService(
     IProjectTrackingRepository repo,
     IKanbanRepository kanban,
     IGroupAccessQueries access,
-    ActivityLogService activityLog
-)
+    IActivityLogService activityLog
+) : IProjectTrackingService
 {
     public async Task<IReadOnlyList<BacklogItemVm>> ListBacklogAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
@@ -68,13 +65,13 @@ public sealed class ProjectTrackingService(
         ValidateColumnId(req.ColumnId);
 
         var item = await read.GetBacklogItemAsync(backlogItemId, groupId, ct)
-                  ?? throw new KeyNotFoundException("Backlog item not found");
+                  ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
         if (item.GroupId != groupId)
-            throw new UnauthorizedAccessException("Backlog item does not belong to this group");
+            throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
         if (string.Equals(item.Status, "archived", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Cannot promote an archived backlog item");
+            throw new ConflictException("Không thể đưa hạng mục đã lưu trữ lên bảng.");
         if (item.LinkedTaskId is not null)
-            throw new InvalidOperationException("Backlog item is already on the board");
+            throw new ConflictException("Hạng mục này đã có trên bảng.");
 
         var taskStatus = string.IsNullOrWhiteSpace(req.TaskStatus) ? null : req.TaskStatus.Trim();
         var taskDueDate = req.TaskDueDate ?? item.DueDate;
@@ -126,7 +123,7 @@ public sealed class ProjectTrackingService(
     {
         await EnsureLeaderAsync(groupId, currentUserId, ct);
         if (req.BacklogItemIds is null || req.BacklogItemIds.Count == 0)
-            throw new ArgumentException("BacklogItemIds is required", nameof(req.BacklogItemIds));
+            throw new BadRequestException("Vui lòng cung cấp BacklogItemIds.");
 
         await repo.AssignMilestoneItemsAsync(milestoneId, groupId, req.BacklogItemIds, ct);
     }
@@ -147,7 +144,7 @@ public sealed class ProjectTrackingService(
     {
         await EnsureViewerAccessAsync(groupId, currentUserId, ct);
         if (req.From > req.To)
-            throw new ArgumentException("From must be before To", nameof(req));
+            throw new BadRequestException("From phải trước To.");
 
         static int ClampWeight(int? value, int fallback)
             => value.HasValue ? Math.Max(0, value.Value) : fallback;
@@ -175,15 +172,15 @@ public sealed class ProjectTrackingService(
         await EnsureLeaderAsync(groupId, currentUserId, ct);
 
         var milestone = await read.GetMilestoneAsync(milestoneId, ct)
-            ?? throw new KeyNotFoundException("Milestone not found");
+            ?? throw new NotFoundException("Không tìm thấy cột mốc.");
 
         if (milestone.GroupId != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var oldTargetDate = milestone.TargetDate;
         await repo.ExtendMilestoneTargetDateAsync(milestoneId, groupId, req.NewTargetDate, ct);
 
-        // Log activity
+        // Ghi nhật ký hoạt động
         await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "extend_target_date")
         {
             GroupId = groupId,
@@ -210,21 +207,21 @@ public sealed class ProjectTrackingService(
         await EnsureLeaderAsync(groupId, currentUserId, ct);
 
         var sourceMilestone = await read.GetMilestoneAsync(milestoneId, ct)
-            ?? throw new KeyNotFoundException("Source milestone not found");
+            ?? throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
 
         if (sourceMilestone.GroupId != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         Guid? newMilestoneId = null;
         Guid targetMilestoneId;
 
-        // Nếu cần tạo milestone mới
+        // Nếu cần tạo cột mốc mới
         if (req.CreateNewMilestone)
         {
             if (string.IsNullOrWhiteSpace(req.NewMilestoneName))
-                throw new ArgumentException("NewMilestoneName is required when creating new milestone", nameof(req));
+                throw new BadRequestException("Tạo cột mốc mới bắt buộc có NewMilestoneName.");
 
-            // ID sẽ được PostgreSQL tự động generate
+            // ID do database tự sinh
             newMilestoneId = await repo.CreateMilestoneAsync(
                 groupId,
                 currentUserId,
@@ -241,13 +238,13 @@ public sealed class ProjectTrackingService(
         {
             // Khi không tạo mới, cần TargetMilestoneId
             if (!req.TargetMilestoneId.HasValue || req.TargetMilestoneId.Value == Guid.Empty)
-                throw new ArgumentException("TargetMilestoneId is required when not creating new milestone", nameof(req));
+                throw new BadRequestException("Khi không tạo cột mốc mới, bắt buộc có TargetMilestoneId.");
 
             targetMilestoneId = req.TargetMilestoneId.Value;
             var targetMilestoneCheck = await read.GetMilestoneAsync(targetMilestoneId, ct)
-                ?? throw new KeyNotFoundException("Target milestone not found");
+                ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
             if (targetMilestoneCheck.GroupId != groupId)
-                throw new UnauthorizedAccessException("Target milestone does not belong to this group");
+                throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
         }
 
         var movedMilestoneId = await repo.MoveIncompleteTasksToMilestoneAsync(
@@ -262,7 +259,7 @@ public sealed class ProjectTrackingService(
             ? req.NewMilestoneName
             : targetMilestoneInfo?.Name ?? "Unknown";
 
-        // Log activity
+        // Ghi nhật ký hoạt động
         await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "move_incomplete_tasks")
         {
             GroupId = groupId,
@@ -296,36 +293,36 @@ public sealed class ProjectTrackingService(
     {
         if (await access.IsMemberAsync(groupId, userId, ct)) return;
         if (await access.IsMentorAsync(groupId, userId, ct)) return;
-        throw new UnauthorizedAccessException("Not allowed to view tracking data");
+        throw new ForbiddenException("Bạn không được xem dữ liệu theo dõi tiến độ.");
     }
 
     private async Task EnsureMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, userId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
     }
 
     private async Task EnsureLeaderAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
         if (!await access.IsLeaderAsync(groupId, userId, ct))
-            throw new UnauthorizedAccessException("Only group leader can manage milestones");
+            throw new ForbiddenException("Chỉ trưởng nhóm được quản lý cột mốc.");
     }
 
     private static void ValidateBacklogTitle(string title)
     {
         if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Title is required", nameof(title));
+            throw new BadRequestException("Vui lòng nhập tiêu đề.");
     }
 
     private static void ValidateMilestoneName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Name is required", nameof(name));
+            throw new BadRequestException("Vui lòng nhập tên nhóm.");
     }
 
     private static void ValidateColumnId(Guid columnId)
     {
         if (columnId == Guid.Empty)
-            throw new ArgumentException("ColumnId is required", nameof(columnId));
+            throw new BadRequestException("Vui lòng cung cấp ColumnId.");
     }
 }
