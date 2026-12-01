@@ -1,15 +1,15 @@
 import React, { useState } from "react";
 import { Layout } from "antd";
-import Sidebar from "./Sidebar";
-import HeaderBar from "./Header";
+import DashboardSidebar from "./DashboardSidebar";
+import DashboardHeader from "./DashboardHeader";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { useAuthStore } from "@/features/auth/store/authStore";
 
 const { Content } = Layout;
 
 const DashboardLayout = ({ role }) => {
   const [collapsed, setCollapsed] = useState(false);
-  const { logout } = useAuth();
+  const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -23,14 +23,14 @@ const DashboardLayout = ({ role }) => {
   return (
     <Layout className="h-screen overflow-hidden">
       {" "}
-      <Sidebar
+      <DashboardSidebar
         role={role}
         collapsed={collapsed}
         onToggle={() => setCollapsed((v) => !v)}
         onLogout={handleLogout}
       />
       <Layout className="flex flex-col h-screen">
-        <HeaderBar
+        <DashboardHeader
           role={role}
           collapsed={collapsed}
           onToggle={() => setCollapsed((v) => !v)}

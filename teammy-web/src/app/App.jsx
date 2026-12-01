@@ -1,12 +1,15 @@
 import React, { Suspense } from "react";
 import { useRoutes } from "react-router-dom";
-import routes from "./routes/app.routes";
-import LoadingState from "./components/common/LoadingState";
-import RealtimeInvitationListener from "./components/realtime/RealtimeInvitationListener";
-import RoleBasedRedirect from "./routes/protected/RoleBasedRedirect";
+import routes from "@/app/router/routes";
+import LoadingState from "@/shared/components/LoadingState";
+import RoleBasedRedirect from "@/app/router/RoleBasedRedirect";
+import { useRealtimeConnection } from "./useRealtimeConnection";
+import { useInvitationSync } from "@/features/invitations/hooks/useInvitationSync";
 
 export default function App() {
   const element = useRoutes(routes);
+  useRealtimeConnection();
+  useInvitationSync();
 
   return (
     <Suspense
@@ -19,7 +22,6 @@ export default function App() {
       }
     >
       <RoleBasedRedirect>
-        <RealtimeInvitationListener />
         {element}
       </RoleBasedRedirect>
     </Suspense>

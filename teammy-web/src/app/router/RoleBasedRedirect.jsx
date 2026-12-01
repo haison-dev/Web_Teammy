@@ -1,15 +1,10 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
-
-const normalizeRole = (r) =>
-  String(r || "")
-    .toLowerCase()
-    .replace(/^role[_-]?/i, "")
-    .trim();
+import { useAuthStore } from "@/features/auth/store/authStore";
+import { normalizeRole } from "@/features/auth/utils/roleUtils";
 
 const RoleBasedRedirect = ({ children }) => {
-  const { role } = useAuth();
+  const role = useAuthStore((state) => state.role);
   const navigate = useNavigate();
   const location = useLocation();
 
