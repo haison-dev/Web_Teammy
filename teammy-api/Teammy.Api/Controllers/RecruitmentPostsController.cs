@@ -15,9 +15,9 @@ public sealed class RecruitmentPostsController(IRecruitmentPostService service) 
         => Success(new CreatedDto(await service.CreateAsync(CurrentUserId, req, ct)));
 
     [HttpGet]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<RecruitmentPostViewDto<RecruitmentPostGroupDto>>>>> List([FromQuery] string? skills, [FromQuery] Guid? majorId, [FromQuery] string? status, CancellationToken ct)
-        => Success(await service.ListAsync(skills, majorId, status, CurrentUserIdOrNull, ct));
+        => Success(await service.ListAsync(skills, majorId, status, CurrentUserId, ct));
 
     [HttpGet("group/{groupId:guid}")]
     [Authorize]
@@ -30,9 +30,9 @@ public sealed class RecruitmentPostsController(IRecruitmentPostService service) 
         => Success(await service.ListAppliedByUserAsync(CurrentUserId, ct));
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<RecruitmentPostViewDto<RecruitmentPostGroupDto>>>> GetById([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetAsync(id, CurrentUserIdOrNull, ct));
+        => Success(await service.GetAsync(id, CurrentUserId, ct));
 
     [HttpPut("{id:guid}")]
     [Authorize]

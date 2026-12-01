@@ -26,7 +26,7 @@ public sealed class SkillDictionaryService(
 
     public async Task<SkillDictionaryDto> CreateAsync(CreateSkillDictionaryRequest request, CancellationToken ct)
     {
-        if (request is null) throw new ArgumentNullException(nameof(request));
+        if (request is null) throw new BadRequestException("Vui lòng gửi dữ liệu yêu cầu.");
 
         var token = NormalizeRequired(request.Token, nameof(request.Token));
         var role = NormalizeRequired(request.Role, nameof(request.Role));
@@ -43,7 +43,7 @@ public sealed class SkillDictionaryService(
 
     public async Task<SkillDictionaryDto> UpdateAsync(string token, UpdateSkillDictionaryRequest request, CancellationToken ct)
     {
-        if (request is null) throw new ArgumentNullException(nameof(request));
+        if (request is null) throw new BadRequestException("Vui lòng gửi dữ liệu yêu cầu.");
 
         var normalizedToken = NormalizeRequired(token, nameof(token));
         var role = NormalizeRequired(request.Role, nameof(request.Role));

@@ -1,0 +1,41 @@
+import { httpClient } from "@/shared/api/httpClient";
+
+export const groupApi = {
+  list: () => httpClient.get("/groups"),
+  // Mentor: các nhóm đang tuyển để xin hướng dẫn.
+  listRecruiting: () => httpClient.get("/groups", { params: { status: "recruiting" } }),
+  listMine: () => httpClient.get("/groups/my"),
+  getMembership: () => httpClient.get("/groups/membership"),
+  getById: (groupId) => httpClient.get(`/groups/${groupId}`),
+  create: (payload) => httpClient.post("/groups", payload),
+  update: (groupId, payload) => httpClient.patch(`/groups/${groupId}`, payload),
+  assignTopic: (groupId, topicId) => httpClient.patch(`/groups/${groupId}`, { topicId }),
+  activate: (groupId) => httpClient.post(`/groups/${groupId}/activate`),
+
+  // Thành viên
+  listMembers: (groupId) => httpClient.get(`/groups/${groupId}/members`),
+  removeMember: (groupId, memberId) =>
+    httpClient.delete(`/groups/${groupId}/members/${memberId}`),
+  leave: (groupId) => httpClient.delete(`/groups/${groupId}/members/me`),
+  transferLeader: (groupId, newLeaderUserId) =>
+    httpClient.post(`/groups/${groupId}/leader/transfer`, { newLeaderUserId }),
+
+  // Lời mời và đơn xin tham gia
+  inviteMember: (groupId, payload) => httpClient.post(`/groups/${groupId}/invites`, payload),
+  inviteMentor: (groupId, payload) =>
+    httpClient.post(`/groups/${groupId}/mentor-invites`, payload),
+  sendMentorRequest: (groupId, payload) =>
+    httpClient.post(`/groups/${groupId}/mentor-requests`, payload),
+  listPendingRequests: (groupId) => httpClient.get(`/groups/${groupId}/pending`),
+  applyViaPost: (postId, payload = {}) =>
+    httpClient.post(`/recruitment-posts/${postId}/applications`, payload),
+  acceptJoinRequest: (groupId, requestId, payload = {}) =>
+    httpClient.post(`/groups/${groupId}/pending/${requestId}/accept`, payload),
+  rejectJoinRequest: (groupId, requestId, payload = {}) =>
+    httpClient.post(`/groups/${groupId}/pending/${requestId}/reject`, payload),
+
+  // Đóng nhóm
+  close: (groupId) => httpClient.post(`/groups/${groupId}/close`),
+  confirmClose: (groupId) => httpClient.post(`/groups/${groupId}/close/confirm`),
+  rejectClose: (groupId) => httpClient.post(`/groups/${groupId}/close/reject`),
+};

@@ -282,7 +282,7 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
-        catch
+        catch (JsonException)
         {
             return Array.Empty<string>();
         }

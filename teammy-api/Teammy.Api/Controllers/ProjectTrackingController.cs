@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
-using Teammy.Application.Common.Exceptions;
 using Teammy.Application.ProjectTracking.Dtos;
 using Teammy.Application.ProjectTracking.Services;
 
@@ -100,8 +99,7 @@ public sealed class ProjectTrackingController(IProjectTrackingService service) :
     [HttpGet("milestones/{milestoneId:guid}/overdue-actions")]
     [Authorize]
     public async Task<ActionResult<ResponseData<MilestoneOverdueActionsVm>>> GetMilestoneOverdueActions(Guid groupId, Guid milestoneId, CancellationToken ct)
-        => Success(await service.GetMilestoneOverdueActionsAsync(groupId, milestoneId, CurrentUserId, ct)
-            ?? throw new NotFoundException("Không tìm thấy cột mốc."));
+        => Success(await service.GetMilestoneOverdueActionsAsync(groupId, milestoneId, CurrentUserId, ct));
 
     [HttpPost("milestones/{milestoneId:guid}/extend")]
     [Authorize]
