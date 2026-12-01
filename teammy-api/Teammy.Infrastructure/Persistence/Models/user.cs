@@ -1,13 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class user
 {
     public Guid user_id { get; set; }
 
     public string email { get; set; } = null!;
+
+    public string? password_hash { get; set; }
 
     public bool email_verified { get; set; }
 
@@ -69,7 +68,6 @@ public partial class user
 
     public virtual ICollection<recruitment_post> recruitment_posts { get; set; } = new List<recruitment_post>();
 
-    public virtual ICollection<shared_file> shared_files { get; set; } = new List<shared_file>();
 
     public virtual ICollection<task_assignment> task_assignments { get; set; } = new List<task_assignment>();
 

@@ -1,9 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
-namespace Teammy.Infrastructure.Persistence.Models;
-
-public partial class mv_students_pool
+public partial class vw_students_pool
 {
     public Guid? user_id { get; set; }
 

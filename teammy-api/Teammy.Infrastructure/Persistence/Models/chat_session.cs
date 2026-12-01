@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class chat_session
 {

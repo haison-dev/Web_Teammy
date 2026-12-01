@@ -13,8 +13,8 @@ public partial class AppDbContext
 
             entity.ToTable("position_list", "teammy");
 
-            entity.Property(e => e.position_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.position_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasIndex(e => new { e.major_id, e.position_name }, "position_list_major_id_position_name_key").IsUnique();
 
@@ -31,5 +31,7 @@ public partial class AppDbContext
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("users_desired_position_id_fkey");
         });
+
+        ApplySqlServerRules(modelBuilder);
     }
 }
