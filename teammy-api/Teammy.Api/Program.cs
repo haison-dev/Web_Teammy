@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi.Models;
 using System.Text;
 using Teammy.Api.Common;
@@ -14,14 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddApiResponses();
 builder.Services.AddMemoryCache();
-builder.Services.Configure<FormOptions>(options =>
-{
-    options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; // Giới hạn tệp gửi lên là 2 GB
-    options.ValueLengthLimit = int.MaxValue;
-    options.MemoryBufferThreshold = int.MaxValue;
-});
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(o => o.AddFilter<AppExceptionHubFilter>());
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "TEAMMY API", Version = "v1" });
@@ -33,7 +27,7 @@ builder.Services.AddSwaggerGen(c =>
         Name = "Authorization",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
-        Description = "Put only your JWT token here (Swagger will prefix with 'Bearer ').",
+        Description = "Chỉ dán JWT, Swagger tự thêm tiền tố 'Bearer '.",
         Reference = new OpenApiReference
         {
             Id = "Bearer",
@@ -47,16 +41,18 @@ builder.Services.AddSwaggerGen(c =>
         { jwtSecurityScheme, Array.Empty<string>() }
     });
 });
+
+// Chỉ các địa chỉ frontend được khai báo mới gọi được API kèm token.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0)
+    throw new InvalidOperationException("Chưa cấu hình Cors:AllowedOrigins.");
 builder.Services.AddCors(options =>
 {
-   options.AddPolicy("TeammyPolicy", policy =>
-{
-    policy
-        .SetIsOriginAllowed(_ => true)  
+    options.AddPolicy("TeammyPolicy", policy => policy
+        .WithOrigins(allowedOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
-        .AllowCredentials();
-});
+        .AllowCredentials());
 });
 
 // Service của tầng Application
@@ -73,10 +69,12 @@ builder.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
 // Tầng Infrastructure (DbContext, xác thực, repository)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// JWT
-var key = builder.Configuration["Auth:Jwt:Key"]!;
-var issuer = builder.Configuration["Auth:Jwt:Issuer"]!;
-var audience = builder.Configuration["Auth:Jwt:Audience"]!;
+// JWT. Khóa không nằm trong source: máy local dùng user-secrets, server dùng biến môi trường Auth__Jwt__Key.
+var key = builder.Configuration["Auth:Jwt:Key"];
+if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)
+    throw new InvalidOperationException("Chưa cấu hình Auth:Jwt:Key hoặc khóa ngắn hơn 32 byte.");
+var issuer = builder.Configuration["Auth:Jwt:Issuer"];
+var audience = builder.Configuration["Auth:Jwt:Audience"];
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
@@ -92,6 +90,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
+            // Trình duyệt không gửi được header khi mở WebSocket nên SignalR truyền token qua query.
             OnMessageReceived = context =>
             {
                 var accessToken = context.Request.Query["access_token"];
@@ -112,16 +111,20 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Chỉ ở môi trường phát triển: tạo học kỳ và tài khoản mẫu khi database đã có bảng.
 if (app.Environment.IsDevelopment())
 {
+    // Tạo học kỳ và tài khoản mẫu khi database đã có bảng.
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<Teammy.Infrastructure.Persistence.DevelopmentSeeder>().SeedAsync();
+
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseApiResponses();
-app.UseSwagger(); app.UseSwaggerUI();
-app.UseHttpsRedirection();
+// Khi chạy local, frontend gọi qua HTTP. Chuyển hướng sang HTTPS sẽ làm trình duyệt chặn preflight CORS.
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 app.UseCors("TeammyPolicy");
 app.UseAuthentication();
 app.UseAuthorization();

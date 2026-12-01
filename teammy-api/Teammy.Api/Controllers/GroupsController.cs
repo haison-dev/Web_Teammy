@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
@@ -33,12 +32,12 @@ public sealed class GroupsController(
         => Success(new CreatedDto(await service.CreateGroupAsync(CurrentUserId, req, ct)));
 
     [HttpGet]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<GroupSummaryDto>>>> List([FromQuery] string? status, [FromQuery] Guid? majorId, [FromQuery] Guid? topicId, CancellationToken ct)
         => Success(await service.ListGroupsAsync(status, majorId, topicId, ct));
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<GroupDetailViewDto>>> GetById([FromRoute] Guid id, CancellationToken ct)
         => Success(await service.GetDetailViewAsync(id, ct));
 
@@ -107,7 +106,7 @@ public sealed class GroupsController(
 
     // Thành viên
     [HttpGet("{id:guid}/members")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<GroupMemberDto>>>> Members([FromRoute] Guid id, CancellationToken ct)
         => Success(await service.ListActiveMembersAsync(id, ct));
 
@@ -171,7 +170,7 @@ public sealed class GroupsController(
     public async Task<ActionResult<ResponseData<SentInvitationDto>>> Invite([FromRoute] Guid id, [FromBody] InviteUserRequest req, CancellationToken ct)
     {
         var invitationId = await invitations.InviteUserAsync(id, req.UserId, CurrentUserId, null, ct);
-        var leaderName = User.FindFirstValue(ClaimTypes.Name) ?? "Leader";
+        var leaderName = User.GetDisplayName() ?? string.Empty;
         return Success(new SentInvitationDto(invitationId, leaderName));
     }
 

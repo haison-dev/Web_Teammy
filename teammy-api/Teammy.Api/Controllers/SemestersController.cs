@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
-using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Application.Semesters.Services;
 
@@ -10,14 +9,12 @@ namespace Teammy.Api.Controllers;
 [Route("api/semesters")]
 public sealed class SemestersController(ISemesterService service) : BaseApiController
 {
-    private const string SemesterNotFound = "Không tìm thấy học kỳ.";
-
     [HttpPost]
     [Authorize(Roles = "admin")]
     public async Task<ActionResult<ResponseData<SemesterDetailDto>>> Create([FromBody] SemesterUpsertRequest req, CancellationToken ct)
     {
         var id = await service.CreateAsync(req, ct);
-        return Success(await service.GetSemesterAsync(id, ct) ?? throw new NotFoundException(SemesterNotFound));
+        return Success(await service.GetSemesterAsync(id, ct));
     }
 
     [HttpPut("{id:guid}")]
@@ -36,17 +33,17 @@ public sealed class SemestersController(ISemesterService service) : BaseApiContr
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
     public async Task<ActionResult<ResponseData<SemesterDetailDto>>> GetById([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetSemesterAsync(id, ct) ?? throw new NotFoundException(SemesterNotFound));
+        => Success(await service.GetSemesterAsync(id, ct));
 
     [HttpGet("active")]
     [AllowAnonymous]
     public async Task<ActionResult<ResponseData<SemesterDetailDto>>> GetActive(CancellationToken ct)
-        => Success(await service.GetActiveSemesterAsync(ct) ?? throw new NotFoundException("Hiện không có học kỳ đang hoạt động."));
+        => Success(await service.GetActiveSemesterAsync(ct));
 
     [HttpGet("{id:guid}/policy")]
     [Authorize(Roles = "admin,moderator")]
     public async Task<ActionResult<ResponseData<SemesterPolicyDto>>> GetPolicy([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetPolicyAsync(id, ct) ?? throw new NotFoundException("Không tìm thấy quy định của học kỳ."));
+        => Success(await service.GetPolicyAsync(id, ct));
 
     [HttpPut("{id:guid}/policy")]
     [Authorize(Roles = "admin,moderator")]

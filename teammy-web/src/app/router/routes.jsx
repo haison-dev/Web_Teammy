@@ -1,0 +1,155 @@
+import { lazy } from "react";
+import MainLayout from "@/app/layouts/MainLayout";
+import DashboardLayout from "@/app/layouts/DashboardLayout";
+import ProtectedRoute from "./ProtectedRoute";
+
+// Mentor
+const MentorDashboardPage = lazy(() => import("@/features/dashboard/pages/MentorDashboardPage"));
+const MentorGroupsPage = lazy(() => import("@/features/groups/pages/MentorGroupsPage"));
+const MentorDiscoverGroupsPage = lazy(() => import("@/features/groups/pages/MentorDiscoverGroupsPage"));
+const MentorInvitationsPage = lazy(() => import("@/features/invitations/pages/MentorInvitationsPage"));
+const MentorTopicsPage = lazy(() => import("@/features/topics/pages/MentorTopicsPage"));
+const MentorNotificationsPage = lazy(() => import("@/features/announcements/pages/MentorNotificationsPage"));
+const MentorGroupDetailPage = lazy(() => import("@/features/groups/pages/MentorGroupDetailPage"));
+
+// Admin
+const AdminDashboardPage = lazy(() => import("@/features/dashboard/pages/AdminDashboardPage"));
+const ManageUsersPage = lazy(() => import("@/features/users/pages/ManageUsersPage"));
+const ManageMajorsPage = lazy(() => import("@/features/catalog/pages/ManageMajorsPage"));
+const ManagePositionsPage = lazy(() => import("@/features/catalog/pages/ManagePositionsPage"));
+const ManageSkillsPage = lazy(() => import("@/features/catalog/pages/ManageSkillsPage"));
+const AuditLogsPage = lazy(() => import("@/features/reports/pages/AuditLogsPage"));
+const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
+const AdminSettingsPage = lazy(() => import("@/features/dashboard/pages/AdminSettingsPage"));
+const ImportUsersPage = lazy(() => import("@/features/users/pages/ImportUsersPage"));
+const ManageSemestersPage = lazy(() => import("@/features/semesters/pages/ManageSemestersPage"));
+
+// Common (Public)
+const HomePage = lazy(() => import("@/features/home/pages/HomePage"));
+const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"));
+const DiscoverTopicsPage = lazy(() => import("@/features/topics/pages/DiscoverTopicsPage"));
+const ForumPage = lazy(() => import("@/features/posts/pages/ForumPage"));
+const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePage"));
+const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const MessagesPage = lazy(() => import("@/features/chat/pages/MessagesPage"));
+
+const MyGroupsPage = lazy(() => import("@/features/groups/pages/MyGroupsPage"));
+const GroupDetailPage = lazy(() => import("@/features/groups/pages/GroupDetailPage"));
+const UnauthorizedPage = lazy(() => import("@/features/auth/pages/UnauthorizedPage"));
+
+// Moderator
+const ModeratorDashboardPage = lazy(() => import("@/features/dashboard/pages/ModeratorDashboardPage"));
+const TopicManagementPage = lazy(() => import("@/features/topics/pages/TopicManagementPage"));
+const GroupManagementPage = lazy(() => import("@/features/groups/pages/GroupManagementPage"));
+const AiAssistantPage = lazy(() => import("@/features/ai/pages/AiAssistantPage"));
+const ModeratorAnnouncementsPage = lazy(() => import("@/features/announcements/pages/ModeratorAnnouncementsPage"));
+const ImportTopicsPage = lazy(() => import("@/features/topics/pages/ImportTopicsPage"));
+
+const routes = [
+  // Public
+  {
+    element: <MainLayout />,
+    children: [
+      { path: "/", element: <HomePage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/profile", element: <ProfilePage /> },
+      { path: "/profile/:userId", element: <ProfilePage /> },
+    ],
+  },
+
+  {
+    element: (
+      <ProtectedRoute allowedRoles={["student"]} requiresProfile={true} />
+    ),
+    children: [
+      {
+        element: <MainLayout />,
+        children: [
+          { path: "/discover", element: <DiscoverTopicsPage /> },
+          { path: "/forum", element: <ForumPage /> },
+          { path: "/my-group", element: <MyGroupsPage /> },
+          { path: "/my-group/:id", element: <GroupDetailPage /> },
+          { path: "/workspace", element: <WorkspacePage /> },
+          { path: "/messages", element: <MessagesPage /> },
+          { path: "/messages/:userId", element: <MessagesPage /> },
+        ],
+      },
+    ],
+  },
+
+  // Admin
+  {
+    path: "/admin",
+    element: <ProtectedRoute allowedRoles={["admin"]} />,
+    children: [
+      {
+        element: <DashboardLayout role="admin" />,
+        children: [
+          { index: true, element: <AdminDashboardPage /> },
+          { path: "dashboard", element: <AdminDashboardPage /> },
+          { path: "users", element: <ManageUsersPage /> },
+          { path: "majors", element: <ManageMajorsPage /> },
+          { path: "positions", element: <ManagePositionsPage /> },
+          { path: "skills", element: <ManageSkillsPage /> },
+          { path: "logs", element: <AuditLogsPage /> },
+          { path: "reports", element: <ReportsPage /> },
+          { path: "settings", element: <AdminSettingsPage /> },
+          { path: "import-users", element: <ImportUsersPage /> },
+          { path: "semesters", element: <ManageSemestersPage /> },
+        ],
+      },
+    ],
+  },
+
+  // Mentor
+  {
+    path: "/mentor",
+    element: <ProtectedRoute allowedRoles={["mentor"]} />,
+    children: [
+      {
+        element: <DashboardLayout role="mentor" />,
+        children: [
+          { index: true, element: <MentorDashboardPage /> },
+          { path: "dashboard", element: <MentorDashboardPage /> },
+          { path: "discover", element: <MentorDiscoverGroupsPage /> },
+          { path: "invitations", element: <MentorInvitationsPage /> },
+          { path: "my-topics", element: <MentorTopicsPage /> },
+          { path: "my-groups", element: <MentorGroupsPage /> },
+          { path: "notifications", element: <MentorNotificationsPage /> },
+          { path: "my-groups/:id", element: <MentorGroupDetailPage /> },
+          { path: "messages", element: <MessagesPage /> },
+          { path: "messages/:userId", element: <MessagesPage /> },
+          { path: "profile/:userId", element: <ProfilePage /> },
+        ],
+      },
+    ],
+  },
+
+  // Moderator
+  {
+    path: "/moderator",
+    element: <ProtectedRoute allowedRoles={["moderator"]} />,
+    children: [
+      {
+        element: <DashboardLayout role="moderator" />,
+        children: [
+          { index: true, element: <ModeratorDashboardPage /> },
+          { path: "dashboard", element: <ModeratorDashboardPage /> },
+          { path: "group", element: <GroupManagementPage /> },
+          { path: "topic", element: <TopicManagementPage /> },
+          { path: "ai-assistant", element: <AiAssistantPage /> },
+          { path: "notifications", element: <ModeratorAnnouncementsPage /> },
+          { path: "import-topics", element: <ImportTopicsPage /> },
+        ],
+      },
+    ],
+  },
+
+  // Fallback
+  {
+    path: "/unauthorize",
+    element: <UnauthorizedPage />,
+  },
+];
+
+export default routes;

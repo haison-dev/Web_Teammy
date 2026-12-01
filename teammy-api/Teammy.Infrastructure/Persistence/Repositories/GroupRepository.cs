@@ -58,7 +58,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             .FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == userId, ct);
         if (m is null) return false;
         var wasActive = IsActiveStatus(m.status);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         db.group_members.Remove(m);
         await db.SaveChangesAsync(ct);
 
@@ -130,7 +130,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 
     public async Task TransferLeadershipAsync(Guid groupId, Guid currentLeaderUserId, Guid newLeaderUserId, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
         var currentLeader = await db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == currentLeaderUserId && x.status == "leader", ct)
             ?? throw new ConflictException("Người dùng hiện tại không phải trưởng nhóm của nhóm này.");
@@ -214,7 +214,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
             ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
         var existing = await db.group_member_roles
             .Where(r => r.group_member_id == member.group_member_id)
@@ -268,7 +268,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         if (normalized.Count > 1)
             throw new BadRequestException("Mỗi thành viên chỉ được gán một vai trò.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
         var existing = await db.group_member_roles
             .Where(r => r.group_member_id == member.group_member_id)

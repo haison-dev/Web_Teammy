@@ -37,7 +37,7 @@ public sealed class MajorWriteRepository(AppDbContext db) : IMajorWriteRepositor
     {
         var e = await db.majors.FirstOrDefaultAsync(x => x.major_id == id, ct)
               ?? throw new NotFoundException("Không tìm thấy chuyên ngành.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         await db.users
             .Where(u => u.desired_position_id != null
                 && db.position_lists.Any(p => p.position_id == u.desired_position_id && p.major_id == id))

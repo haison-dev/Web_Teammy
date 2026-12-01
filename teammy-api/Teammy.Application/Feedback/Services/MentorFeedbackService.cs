@@ -22,7 +22,7 @@ public sealed class MentorFeedbackService(
 
     public async Task<Guid> SubmitAsync(Guid groupId, Guid mentorUserId, SubmitGroupFeedbackRequest req, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(req);
+        if (req is null) throw new BadRequestException("Vui lòng gửi dữ liệu phản hồi.");
         if (string.IsNullOrWhiteSpace(req.Category))
             throw new BadRequestException("Vui lòng chọn Category.");
         if (string.IsNullOrWhiteSpace(req.Summary))
@@ -56,7 +56,7 @@ public sealed class MentorFeedbackService(
         {
             GroupId = groupId,
             EntityId = feedbackId,
-            Message = $"Mentor submitted feedback ({req.Category ?? "general"})",
+            Message = $"Mentor gửi phản hồi ({req.Category?.Trim()}).",
             Metadata = new { groupId, feedbackId }
         }, ct);
 
@@ -89,7 +89,7 @@ public sealed class MentorFeedbackService(
 
     public async Task UpdateStatusAsync(Guid groupId, Guid feedbackId, Guid leaderUserId, UpdateGroupFeedbackStatusRequest req, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(req);
+        if (req is null) throw new BadRequestException("Vui lòng gửi dữ liệu phản hồi.");
         if (!AllowedStatusUpdates.Contains(req.Status))
             throw new BadRequestException("Trạng thái không hợp lệ. Giá trị cho phép: acknowledged, follow_up_requested, resolved.");
 
@@ -107,14 +107,14 @@ public sealed class MentorFeedbackService(
         {
             GroupId = groupId,
             EntityId = feedbackId,
-            Message = $"Leader set mentor feedback to {req.Status}",
+            Message = $"Trưởng nhóm cập nhật trạng thái phản hồi của mentor thành {req.Status.ToLowerInvariant()}.",
             Metadata = new { groupId, feedbackId, req.Note }
         }, ct);
     }
 
     public async Task UpdateAsync(Guid groupId, Guid feedbackId, Guid mentorUserId, UpdateGroupFeedbackRequest req, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(req);
+        if (req is null) throw new BadRequestException("Vui lòng gửi dữ liệu phản hồi.");
 
         var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsMentorAsync(groupId, mentorUserId, ct))

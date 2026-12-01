@@ -4,94 +4,91 @@ using Teammy.Application.Topics.Dtos;
 
 namespace Teammy.Application.Topics.Services;
 
-public sealed class TopicService : ITopicService
+public sealed class TopicService(
+    ITopicReadOnlyQueries read,
+    ITopicWriteRepository write,
+    ITopicImportService importer,
+    IMentorLookupService mentorLookup,
+    ITopicMentorService topicMentors,
+    IUnitOfWork unitOfWork) : ITopicService
 {
-    private readonly ITopicReadOnlyQueries _read;
-    private readonly ITopicWriteRepository _write;
-    private readonly ITopicImportService _excel;
-    private readonly IMentorLookupService _mentorLookup;
-    private readonly ITopicMentorService _topicMentorService;
-
-    public TopicService(
-        ITopicReadOnlyQueries read,
-        ITopicWriteRepository write,
-        ITopicImportService excel,
-        IMentorLookupService mentorLookup,
-        ITopicMentorService topicMentorService)
-    {
-        _read = read;
-        _write = write;
-        _excel = excel;
-        _mentorLookup = mentorLookup;
-        _topicMentorService = topicMentorService;
-    }
-
     public Task<IReadOnlyList<TopicListItemDto>> GetAllAsync(
         string? q,
         Guid? semesterId,
         string? status,
         Guid? majorId,
-        Guid? ownerUserId,
+        string? ownedBy,
+        Guid currentUserId,
         CancellationToken ct)
-        => _read.GetAllAsync(q, semesterId, status, majorId, ownerUserId, ct);
+        => read.GetAllAsync(q, semesterId, status, majorId, ResolveOwner(ownedBy, currentUserId), ct);
 
-    public Task<TopicDetailDto?> GetByIdAsync(Guid id, CancellationToken ct)
-        => _read.GetByIdAsync(id, ct);
+    public async Task<TopicDetailDto> GetByIdAsync(Guid id, CancellationToken ct)
+        => await read.GetByIdAsync(id, ct) ?? throw new NotFoundException("Không tìm thấy đề tài.");
 
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateTopicRequest req, CancellationToken ct)
     {
-        if (req.MentorEmails == null || req.MentorEmails.Count == 0)
-            throw new ConflictException("Cần ít nhất một email mentor.");
+        if (req.MentorEmails is null || !req.MentorEmails.Any(e => !string.IsNullOrWhiteSpace(e)))
+            throw new BadRequestException("Cần ít nhất một email mentor.");
 
-        var topicId = await _write.CreateAsync(req, currentUserId, ct);
+        // Tra mentor trước khi ghi để email sai không để lại đề tài thiếu mentor.
+        var mentorIds = await ResolveMentorIdsAsync(req.MentorEmails, ct);
 
-        var mentorIds = new List<Guid>();
-        foreach (var email in req.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
+        return await unitOfWork.ExecuteAsync(async () =>
         {
-            mentorIds.Add(await _mentorLookup.GetMentorIdByEmailAsync(email, ct));
-        }
-
-        await _topicMentorService.ReplaceMentorsAsync(topicId, mentorIds, ct);
-
-        return topicId;
+            var topicId = await write.CreateAsync(req, currentUserId, ct);
+            await topicMentors.ReplaceMentorsAsync(topicId, mentorIds, ct);
+            return topicId;
+        }, ct);
     }
 
     public async Task UpdateAsync(Guid id, UpdateTopicRequest req, CancellationToken ct)
     {
-        await _write.UpdateAsync(id, req, ct);
+        var mentorIds = req.MentorEmails is null ? null : await ResolveMentorIdsAsync(req.MentorEmails, ct);
 
-        if (req.MentorEmails != null)
+        await unitOfWork.ExecuteAsync(async () =>
         {
-            var mentorIds = new List<Guid>();
-            foreach (var email in req.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
-            {
-                mentorIds.Add(await _mentorLookup.GetMentorIdByEmailAsync(email, ct));
-            }
-
-            await _topicMentorService.ReplaceMentorsAsync(id, mentorIds, ct);
-        }
+            await write.UpdateAsync(id, req, ct);
+            if (mentorIds is not null)
+                await topicMentors.ReplaceMentorsAsync(id, mentorIds, ct);
+        }, ct);
     }
 
     public Task DeleteAsync(Guid id, CancellationToken ct)
-        => _write.DeleteAsync(id, ct);
+        => write.DeleteAsync(id, ct);
 
     public Task<byte[]> BuildTemplateAsync(CancellationToken ct)
-        => _excel.BuildTemplateAsync(ct);
+        => importer.BuildTemplateAsync(ct);
 
     public Task<TopicImportResult> ImportAsync(Guid currentUserId, Stream package, string fileName, CancellationToken ct)
     {
         if (!string.Equals(Path.GetExtension(fileName), ".zip", StringComparison.OrdinalIgnoreCase))
             throw new BadRequestException("Vui lòng tải lên gói .zip gồm Topics.xlsx và các tệp mô tả đề tài.");
 
-        return _excel.ImportAsync(package, currentUserId, ct);
+        return importer.ImportAsync(package, currentUserId, ct);
     }
 
-    public Task<TopicImportValidationResult> ValidateImportAsync(
-        TopicImportValidationRequest request,
-        CancellationToken ct)
+    public Task<TopicImportValidationResult> ValidateImportAsync(TopicImportValidationRequest? request, CancellationToken ct)
     {
-        if (request is null) throw new ArgumentNullException(nameof(request));
-        var rows = request.Rows ?? Array.Empty<TopicImportPayloadRow>();
-        return _excel.ValidateRowsAsync(rows, ct);
+        if (request is null)
+            throw new BadRequestException("Vui lòng gửi danh sách dòng dữ liệu (Rows).");
+
+        return importer.ValidateRowsAsync(request.Rows ?? [], ct);
     }
+
+    private async Task<List<Guid>> ResolveMentorIdsAsync(IEnumerable<string> emails, CancellationToken ct)
+    {
+        var mentorIds = new List<Guid>();
+        foreach (var email in emails.Where(e => !string.IsNullOrWhiteSpace(e)))
+            mentorIds.Add(await mentorLookup.GetMentorIdByEmailAsync(email, ct));
+        return mentorIds;
+    }
+
+    // "me": chỉ lấy đề tài do chính người gọi tạo.
+    private static Guid? ResolveOwner(string? ownedBy, Guid currentUserId)
+        => ownedBy?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "all" => null,
+            "me" => currentUserId,
+            _ => throw new BadRequestException("ownedBy phải là 'me', 'all' hoặc để trống.")
+        };
 }

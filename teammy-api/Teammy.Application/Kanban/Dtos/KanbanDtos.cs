@@ -51,3 +51,8 @@ public sealed record CommentVm(
 public sealed record MoveTaskRequest(Guid ColumnId, Guid? PrevTaskId, Guid? NextTaskId);
 public sealed record MoveTaskResponse(Guid TaskId, Guid ColumnId, decimal SortOrder);
 
+
+// Thông tin tối thiểu để kiểm tra quyền và quan hệ với nhóm.
+public sealed record KanbanTaskRef(Guid GroupId, Guid? BacklogItemId);
+public sealed record KanbanCommentRef(Guid GroupId, Guid AuthorId);
+public sealed record KanbanBacklogRef(string Status, bool LinkedToOtherTask);

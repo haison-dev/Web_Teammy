@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
@@ -17,7 +18,8 @@ public sealed class GroupService(
     ISemesterReadOnlyQueries semesterQueries,
     IGroupStatusNotifier groupStatusNotifier,
     IStudentSemesterReadOnlyQueries studentSemesterQueries,
-    ITopicReadOnlyQueries topicQueries) : IGroupService
+    ITopicReadOnlyQueries topicQueries,
+    IUnitOfWork unitOfWork) : IGroupService
 {
     private readonly Dictionary<Guid, SemesterPolicyDto?> _semesterPolicyCache = new();
     private readonly Dictionary<Guid, SemesterDetailDto?> _semesterDetailCache = new();
@@ -53,18 +55,21 @@ public sealed class GroupService(
         if (!majorId.HasValue)
             throw new ConflictException("Người dùng chưa có chuyên ngành.");
 
-        var groupId = await repo.CreateGroupAsync(semesterId, null, majorId, normalizedName, req.Description, req.MaxMembers, null, ct);
-        await repo.AddMembershipAsync(groupId, creatorUserId, semesterId, "leader", ct);
-        await postRepo.DeleteProfilePostsForUserAsync(creatorUserId, semesterId, ct);
-        await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(creatorUserId, semesterId, ct);
-        await LogAsync(new ActivityLogCreateRequest(creatorUserId, "group", "GROUP_CREATED")
+        return await unitOfWork.ExecuteAsync(async () =>
         {
-            GroupId = groupId,
-            EntityId = groupId,
-            Message = $"{creator.DisplayName ?? creator.Email ?? "Leader"} created group {req.Name}",
-            Metadata = new { req.Name, req.MaxMembers }
+            var groupId = await repo.CreateGroupAsync(semesterId, null, majorId, normalizedName, req.Description, req.MaxMembers, null, ct);
+            await repo.AddMembershipAsync(groupId, creatorUserId, semesterId, "leader", ct);
+            await postRepo.DeleteProfilePostsForUserAsync(creatorUserId, semesterId, ct);
+            await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(creatorUserId, semesterId, ct);
+            await LogAsync(new ActivityLogCreateRequest(creatorUserId, "group", "GROUP_CREATED")
+            {
+                GroupId = groupId,
+                EntityId = groupId,
+                Message = $"{creator.DisplayName ?? creator.Email} đã tạo nhóm {normalizedName}.",
+                Metadata = new { Name = normalizedName, req.MaxMembers }
+            }, ct);
+            return groupId;
         }, ct);
-        return groupId;
     }
 
     public async Task<IReadOnlyList<GroupSummaryDto>> ListGroupsAsync(string? status, Guid? majorId, Guid? topicId, CancellationToken ct)
@@ -162,7 +167,7 @@ public sealed class GroupService(
             GroupId = groupStillExists ? groupId : null,
             EntityId = groupId,
             TargetUserId = userId,
-            Message = $"User {userId} left group"
+            Message = "Thành viên đã rời nhóm."
         }, ct);
     }
 
@@ -180,7 +185,7 @@ public sealed class GroupService(
         if (!readiness.Ready)
             throw new ConflictException(readiness.ErrorMessage ?? "Nhóm chưa đủ điều kiện kích hoạt.");
 
-        await ActivateGroupInternalAsync(groupId, currentUserId, "Leader confirmated!!!", ct);
+        await ActivateGroupInternalAsync(groupId, currentUserId, ct);
     }
 
     public async Task<IReadOnlyList<MyGroupViewDto>> ListMyGroupsAsync(Guid currentUserId, Guid? semesterId, CancellationToken ct)
@@ -275,7 +280,7 @@ public sealed class GroupService(
         {
             GroupId = groupId,
             EntityId = groupId,
-            Message = "Leader requested to close the group"
+            Message = "Trưởng nhóm yêu cầu đóng nhóm."
         }, ct);
 
         await NotifyCloseStatusAsync(groupId, mentor.UserId, "pending_close", "close_requested", ct);
@@ -297,7 +302,7 @@ public sealed class GroupService(
         {
             GroupId = groupId,
             EntityId = groupId,
-            Message = "Mentor confirmed and closed the group"
+            Message = "Mentor xác nhận và đóng nhóm."
         }, ct);
 
         await NotifyCloseStatusAsync(groupId, currentUserId, "closed", "close_confirmed", ct);
@@ -319,7 +324,7 @@ public sealed class GroupService(
         {
             GroupId = groupId,
             EntityId = groupId,
-            Message = "Mentor rejected the close request"
+            Message = "Mentor từ chối yêu cầu đóng nhóm."
         }, ct);
 
         await NotifyCloseStatusAsync(groupId, currentUserId, "active", "close_rejected", ct);
@@ -365,7 +370,8 @@ public sealed class GroupService(
                 throw new ConflictException($"MaxMembers không được nhỏ hơn số thành viên hiện tại ({activeCount}).");
         }
 
-        await repo.UpdateGroupAsync(groupId, req.Name, req.Description, req.MaxMembers, req.MajorId, null, null, null, ct);
+        var skillsJson = req.Skills is null ? null : SerializeSkills(req.Skills);
+        await repo.UpdateGroupAsync(groupId, req.Name?.Trim(), req.Description, req.MaxMembers, req.MajorId, null, null, skillsJson, ct);
     }
     public async Task ForceRemoveMemberAsync(Guid groupId, Guid leaderUserId, Guid targetUserId, CancellationToken ct)
     {
@@ -389,7 +395,7 @@ public sealed class GroupService(
             GroupId = groupId,
             EntityId = groupId,
             TargetUserId = targetUserId,
-            Message = $"Leader removed user {targetUserId}"
+            Message = "Trưởng nhóm đã xóa một thành viên khỏi nhóm."
         }, ct);
 
     }
@@ -429,6 +435,14 @@ public sealed class GroupService(
 
         await repo.ReplaceMemberRolesAsync(groupId, memberUserId, currentUserId, roles, ct);
     }
+
+    private static string SerializeSkills(IEnumerable<string> skills)
+        => JsonSerializer.Serialize(skills
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+            .ToList());
 
     private Task LogAsync(ActivityLogCreateRequest request, CancellationToken ct)
         => activityLogService.LogAsync(request, ct);
@@ -512,29 +526,34 @@ public sealed class GroupService(
         if (today <= policy.TeamSelfSelectEnd)
             return false;
 
-        await ActivateGroupInternalAsync(snapshot.GroupId, null, "deadline_auto_activation", ct);
+        await ActivateGroupInternalAsync(snapshot.GroupId, null, ct);
         return true;
     }
 
-    private async Task ActivateGroupInternalAsync(Guid groupId, Guid? actorUserId, string trigger, CancellationToken ct)
+    /// <summary>Kích hoạt nhóm. Không có người thực hiện nghĩa là tự kích hoạt khi hết hạn lập nhóm.</summary>
+    private async Task ActivateGroupInternalAsync(Guid groupId, Guid? leaderUserId, CancellationToken ct)
     {
-        await repo.SetStatusAsync(groupId, "active", ct);
-        await postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
-        var action = trigger == "Leader confirmated!!!" ? "GROUP_CONFIRMED_ACTIVE" : "GROUP_AUTO_ACTIVATED";
-        var message = trigger == "Leader confirmated!!!"
-            ? "Leader confirmed the group is ready and activated it"
-            : "Group automatically activated after team self-selection window ended";
-        var resolvedActorId = actorUserId ?? await TryResolveDefaultActorAsync(groupId, ct);
-        if (resolvedActorId.HasValue)
+        var confirmedByLeader = leaderUserId.HasValue;
+        var resolvedActorId = leaderUserId ?? await TryResolveDefaultActorAsync(groupId, ct);
+
+        await unitOfWork.ExecuteAsync(async () =>
         {
-            await LogAsync(new ActivityLogCreateRequest(resolvedActorId.Value, "group", action)
+            await repo.SetStatusAsync(groupId, "active", ct);
+            await postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
+            if (resolvedActorId.HasValue)
             {
-                GroupId = groupId,
-                EntityId = groupId,
-                Message = message,
-                Metadata = new { trigger }
-            }, ct);
-        }
+                await LogAsync(new ActivityLogCreateRequest(resolvedActorId.Value, "group",
+                    confirmedByLeader ? "GROUP_CONFIRMED_ACTIVE" : "GROUP_AUTO_ACTIVATED")
+                {
+                    GroupId = groupId,
+                    EntityId = groupId,
+                    Message = confirmedByLeader
+                        ? "Trưởng nhóm xác nhận nhóm đã sẵn sàng và kích hoạt nhóm."
+                        : "Nhóm được tự động kích hoạt sau khi hết thời gian lập nhóm.",
+                    Metadata = new { trigger = confirmedByLeader ? "leader_confirmed" : "deadline_auto_activation" }
+                }, ct);
+            }
+        }, ct);
     }
 
     private async Task<SemesterPolicyDto?> GetSemesterPolicyAsync(Guid semesterId, CancellationToken ct)
@@ -574,7 +593,7 @@ public sealed class GroupService(
             {
                 GroupId = snapshot.GroupId,
                 EntityId = snapshot.GroupId,
-                Message = "Group automatically closed after semester ended",
+                Message = "Nhóm được tự động đóng khi học kỳ kết thúc.",
                 Metadata = new { reason = "semester_end" }
             }, ct);
         }
