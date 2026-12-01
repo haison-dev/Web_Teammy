@@ -1,32 +1,30 @@
-using System.IO;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Kanban.Dtos;
-using Teammy.Application.Kanban.Interfaces;
-using Teammy.Application.Files;
+using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Application.Kanban.Services;
 
 public sealed class KanbanService(
     IKanbanReadOnlyQueries read,
     IKanbanRepository repo,
-    IGroupAccessQueries access,
-    IFileStorage storage
-)
+    IGroupAccessQueries access
+) : IKanbanService
 {
-    // Board
+    // Bảng công việc
     public async Task<BoardVm> GetBoardAsync(Guid groupId, Guid currentUserId, string? status, int? page, int? pageSize, CancellationToken ct)
     {
         if (!await HasMemberOrMentorAccess(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member or mentor");
+            throw new ForbiddenException("Bạn không phải thành viên hoặc mentor của nhóm.");
         await repo.EnsureBoardForGroupAsync(groupId, ct); 
         var vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
-        return vm ?? throw new KeyNotFoundException("Board not found");
+        return vm ?? throw new NotFoundException("Không tìm thấy bảng công việc.");
     }
 
-    // Columns
+    // Cột
     public async Task<Guid> CreateColumnAsync(Guid groupId, Guid currentUserId, CreateColumnRequest req, CancellationToken ct)
     {
         if (!await access.IsLeaderAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Only leader can manage columns");
+            throw new ForbiddenException("Chỉ trưởng nhóm được quản lý cột.");
 
         var boardId = await repo.EnsureBoardForGroupAsync(groupId, ct);
         return await repo.CreateColumnAsync(boardId, req.ColumnName.Trim(), req.Position, ct);
@@ -35,26 +33,26 @@ public sealed class KanbanService(
     public async Task UpdateColumnAsync(Guid groupId, Guid columnId, Guid currentUserId, UpdateColumnRequest req, CancellationToken ct)
     {
         if (!await access.IsLeaderAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Only leader can manage columns");
+            throw new ForbiddenException("Chỉ trưởng nhóm được quản lý cột.");
         await repo.UpdateColumnAsync(columnId, req.ColumnName.Trim(), req.Position, req.IsDone, req.DueDate, ct);
     }
 
     public async Task DeleteColumnAsync(Guid groupId, Guid columnId, Guid currentUserId, CancellationToken ct)
     {
         if (!await access.IsLeaderAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Only leader can manage columns");
+            throw new ForbiddenException("Chỉ trưởng nhóm được quản lý cột.");
         await repo.DeleteColumnAsync(columnId, ct);
     }
 
-    // Tasks
+    // Công việc
     public async Task<Guid> CreateTaskAsync(Guid groupId, Guid currentUserId, CreateTaskRequest req, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
         await repo.EnsureBoardForGroupAsync(groupId, ct);
         var taskId = await repo.CreateTaskAsync(groupId, req.ColumnId, req.Title.Trim(), req.Description, req.Priority, req.Status, req.DueDate, req.BacklogItemId, ct);
         
-        // Set assignees nếu có
+        // Gán người thực hiện nếu có
         if (req.AssigneeIds is not null && req.AssigneeIds.Count > 0)
         {
             await repo.ReplaceAssigneesAsync(taskId, req.AssigneeIds, ct);
@@ -66,10 +64,10 @@ public sealed class KanbanService(
     public async Task UpdateTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, UpdateTaskRequest req, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
         await repo.UpdateTaskAsync(taskId, req.ColumnId, req.Title.Trim(), req.Description, req.Priority, req.Status, req.DueDate, req.BacklogItemId, ct);
         
-        // Update assignees nếu có
+        // Cập nhật người thực hiện nếu có
         if (req.AssigneeIds is not null)
         {
             await repo.ReplaceAssigneesAsync(taskId, req.AssigneeIds, ct);
@@ -79,43 +77,43 @@ public sealed class KanbanService(
     public async Task DeleteTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
         await repo.DeleteTaskAsync(taskId, ct);
     }
 
     public async Task<MoveTaskResponse> MoveTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, MoveTaskRequest req, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
         return await repo.MoveTaskAsync(groupId, taskId, req, ct);
     }
 
     public async Task ReplaceAssigneesAsync(Guid groupId, Guid taskId, Guid currentUserId, ReplaceAssigneesRequest req, CancellationToken ct)
     {
         if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
+            throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
         await repo.ReplaceAssigneesAsync(taskId, req.UserIds, ct);
     }
 
-    // Comments
+    // Bình luận
     public async Task<Guid> AddCommentAsync(Guid groupId, Guid taskId, Guid currentUserId, CreateCommentRequest req, CancellationToken ct)
     {
         if (!await HasMemberOrMentorAccess(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member or mentor");
+            throw new ForbiddenException("Bạn không phải thành viên hoặc mentor của nhóm.");
         return await repo.AddCommentAsync(taskId, currentUserId, req.Content.Trim(), ct);
     }
 
     public async Task<IReadOnlyList<CommentVm>> GetCommentsAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
     {
         if (!await HasMemberOrMentorAccess(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member or mentor");
+            throw new ForbiddenException("Bạn không phải thành viên hoặc mentor của nhóm.");
         return await read.GetCommentsAsync(taskId, ct);
     }
 
     public async Task DeleteCommentAsync(Guid groupId, Guid commentId, Guid currentUserId, CancellationToken ct)
     {
         if (!await HasMemberOrMentorAccess(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member or mentor");
+            throw new ForbiddenException("Bạn không phải thành viên hoặc mentor của nhóm.");
         await repo.DeleteCommentAsync(commentId, currentUserId, ct);
     }
 
@@ -123,45 +121,4 @@ public sealed class KanbanService(
         => await access.IsMemberAsync(groupId, userId, ct)
            || await access.IsMentorAsync(groupId, userId, ct);
 
-    // Shared files
-    public async Task<UploadFileResult> UploadFileAsync(Guid groupId, Guid currentUserId, Guid? taskId, Stream stream, string fileName, string? description, CancellationToken ct)
-    {
-        if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
-
-        var normalizedName = NormalizeFileName(fileName);
-        var (url, type, size) = await storage.SaveAsync(stream, normalizedName, ct);
-        var id = await repo.AddSharedFileAsync(groupId, currentUserId, taskId, normalizedName, url, type, size, description, ct);
-        return new UploadFileResult(id, normalizedName, url, type, size, taskId);
-    }
-
-    public async Task<IReadOnlyList<SharedFileVm>> GetFilesByGroupAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
-    {
-        if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
-        return await read.GetFilesByGroupAsync(groupId, ct);
-    }
-
-    public async Task<IReadOnlyList<SharedFileVm>> GetFilesByTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
-    {
-        if (!await HasMemberOrMentorAccess(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member or mentor");
-        return await read.GetFilesByTaskAsync(taskId, ct);
-    }
-
-    public async Task DeleteFileAsync(Guid groupId, Guid fileId, Guid currentUserId, CancellationToken ct)
-    {
-        if (!await access.IsMemberAsync(groupId, currentUserId, ct))
-            throw new UnauthorizedAccessException("Not a group member");
-        await repo.DeleteSharedFileAsync(fileId, currentUserId, ct);
-    }
-
-    private static string NormalizeFileName(string raw)
-    {
-        var name = Path.GetFileName(raw) ?? string.Empty;
-        name = name.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-            return $"attachment_{DateTime.UtcNow:yyyyMMddHHmmss}";
-        return name.Length > 255 ? name[..255] : name;
-    }
 }

@@ -1,10 +1,5 @@
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Net;
-using System.Text;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Announcements.Dtos;
-using Teammy.Application.Common.Dtos;
-using Teammy.Application.Common.Email;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Application.Announcements.Services;
@@ -14,9 +9,8 @@ public sealed class AnnouncementService(
     IAnnouncementReadOnlyQueries readQueries,
     IAnnouncementRecipientQueries recipientQueries,
     ISemesterReadOnlyQueries semesterQueries,
-    IEmailSender emailSender,
     IAnnouncementNotifier notifier
-)
+) : IAnnouncementService
 {
     private const int MaxPreviewPageSize = 200;
 
@@ -38,7 +32,7 @@ public sealed class AnnouncementService(
         {
             var semester = await semesterQueries.GetByIdAsync(request.SemesterId.Value, ct);
             if (semester is null)
-                throw new ValidationException("SemesterId not found.");
+                throw new BadRequestException("Không tìm thấy học kỳ (SemesterId).");
         }
 
         var targetGroupIds = request.TargetGroupIds;
@@ -69,7 +63,7 @@ public sealed class AnnouncementService(
         var publishAt = (request.PublishAt ?? DateTime.UtcNow).ToUniversalTime();
         DateTime? expireAt = request.ExpireAt?.ToUniversalTime();
         if (expireAt.HasValue && expireAt.Value <= publishAt)
-            throw new ValidationException("ExpireAt must be later than PublishAt");
+            throw new BadRequestException("ExpireAt phải sau PublishAt.");
 
         var title = (request.Title ?? string.Empty).Trim();
         var content = (request.Content ?? string.Empty).Trim();
@@ -94,7 +88,6 @@ public sealed class AnnouncementService(
         if (recipients.Count > 0)
         {
             await notifier.NotifyCreatedAsync(created, recipients, ct);
-            await SendEmailsAsync(created, recipients, ct);
         }
 
         return created;
@@ -126,7 +119,7 @@ public sealed class AnnouncementService(
     private static string NormalizeScope(string scope)
     {
         if (!AnnouncementScopes.IsValid(scope))
-            throw new ValidationException("Invalid scope value");
+            throw new BadRequestException("Phạm vi (scope) không hợp lệ.");
         return scope.Trim().ToLowerInvariant();
     }
 
@@ -136,16 +129,16 @@ public sealed class AnnouncementService(
             return null;
         var normalized = role.Trim().ToLowerInvariant();
         if (!AnnouncementRoles.IsValid(normalized))
-            throw new ValidationException("Invalid target role value");
+            throw new BadRequestException("Vai trò nhận thông báo (TargetRole) không hợp lệ.");
         return normalized;
     }
 
     private static void ValidateRequest(string scope, CreateAnnouncementRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
-            throw new ValidationException("Title is required");
+            throw new BadRequestException("Vui lòng nhập tiêu đề.");
         if (string.IsNullOrWhiteSpace(request.Content))
-            throw new ValidationException("Content is required");
+            throw new BadRequestException("Vui lòng nhập nội dung.");
 
         ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds);
     }
@@ -158,9 +151,9 @@ public sealed class AnnouncementService(
         IReadOnlyList<Guid>? targetUserIds)
     {
         if (targetGroupIds is { Count: 0 })
-            throw new ValidationException("TargetGroupIds must be null or non-empty.");
+            throw new BadRequestException("TargetGroupIds phải để trống hoặc có ít nhất một phần tử.");
         if (targetUserIds is { Count: 0 })
-            throw new ValidationException("TargetUserIds must be null or non-empty.");
+            throw new BadRequestException("TargetUserIds phải để trống hoặc có ít nhất một phần tử.");
 
         switch (scope)
         {
@@ -169,24 +162,24 @@ public sealed class AnnouncementService(
             case AnnouncementScopes.GroupsUnderstaffed:
             case AnnouncementScopes.StudentsWithoutGroup:
                 if (!semesterId.HasValue)
-                    throw new ValidationException("SemesterId is required for this scope");
+                    throw new BadRequestException("Phạm vi này bắt buộc có SemesterId.");
                 break;
             case AnnouncementScopes.Role:
                 if (string.IsNullOrWhiteSpace(targetRole))
-                    throw new ValidationException("TargetRole is required for role scope");
+                    throw new BadRequestException("Phạm vi theo vai trò bắt buộc có TargetRole.");
                 break;
             case AnnouncementScopes.Group:
                 if (targetGroupIds is not { Count: > 0 })
-                    throw new ValidationException("TargetGroupIds is required for group scope.");
+                    throw new BadRequestException("Phạm vi nhóm bắt buộc có TargetGroupIds.");
                 break;
         }
 
         if (scope == AnnouncementScopes.Group && targetUserIds is { Count: > 0 })
-            throw new ValidationException("TargetUserIds is not supported for group scope.");
+            throw new BadRequestException("Phạm vi nhóm không dùng TargetUserIds.");
         if (targetGroupIds is { Count: > 0 } && scope is not (AnnouncementScopes.Group or AnnouncementScopes.GroupsWithoutTopic or AnnouncementScopes.GroupsUnderstaffed))
-            throw new ValidationException("TargetGroupIds is only supported for group, groups_without_topic and groups_understaffed scopes.");
+            throw new BadRequestException("TargetGroupIds chỉ dùng cho phạm vi group, groups_without_topic và groups_understaffed.");
         if (targetUserIds is { Count: > 0 } && scope != AnnouncementScopes.StudentsWithoutGroup)
-            throw new ValidationException("TargetUserIds is only supported for students_without_group scope.");
+            throw new BadRequestException("TargetUserIds chỉ dùng cho phạm vi students_without_group.");
     }
 
     private static (int Page, int PageSize) NormalizePagination(int page, int pageSize)
@@ -215,47 +208,4 @@ public sealed class AnnouncementService(
     }
 
 
-    private async Task SendEmailsAsync(AnnouncementDto announcement, IReadOnlyList<AnnouncementRecipient> recipients, CancellationToken ct)
-    {
-        var subject = $"[Teammy] {announcement.Title}";
-        var htmlBody = BuildHtmlBody(announcement);
-
-        foreach (var recipient in recipients)
-        {
-            try
-            {
-                await emailSender.SendAsync(
-                    recipient.Email,
-                    subject,
-                    htmlBody,
-                    ct,
-                    replyToEmail: null,
-                    fromDisplayName: "Teammy");
-            }
-            catch
-            {
-            }
-        }
-    }
-
-    private static string BuildHtmlBody(AnnouncementDto announcement)
-    {
-        var builder = new StringBuilder();
-        builder.AppendFormat("<p style=\"margin-bottom:8px;color:#475569;\"><strong>Published:</strong> {0:dd MMM yyyy HH:mm} UTC</p>", announcement.PublishAt);
-        if (!string.IsNullOrWhiteSpace(announcement.CreatedByName))
-        {
-            builder.AppendFormat("<p style=\"margin-bottom:8px;color:#475569;\"><strong>By:</strong> {0}</p>", WebUtility.HtmlEncode(announcement.CreatedByName));
-        }
-
-        builder.Append("<div style=\"line-height:1.6;white-space:pre-line;\">");
-        builder.Append(WebUtility.HtmlEncode(announcement.Content));
-        builder.Append("</div>");
-
-        return EmailTemplateBuilder.Build(
-            $"[Teammy] {announcement.Title}",
-            WebUtility.HtmlEncode(announcement.Title),
-            builder.ToString(),
-            "Open Teammy",
-            "https://teammy.vercel.app/login");
-    }
 }

@@ -38,5 +38,3 @@ public sealed record GroupDetailDto(
     IReadOnlyList<string>? Skills,
     Guid[]? MentorIds
 );
-
-public sealed record InviteUserRequest(Guid UserId);

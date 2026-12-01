@@ -1,11 +1,8 @@
-using System.Text;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
-using Teammy.Application.Common.Email;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Feedback.Dtos;
-using Teammy.Application.Groups.Dtos;
-using Teammy.Application.Kanban.Interfaces;
 
 namespace Teammy.Application.Feedback.Services;
 
@@ -14,12 +11,8 @@ public sealed class MentorFeedbackService(
     IGroupAccessQueries groupAccess,
     IGroupFeedbackRepository feedbackRepository,
     IGroupFeedbackReadOnlyQueries feedbackQueries,
-    IUserReadOnlyQueries userQueries,
-    IEmailSender emailSender,
-    ActivityLogService activityLog)
+    IActivityLogService activityLog) : IMentorFeedbackService
 {
-    private const string DefaultAppUrl = "https://teammy.vercel.app/login";
-
     private static readonly HashSet<string> AllowedStatusUpdates = new(StringComparer.OrdinalIgnoreCase)
     {
         "acknowledged",
@@ -31,21 +24,21 @@ public sealed class MentorFeedbackService(
     {
         ArgumentNullException.ThrowIfNull(req);
         if (string.IsNullOrWhiteSpace(req.Category))
-            throw new ArgumentException("Category is required");
+            throw new BadRequestException("Vui lòng chọn Category.");
         if (string.IsNullOrWhiteSpace(req.Summary))
-            throw new ArgumentException("Summary is required");
+            throw new BadRequestException("Vui lòng nhập Summary.");
         if (string.IsNullOrWhiteSpace(req.Details))
-            throw new ArgumentException("Details is required");
+            throw new BadRequestException("Vui lòng nhập Details.");
         if (string.IsNullOrWhiteSpace(req.Blockers))
-            throw new ArgumentException("Blockers is required");
+            throw new BadRequestException("Vui lòng nhập Blockers.");
         if (string.IsNullOrWhiteSpace(req.NextSteps))
-            throw new ArgumentException("NextSteps is required");
+            throw new BadRequestException("Vui lòng nhập NextSteps.");
         if (!req.Rating.HasValue || req.Rating < 1 || req.Rating > 5)
-            throw new ArgumentException("Rating must be between 1 and 5");
+            throw new BadRequestException("Rating phải từ 1 đến 5.");
 
-        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsMentorAsync(groupId, mentorUserId, ct))
-            throw new UnauthorizedAccessException("Only assigned mentor can submit feedback");
+            throw new ForbiddenException("Chỉ mentor được phân công mới được gửi phản hồi.");
 
         var createModel = new GroupFeedbackCreateModel(
             groupId,
@@ -67,22 +60,21 @@ public sealed class MentorFeedbackService(
             Metadata = new { groupId, feedbackId }
         }, ct);
 
-        await NotifyLeadersAsync(groupId, group.Name, mentorUserId, req, ct);
         return feedbackId;
     }
 
     public async Task<GroupFeedbackPageDto> ListAsync(Guid groupId, Guid currentUserId, string? status, int page, int pageSize, CancellationToken ct)
     {
-        _ = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        _ = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var isMember = await groupAccess.IsMemberAsync(groupId, currentUserId, ct);
         var isLeader = await groupAccess.IsLeaderAsync(groupId, currentUserId, ct);
         var isMentor = await groupAccess.IsMentorAsync(groupId, currentUserId, ct);
         if (!isLeader && !isMentor && !isMember)
-            throw new UnauthorizedAccessException("Only members, leaders, or mentors can view mentor feedback");
+            throw new ForbiddenException("Chỉ thành viên, trưởng nhóm hoặc mentor được xem phản hồi của mentor.");
 
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToLowerInvariant();
         if (normalizedStatus is not null && !AllowedStatusUpdates.Contains(normalizedStatus) && !string.Equals(normalizedStatus, "submitted", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Unsupported status filter. Allowed: submitted, acknowledged, follow_up_requested, resolved");
+            throw new BadRequestException("Bộ lọc trạng thái không hợp lệ. Giá trị cho phép: submitted, acknowledged, follow_up_requested, resolved.");
 
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 20 : pageSize;
@@ -99,15 +91,15 @@ public sealed class MentorFeedbackService(
     {
         ArgumentNullException.ThrowIfNull(req);
         if (!AllowedStatusUpdates.Contains(req.Status))
-            throw new ArgumentException("Unsupported status. Allowed: acknowledged, follow_up_requested, resolved");
+            throw new BadRequestException("Trạng thái không hợp lệ. Giá trị cho phép: acknowledged, follow_up_requested, resolved.");
 
-        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsLeaderAsync(groupId, leaderUserId, ct))
-            throw new UnauthorizedAccessException("Leader only");
+            throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
-        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new KeyNotFoundException("Feedback not found");
+        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new NotFoundException("Không tìm thấy phản hồi.");
         if (feedback.GroupId != groupId)
-            throw new InvalidOperationException("Feedback does not belong to this group");
+            throw new ConflictException("Phản hồi không thuộc nhóm này.");
 
         await feedbackRepository.UpdateStatusAsync(feedbackId, req.Status.ToLowerInvariant(), leaderUserId, req.Note?.Trim(), ct);
 
@@ -118,48 +110,29 @@ public sealed class MentorFeedbackService(
             Message = $"Leader set mentor feedback to {req.Status}",
             Metadata = new { groupId, feedbackId, req.Note }
         }, ct);
-
-        if (!string.IsNullOrWhiteSpace(feedback.MentorEmail))
-        {
-            var note = string.IsNullOrWhiteSpace(req.Note) ? "No additional note." : req.Note;
-            var messageHtml = $@"<p>The leader updated your feedback for <strong>{System.Net.WebUtility.HtmlEncode(group.Name)}</strong>.</p>
-<p style=""margin-top:8px;"">New status: <strong>{System.Net.WebUtility.HtmlEncode(req.Status)}</strong></p>
-<p style=""margin-top:8px;"">Note: {System.Net.WebUtility.HtmlEncode(note)}</p>";
-            var html = EmailTemplateBuilder.Build(
-                $"TEAMMY - Feedback updated ({req.Status})",
-                "Feedback status updated",
-                messageHtml,
-                "Open Teammy",
-                DefaultAppUrl);
-            await emailSender.SendAsync(
-                feedback.MentorEmail!,
-                $"TEAMMY - Feedback updated ({req.Status})",
-                html,
-                ct);
-        }
     }
 
     public async Task UpdateAsync(Guid groupId, Guid feedbackId, Guid mentorUserId, UpdateGroupFeedbackRequest req, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
 
-        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsMentorAsync(groupId, mentorUserId, ct))
-            throw new UnauthorizedAccessException("Mentor only");
+            throw new ForbiddenException("Chỉ mentor mới được thực hiện.");
 
-        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new KeyNotFoundException("Feedback not found");
+        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new NotFoundException("Không tìm thấy phản hồi.");
         if (feedback.GroupId != groupId)
-            throw new InvalidOperationException("Feedback does not belong to this group");
+            throw new ConflictException("Phản hồi không thuộc nhóm này.");
         if (feedback.MentorId != mentorUserId)
-            throw new UnauthorizedAccessException("Cannot edit another mentor's feedback");
+            throw new ForbiddenException("Không thể sửa phản hồi của mentor khác.");
         if (string.Equals(feedback.Status, "resolved", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Feedback already resolved");
+            throw new ConflictException("Phản hồi đã được giải quyết.");
 
         var summary = req.Summary is null ? null : req.Summary.Trim();
         if (summary is not null && string.IsNullOrWhiteSpace(summary))
-            throw new ArgumentException("Summary cannot be empty");
+            throw new BadRequestException("Summary không được để trống.");
         if (req.Rating.HasValue && (req.Rating < 1 || req.Rating > 5))
-            throw new ArgumentException("Rating must be between 1 and 5");
+            throw new BadRequestException("Rating phải từ 1 đến 5.");
 
         var updateModel = new GroupFeedbackUpdateModel(
             req.Category?.Trim(),
@@ -174,53 +147,19 @@ public sealed class MentorFeedbackService(
 
     public async Task DeleteAsync(Guid groupId, Guid feedbackId, Guid mentorUserId, CancellationToken ct)
     {
-        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsMentorAsync(groupId, mentorUserId, ct))
-            throw new UnauthorizedAccessException("Mentor only");
+            throw new ForbiddenException("Chỉ mentor mới được thực hiện.");
 
-        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new KeyNotFoundException("Feedback not found");
+        var feedback = await feedbackQueries.GetAsync(feedbackId, ct) ?? throw new NotFoundException("Không tìm thấy phản hồi.");
         if (feedback.GroupId != groupId)
-            throw new InvalidOperationException("Feedback does not belong to this group");
+            throw new ConflictException("Phản hồi không thuộc nhóm này.");
         if (feedback.MentorId != mentorUserId)
-            throw new UnauthorizedAccessException("Cannot delete another mentor's feedback");
+            throw new ForbiddenException("Không thể xóa phản hồi của mentor khác.");
         if (!string.Equals(feedback.Status, "submitted", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Only submitted feedback can be deleted");
+            throw new ConflictException("Chỉ được xóa phản hồi đang ở trạng thái đã gửi.");
 
         await feedbackRepository.DeleteAsync(feedbackId, ct);
     }
 
-    private async Task NotifyLeadersAsync(Guid groupId, string groupName, Guid mentorUserId, SubmitGroupFeedbackRequest req, CancellationToken ct)
-    {
-        var members = await groupQueries.ListActiveMembersAsync(groupId, ct);
-        var leaders = members.Where(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Email)).ToList();
-        if (leaders.Count == 0) return;
-
-        var mentor = await userQueries.GetCurrentUserAsync(mentorUserId, ct);
-        var mentorName = mentor?.DisplayName ?? "Mentor";
-        var summary = req.Summary.Length > 200 ? req.Summary[..200] + "..." : req.Summary;
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"<p><strong>{System.Net.WebUtility.HtmlEncode(mentorName)}</strong> submitted feedback for <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>");
-        sb.AppendLine($"<p><em>{System.Net.WebUtility.HtmlEncode(summary)}</em></p>");
-        if (!string.IsNullOrWhiteSpace(req.Blockers))
-        {
-            sb.AppendLine("<p><strong>Blockers:</strong></p>");
-            sb.AppendLine($"<p>{System.Net.WebUtility.HtmlEncode(req.Blockers)}</p>");
-        }
-        var html = EmailTemplateBuilder.Build(
-            "TEAMMY - Mentor submitted feedback",
-            "Mentor feedback received",
-            sb.ToString(),
-            "Open Teammy",
-            DefaultAppUrl);
-
-        foreach (var leader in leaders)
-        {
-            await emailSender.SendAsync(
-                leader.Email!,
-                "TEAMMY - Mentor submitted feedback",
-                html,
-                ct);
-        }
-    }
 }

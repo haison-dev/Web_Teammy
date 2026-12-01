@@ -76,7 +76,7 @@ public sealed record ProfilePostDetailDto(
     bool   HasApplied,
     Guid?  MyApplicationId,
     string? MyApplicationStatus,
-    string? DesiredPosition // <-- new field
+    string? DesiredPosition // Vị trí mong muốn
 );
 
 public sealed record ProfilePostInvitationDto(
