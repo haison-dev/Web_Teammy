@@ -1,9 +1,6 @@
-using System;
-using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Dashboard.Dtos;
-using Teammy.Infrastructure.Persistence;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -94,7 +91,7 @@ public sealed class DashboardReadOnlyQueries(AppDbContext db) : IDashboardReadOn
         var totalGroups = await groupsQuery.CountAsync(ct);
         var groupsWithoutTopic = await groupsQuery.Where(g => g.topic_id == null).CountAsync(ct);
 
-        // Groups that still have room for more members.
+        // Các nhóm còn chỗ nhận thêm thành viên.
         var memberStatuses = new[] { "member", "leader", "pending" };
         var groupsWithoutMember = await groupsQuery
             .Where(g => db.group_members

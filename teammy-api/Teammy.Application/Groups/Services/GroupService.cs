@@ -1,11 +1,9 @@
-using System.Collections.Generic;
-using System.Linq;
-using System.Net;
-using Teammy.Application.Common.Email;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
+using Teammy.Application.Posts.Dtos;
 using Teammy.Application.Semesters.Dtos;
 
 namespace Teammy.Application.Groups.Services;
@@ -15,59 +13,50 @@ public sealed class GroupService(
     IGroupReadOnlyQueries queries,
     IUserReadOnlyQueries userQueries,
     IRecruitmentPostRepository postRepo,
-    ActivityLogService activityLogService,
-    IEmailSender emailSender,
+    IActivityLogService activityLogService,
     ISemesterReadOnlyQueries semesterQueries,
     IGroupStatusNotifier groupStatusNotifier,
-    IStudentSemesterReadOnlyQueries studentSemesterQueries)
+    IStudentSemesterReadOnlyQueries studentSemesterQueries,
+    ITopicReadOnlyQueries topicQueries) : IGroupService
 {
-    private const string AppName = "TEAMMY";
-    private const string DefaultAppUrl = "https://teammy.vercel.app/login";
-    private readonly IUserReadOnlyQueries _userQueries = userQueries;
-    private readonly IRecruitmentPostRepository _postRepo = postRepo;
-    private readonly ActivityLogService _activityLog = activityLogService;
-    private readonly IEmailSender _emailSender = emailSender;
-    private readonly ISemesterReadOnlyQueries _semesterQueries = semesterQueries;
-    private readonly IGroupStatusNotifier _groupStatusNotifier = groupStatusNotifier;
-    private readonly IStudentSemesterReadOnlyQueries _studentSemesters = studentSemesterQueries;
     private readonly Dictionary<Guid, SemesterPolicyDto?> _semesterPolicyCache = new();
     private readonly Dictionary<Guid, SemesterDetailDto?> _semesterDetailCache = new();
 
     public async Task<Guid> CreateGroupAsync(Guid creatorUserId, CreateGroupRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Name))
-            throw new ArgumentException("Name is required");
+            throw new BadRequestException("Vui lòng nhập tên nhóm.");
         var normalizedName = req.Name.Trim();
-        var semesterId = await _studentSemesters.GetCurrentSemesterIdAsync(creatorUserId, ct)
-            ?? throw new InvalidOperationException("No current semester available");
+        var semesterId = await studentSemesterQueries.GetCurrentSemesterIdAsync(creatorUserId, ct)
+            ?? throw new ConflictException("Bạn chưa thuộc học kỳ hiện tại nào.");
 
-        var policy = await _semesterQueries.GetPolicyAsync(semesterId, ct);
+        var policy = await semesterQueries.GetPolicyAsync(semesterId, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (policy is null || today < policy.TeamSelfSelectStart || today > policy.TeamSelfSelectEnd)
-            throw new InvalidOperationException("Team selection time is closed");
+            throw new ConflictException("Đã hết thời gian lập nhóm.");
 
         var nameExists = await queries.GroupNameExistsAsync(semesterId, normalizedName, null, ct);
         if (nameExists)
-            throw new InvalidOperationException("Group name already exists in this semester");
+            throw new ConflictException("Tên nhóm đã tồn tại trong học kỳ này.");
 
         var (minSize, maxSize) = await queries.GetGroupSizePolicyAsync(semesterId, ct);
         if (req.MaxMembers < minSize || req.MaxMembers > maxSize)
-            throw new ArgumentException($"Members must be between {minSize} and {maxSize} in this semester");
+            throw new BadRequestException($"Số thành viên phải từ {minSize} đến {maxSize} trong học kỳ này.");
 
         var hasActive = await queries.HasActiveMembershipInSemesterAsync(creatorUserId, semesterId, ct);
         if (hasActive)
-            throw new InvalidOperationException("User already has active/pending membership in this semester");
+            throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
 
-        var creator = await _userQueries.GetAdminDetailAsync(creatorUserId, ct)
-            ?? throw new InvalidOperationException("User not found");
+        var creator = await userQueries.GetAdminDetailAsync(creatorUserId, ct)
+            ?? throw new ConflictException("Không tìm thấy người dùng.");
         var majorId = creator.MajorId;
         if (!majorId.HasValue)
-            throw new InvalidOperationException("User hasn't major");
+            throw new ConflictException("Người dùng chưa có chuyên ngành.");
 
         var groupId = await repo.CreateGroupAsync(semesterId, null, majorId, normalizedName, req.Description, req.MaxMembers, null, ct);
         await repo.AddMembershipAsync(groupId, creatorUserId, semesterId, "leader", ct);
-        await _postRepo.DeleteProfilePostsForUserAsync(creatorUserId, semesterId, ct);
-        await _postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(creatorUserId, semesterId, ct);
+        await postRepo.DeleteProfilePostsForUserAsync(creatorUserId, semesterId, ct);
+        await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(creatorUserId, semesterId, ct);
         await LogAsync(new ActivityLogCreateRequest(creatorUserId, "group", "GROUP_CREATED")
         {
             GroupId = groupId,
@@ -144,9 +133,9 @@ public sealed class GroupService(
 
     public async Task LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Cannot leave an active group");
+            throw new ConflictException("Không thể rời nhóm đang hoạt động.");
 
         var isLeader = await queries.IsLeaderAsync(groupId, userId, ct);
         if (isLeader)
@@ -155,16 +144,16 @@ public sealed class GroupService(
             {
                 var confirmedMentor = await queries.GetMentorAsync(groupId, ct);
                 if (confirmedMentor is not null)
-                    throw new InvalidOperationException("Leader cannot leave after mentor confirmation. Transfer leadership first.");
+                    throw new ConflictException("Trưởng nhóm không thể rời nhóm sau khi mentor đã xác nhận. Hãy chuyển quyền trưởng nhóm trước.");
             }
             var (_, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
             if (activeCount > 1)
-                throw new InvalidOperationException("Change Leaderfirst");
+                throw new ConflictException("Hãy chuyển quyền trưởng nhóm trước khi rời nhóm.");
         }
 
         var ok = await repo.LeaveGroupAsync(groupId, userId, ct);
         if (!ok)
-            throw new InvalidOperationException("Not a member of this group");
+            throw new ConflictException("Bạn không phải thành viên của nhóm này.");
 
         var groupStillExists = await queries.GetGroupAsync(groupId, ct) is not null;
 
@@ -175,57 +164,86 @@ public sealed class GroupService(
             TargetUserId = userId,
             Message = $"User {userId} left group"
         }, ct);
-
-        if (groupStillExists && !isLeader)
-        {
-            await SendMemberLeftLeaderEmailAsync(groupId, userId, ct);
-        }
     }
 
-
-    public async Task InviteUserAsync(Guid groupId, Guid inviteeUserId, Guid currentUserId, CancellationToken ct)
-    {
-        var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
-
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
-        var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
-        if (activeCount >= maxMembers)
-            throw new InvalidOperationException("Group is full");
-
-        var hasActive = await queries.HasActiveMembershipInSemesterAsync(inviteeUserId, detail.SemesterId, ct);
-        if (hasActive)
-            throw new InvalidOperationException("User already has active/pending membership in this semester");
-
-        await repo.AddMembershipAsync(groupId, inviteeUserId, detail.SemesterId, "pending", ct);
-        await LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_MEMBER_INVITED")
-        {
-            GroupId = groupId,
-            EntityId = groupId,
-            TargetUserId = inviteeUserId,
-            Message = $"Leader invited user {inviteeUserId}",
-            Metadata = new { inviteeUserId }
-        }, ct);
-    }
 
     public async Task ConfirmActiveAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
             return;
 
         var readiness = await EvaluateActivationReadinessAsync(detail, ct);
         if (!readiness.Ready)
-            throw new InvalidOperationException(readiness.ErrorMessage ?? "Group is not ready to activate");
+            throw new ConflictException(readiness.ErrorMessage ?? "Nhóm chưa đủ điều kiện kích hoạt.");
 
         await ActivateGroupInternalAsync(groupId, currentUserId, "Leader confirmated!!!", ct);
     }
 
-    public Task<IReadOnlyList<MyGroupDto>> ListMyGroupsAsync(Guid currentUserId, Guid? semesterId, CancellationToken ct)
-        => queries.ListMyGroupsAsync(currentUserId, semesterId, ct);
+    public async Task<IReadOnlyList<MyGroupViewDto>> ListMyGroupsAsync(Guid currentUserId, Guid? semesterId, CancellationToken ct)
+    {
+        var groups = await queries.ListMyGroupsAsync(currentUserId, semesterId, ct);
+        var views = new List<MyGroupViewDto>(groups.Count);
+        foreach (var group in groups)
+        {
+            var semester = await GetSemesterViewAsync(group.SemesterId, ct);
+            var detail = await GetGroupAsync(group.GroupId, ct);
+            var major = await GetMajorViewAsync(detail?.MajorId, ct);
+
+            PostTopicDto? topic = null;
+            if (detail?.TopicId is Guid topicId && await topicQueries.GetByIdAsync(topicId, ct) is { } found)
+            {
+                topic = new PostTopicDto(found.TopicId, found.SemesterId, found.MajorId, found.Title,
+                    found.Description, found.Status, found.CreatedById, found.CreatedAt);
+            }
+
+            var mentors = await queries.GetMentorsAsync(group.GroupId, ct);
+            var (leader, members) = SplitLeader(await ListActiveMembersAsync(group.GroupId, ct));
+
+            views.Add(new MyGroupViewDto(
+                group.GroupId, group.Name, detail?.Description, group.Status, group.MaxMembers, group.CurrentMembers,
+                group.Role, detail?.Skills, detail?.MentorIds, semester, major, topic,
+                mentors.FirstOrDefault(), mentors, leader, members));
+        }
+        return views;
+    }
+
+    public async Task<GroupDetailViewDto> GetDetailViewAsync(Guid groupId, CancellationToken ct)
+    {
+        var group = await GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+        var (leader, members) = SplitLeader(await ListActiveMembersAsync(groupId, ct));
+        var semester = await GetSemesterViewAsync(group.SemesterId, ct);
+        var major = await GetMajorViewAsync(group.MajorId, ct);
+
+        PostTopicDtoDetail? topic = null;
+        if (group.TopicId is Guid topicId && await queries.GetTopicAsync(topicId, ct) is { } found)
+            topic = new PostTopicDtoDetail(found.TopicId, found.Title, found.Description, found.Status, found.CreatedBy, found.CreatedAt);
+
+        var mentors = await queries.GetMentorsAsync(groupId, ct);
+
+        return new GroupDetailViewDto(
+            group.Id, group.Name, group.Description, group.Status, group.MaxMembers, group.CurrentMembers,
+            group.Skills, semester, major, topic, mentors.FirstOrDefault(), mentors, leader, members);
+    }
+
+    private async Task<PostSemesterDto?> GetSemesterViewAsync(Guid semesterId, CancellationToken ct)
+        => semesterId != Guid.Empty && await queries.GetSemesterAsync(semesterId, ct) is { } s
+            ? new PostSemesterDto(s.SemesterId, s.Season, s.Year, s.StartDate, s.EndDate, s.IsActive)
+            : null;
+
+    private async Task<PostMajorDto?> GetMajorViewAsync(Guid? majorId, CancellationToken ct)
+        => majorId.HasValue && await queries.GetMajorAsync(majorId.Value, ct) is { } m
+            ? new PostMajorDto(m.MajorId, m.MajorName)
+            : null;
+
+    private static (GroupMemberDto? Leader, IReadOnlyList<GroupMemberDto> Members) SplitLeader(IReadOnlyList<GroupMemberDto> all)
+    {
+        static bool IsLeader(GroupMemberDto member) => string.Equals(member.Role, "leader", StringComparison.OrdinalIgnoreCase);
+        return (all.FirstOrDefault(IsLeader), all.Where(m => !IsLeader(m)).ToList());
+    }
 
     public Task<IReadOnlyList<GroupMemberDto>> ListActiveMembersAsync(Guid groupId, CancellationToken ct)
         => queries.ListActiveMembersAsync(groupId, ct);
@@ -233,24 +251,24 @@ public sealed class GroupService(
     public async Task RequestCloseGroupAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (string.Equals(detail.Status, "closed", StringComparison.OrdinalIgnoreCase))
             return;
         if (string.Equals(detail.Status, "pending_close", StringComparison.OrdinalIgnoreCase))
             return;
         if (!string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Group must be active to request close");
+            throw new ConflictException("Nhóm phải đang hoạt động mới được yêu cầu đóng.");
 
         var mentor = await queries.GetMentorAsync(groupId, ct);
         if (mentor is null)
-            throw new InvalidOperationException("Mentor not assigned to this group");
+            throw new ConflictException("Nhóm chưa được phân công mentor.");
         if (!detail.TopicId.HasValue)
-            throw new InvalidOperationException("Topic not selected for this group");
+            throw new ConflictException("Nhóm chưa chọn đề tài.");
         var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
         if (activeCount < maxMembers)
-            throw new InvalidOperationException($"Need {maxMembers - activeCount} more member before closing");
+            throw new ConflictException($"Cần thêm {maxMembers - activeCount} thành viên trước khi đóng nhóm.");
 
         await repo.SetStatusAsync(groupId, "pending_close", ct);
         await LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_CLOSE_REQUESTED")
@@ -260,7 +278,6 @@ public sealed class GroupService(
             Message = "Leader requested to close the group"
         }, ct);
 
-        await SendCloseRequestEmailToMentorAsync(groupId, mentor, ct);
         await NotifyCloseStatusAsync(groupId, mentor.UserId, "pending_close", "close_requested", ct);
         await NotifyCloseStatusToLeadersAsync(groupId, "pending_close", "close_requested", ct);
     }
@@ -269,11 +286,11 @@ public sealed class GroupService(
     {
         var isMentor = await queries.IsMentorAsync(groupId, currentUserId, ct);
         if (!isMentor)
-            throw new UnauthorizedAccessException("Mentor only");
+            throw new ForbiddenException("Chỉ mentor mới được thực hiện.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!string.Equals(detail.Status, "pending_close", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Group is not pending close");
+            throw new ConflictException("Nhóm không ở trạng thái chờ đóng.");
 
         await repo.CloseGroupAsync(groupId, ct);
         await LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_CLOSED_BY_MENTOR")
@@ -283,14 +300,6 @@ public sealed class GroupService(
             Message = "Mentor confirmed and closed the group"
         }, ct);
 
-        var mentorProfile = await _userQueries.GetAdminDetailAsync(currentUserId, ct);
-        var mentor = new GroupMentorDto(
-            currentUserId,
-            mentorProfile?.Email ?? string.Empty,
-            mentorProfile?.DisplayName ?? "Mentor",
-            mentorProfile?.AvatarUrl);
-
-        await SendCloseConfirmedEmailToLeadersAsync(groupId, mentor, ct);
         await NotifyCloseStatusAsync(groupId, currentUserId, "closed", "close_confirmed", ct);
         await NotifyCloseStatusToLeadersAsync(groupId, "closed", "close_confirmed", ct);
     }
@@ -299,11 +308,11 @@ public sealed class GroupService(
     {
         var isMentor = await queries.IsMentorAsync(groupId, currentUserId, ct);
         if (!isMentor)
-            throw new UnauthorizedAccessException("Mentor only");
+            throw new ForbiddenException("Chỉ mentor mới được thực hiện.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!string.Equals(detail.Status, "pending_close", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Group is not pending close");
+            throw new ConflictException("Nhóm không ở trạng thái chờ đóng.");
 
         await repo.SetStatusAsync(groupId, "active", ct);
         await LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_CLOSE_REJECTED")
@@ -313,29 +322,14 @@ public sealed class GroupService(
             Message = "Mentor rejected the close request"
         }, ct);
 
-        var mentorProfile = await _userQueries.GetAdminDetailAsync(currentUserId, ct);
-        var mentor = new GroupMentorDto(
-            currentUserId,
-            mentorProfile?.Email ?? string.Empty,
-            mentorProfile?.DisplayName ?? "Mentor",
-            mentorProfile?.AvatarUrl);
-
-        await SendCloseRejectedEmailToLeadersAsync(groupId, mentor, ct);
         await NotifyCloseStatusAsync(groupId, currentUserId, "active", "close_rejected", ct);
         await NotifyCloseStatusToLeadersAsync(groupId, "active", "close_rejected", ct);
-    }
-
-    public async Task CloseGroupAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
-    {
-        var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
-        await repo.CloseGroupAsync(groupId, ct);
     }
 
     public async Task TransferLeadershipAsync(Guid groupId, Guid currentUserId, Guid newLeaderUserId, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
         await repo.TransferLeadershipAsync(groupId, currentUserId, newLeaderUserId, ct);
         await LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_LEADER_CHANGED")
         {
@@ -351,14 +345,14 @@ public sealed class GroupService(
 
     public async Task UpdateGroupAsync(Guid groupId, Guid currentUserId, UpdateGroupRequest req, CancellationToken ct)
     {
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
         if (!string.IsNullOrWhiteSpace(req.Name))
         {
             var exists = await queries.GroupNameExistsAsync(detail.SemesterId, req.Name!, groupId, ct);
-            if (exists) throw new InvalidOperationException("Group name already exists in this semester");
+            if (exists) throw new ConflictException("Tên nhóm đã tồn tại trong học kỳ này.");
         }
 
         if (req.MaxMembers.HasValue)
@@ -366,9 +360,9 @@ public sealed class GroupService(
             var (_, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
             var (minSize, maxSize) = await queries.GetGroupSizePolicyAsync(detail.SemesterId, ct);
             if (req.MaxMembers.Value < minSize || req.MaxMembers.Value > maxSize)
-                throw new InvalidOperationException($"Members must be between {minSize} and {maxSize} in this semester");
+                throw new ConflictException($"Số thành viên phải từ {minSize} đến {maxSize} trong học kỳ này.");
             if (req.MaxMembers.Value < activeCount)
-                throw new InvalidOperationException($"MaxMembers cannot be less than current active members ({activeCount})");
+                throw new ConflictException($"MaxMembers không được nhỏ hơn số thành viên hiện tại ({activeCount}).");
         }
 
         await repo.UpdateGroupAsync(groupId, req.Name, req.Description, req.MaxMembers, req.MajorId, null, null, null, ct);
@@ -376,20 +370,20 @@ public sealed class GroupService(
     public async Task ForceRemoveMemberAsync(Guid groupId, Guid leaderUserId, Guid targetUserId, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, leaderUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
         if (leaderUserId == targetUserId)
-            throw new InvalidOperationException("Cannot remove yourself. Use leave or transfer leadership");
+            throw new ConflictException("Bạn không thể tự xóa chính mình. Hãy rời nhóm hoặc chuyển quyền trưởng nhóm.");
 
         var targetIsLeader = await queries.IsLeaderAsync(groupId, targetUserId, ct);
         if (targetIsLeader)
-            throw new InvalidOperationException("Cannot remove leader. Transfer leadership first");
+            throw new ConflictException("Không thể xóa trưởng nhóm. Hãy chuyển quyền trưởng nhóm trước.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Cannot remove members while group is active");
+            throw new ConflictException("Không thể xóa thành viên khi nhóm đang hoạt động.");
 
         var ok = await repo.LeaveGroupAsync(groupId, targetUserId, ct);
-        if (!ok) throw new KeyNotFoundException("Member not found");
+        if (!ok) throw new NotFoundException("Không tìm thấy thành viên.");
         await LogAsync(new ActivityLogCreateRequest(leaderUserId, "group", "GROUP_MEMBER_REMOVED")
         {
             GroupId = groupId,
@@ -398,22 +392,21 @@ public sealed class GroupService(
             Message = $"Leader removed user {targetUserId}"
         }, ct);
 
-        await SendRemovalEmailAsync(groupId, targetUserId, leaderUserId, ct);
     }
     public async Task<IReadOnlyList<GroupMemberRoleDto>> ListMemberRolesAsync(Guid groupId, Guid currentUserId, Guid memberUserId, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
         return await repo.ListMemberRolesAsync(groupId, memberUserId, ct);
     }
 
     public async Task AddMemberRoleAsync(Guid groupId, Guid currentUserId, Guid memberUserId, string roleName, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(roleName))
-            throw new ArgumentException("roleName is required");
+            throw new BadRequestException("Vui lòng cung cấp roleName.");
 
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
         await repo.AddMemberRoleAsync(groupId, memberUserId, currentUserId, roleName, ct);
     }
@@ -421,10 +414,10 @@ public sealed class GroupService(
     public async Task RemoveMemberRoleAsync(Guid groupId, Guid currentUserId, Guid memberUserId, string roleName, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(roleName))
-            throw new ArgumentException("roleName is required");
+            throw new BadRequestException("Vui lòng cung cấp roleName.");
 
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
         await repo.RemoveMemberRoleAsync(groupId, memberUserId, roleName, ct);
     }
@@ -432,167 +425,16 @@ public sealed class GroupService(
     public async Task ReplaceMemberRolesAsync(Guid groupId, Guid currentUserId, Guid memberUserId, IReadOnlyCollection<string> roles, CancellationToken ct)
     {
         var isLeader = await queries.IsLeaderAsync(groupId, currentUserId, ct);
-        if (!isLeader) throw new UnauthorizedAccessException("Leader only");
+        if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
 
         await repo.ReplaceMemberRolesAsync(groupId, memberUserId, currentUserId, roles, ct);
     }
 
     private Task LogAsync(ActivityLogCreateRequest request, CancellationToken ct)
-        => _activityLog.LogAsync(request, ct);
-
-    private async Task SendRemovalEmailAsync(Guid groupId, Guid removedUserId, Guid actedByUserId, CancellationToken ct)
-    {
-        var removedUser = await _userQueries.GetAdminDetailAsync(removedUserId, ct);
-        if (removedUser?.Email is null) return;
-        var actedBy = await _userQueries.GetAdminDetailAsync(actedByUserId, ct);
-        var group = await queries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var subject = $"{AppName} - You were removed from {groupName}";
-        var message = actedBy is null
-            ? $"<p>You have been removed from the group <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>"
-            : $"<p>{System.Net.WebUtility.HtmlEncode(actedBy.DisplayName ?? actedBy.Email ?? "Group leader")} removed you from the group <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>";
-        var messageHtml = $@"{message}
-<p style=""margin-top:8px;color:#475569;"">If you believe this is a mistake, please contact the leader.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Removed from group",
-            messageHtml,
-            "Open Teammy",
-            DefaultAppUrl);
-
-        await _emailSender.SendAsync(
-            removedUser.Email,
-            subject,
-            html,
-            ct,
-            replyToEmail: actedBy?.Email,
-            fromDisplayName: actedBy?.DisplayName);
-    }
-
-    private async Task SendMemberLeftLeaderEmailAsync(Guid groupId, Guid memberUserId, CancellationToken ct)
-    {
-        var leaders = await queries.ListActiveMembersAsync(groupId, ct);
-        var recipients = leaders
-            .Where(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Email))
-            .ToList();
-        if (recipients.Count == 0) return;
-
-        var member = await _userQueries.GetAdminDetailAsync(memberUserId, ct);
-        var memberName = member?.DisplayName ?? member?.Email ?? "A member";
-        var group = await queries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var subject = $"{AppName} - {memberName} left {groupName}";
-        var messageHtml = $@"<p>{System.Net.WebUtility.HtmlEncode(memberName)} has left <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>
-<p style=""margin-top:8px;color:#475569;"">Please review your member list if needed.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Member left group",
-            messageHtml,
-            "Open Teammy",
-            DefaultAppUrl);
-
-        foreach (var leader in recipients)
-        {
-            await _emailSender.SendAsync(
-                leader.Email!,
-                subject,
-                html,
-                ct,
-                fromDisplayName: groupName);
-        }
-    }
-
-    private async Task SendCloseRequestEmailToMentorAsync(Guid groupId, GroupMentorDto mentor, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(mentor.Email))
-            return;
-
-        var group = await queries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var subject = $"{AppName} - Close request for {groupName}";
-        var messageHtml = $@"<p>The leader has requested to close <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>
-<p style=""margin-top:8px;color:#475569;"">Please review and confirm the close request.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Confirm group close",
-            messageHtml,
-            "Review Close Request",
-            DefaultAppUrl);
-
-        await _emailSender.SendAsync(
-            mentor.Email!,
-            subject,
-            html,
-            ct,
-            fromDisplayName: groupName);
-    }
-
-    private async Task SendCloseConfirmedEmailToLeadersAsync(Guid groupId, GroupMentorDto mentor, CancellationToken ct)
-    {
-        var leaders = await queries.ListActiveMembersAsync(groupId, ct);
-        var recipients = leaders
-            .Where(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Email))
-            .ToList();
-        if (recipients.Count == 0) return;
-
-        var group = await queries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var mentorName = mentor.DisplayName ?? mentor.Email ?? "Mentor";
-        var subject = $"{AppName} - {groupName} is closed";
-        var messageHtml = $@"<p>{System.Net.WebUtility.HtmlEncode(mentorName)} confirmed and closed <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>
-<p style=""margin-top:8px;color:#475569;"">You can review the final status in Teammy.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Group closed",
-            messageHtml,
-            "Open Teammy",
-            DefaultAppUrl);
-
-        foreach (var leader in recipients)
-        {
-            await _emailSender.SendAsync(
-                leader.Email!,
-                subject,
-                html,
-                ct,
-                fromDisplayName: mentorName);
-        }
-    }
-
-    private async Task SendCloseRejectedEmailToLeadersAsync(Guid groupId, GroupMentorDto mentor, CancellationToken ct)
-    {
-        var leaders = await queries.ListActiveMembersAsync(groupId, ct);
-        var recipients = leaders
-            .Where(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Email))
-            .ToList();
-        if (recipients.Count == 0) return;
-
-        var group = await queries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var mentorName = mentor.DisplayName ?? mentor.Email ?? "Mentor";
-        var subject = $"{AppName} - Close request rejected for {groupName}";
-        var messageHtml = $@"<p>{System.Net.WebUtility.HtmlEncode(mentorName)} rejected the close request for <strong>{System.Net.WebUtility.HtmlEncode(groupName)}</strong>.</p>
-<p style=""margin-top:8px;color:#475569;"">The group remains in recruiting status.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Close request rejected",
-            messageHtml,
-            "Open Teammy",
-            DefaultAppUrl);
-
-        foreach (var leader in recipients)
-        {
-            await _emailSender.SendAsync(
-                leader.Email!,
-                subject,
-                html,
-                ct,
-                fromDisplayName: mentorName);
-        }
-    }
+        => activityLogService.LogAsync(request, ct);
 
     private Task NotifyCloseStatusAsync(Guid groupId, Guid userId, string status, string action, CancellationToken ct)
-        => _groupStatusNotifier.NotifyGroupStatusAsync(groupId, userId, status, action, ct);
+        => groupStatusNotifier.NotifyGroupStatusAsync(groupId, userId, status, action, ct);
 
     private async Task NotifyCloseStatusToLeadersAsync(Guid groupId, string status, string action, CancellationToken ct)
     {
@@ -604,7 +446,7 @@ public sealed class GroupService(
             .ToList();
         foreach (var leaderId in leaderIds)
         {
-            await _groupStatusNotifier.NotifyGroupStatusAsync(groupId, leaderId, status, action, ct);
+            await groupStatusNotifier.NotifyGroupStatusAsync(groupId, leaderId, status, action, ct);
         }
     }
 
@@ -622,13 +464,13 @@ public sealed class GroupService(
     private async Task<ActivationReadinessResult> EvaluateActivationReadinessAsync(GroupDetailDto detail, CancellationToken ct)
     {
         if (!detail.TopicId.HasValue)
-            return new ActivationReadinessResult(false, "Group must select a topic and mentor before confirming");
+            return new ActivationReadinessResult(false, "Nhóm phải chọn đề tài và mentor trước khi xác nhận.");
         var mentor = await queries.GetMentorAsync(detail.Id, ct);
         if (mentor is null)
-            return new ActivationReadinessResult(false, "Mentor has not confirmed this group");
+            return new ActivationReadinessResult(false, "Mentor chưa xác nhận nhóm này.");
         var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(detail.Id, ct);
         if (activeCount < maxMembers)
-            return new ActivationReadinessResult(false, $"Need {maxMembers - activeCount} more member(s) to activate");
+            return new ActivationReadinessResult(false, $"Cần thêm {maxMembers - activeCount} thành viên để kích hoạt nhóm.");
         return new ActivationReadinessResult(true, null);
     }
 
@@ -677,7 +519,7 @@ public sealed class GroupService(
     private async Task ActivateGroupInternalAsync(Guid groupId, Guid? actorUserId, string trigger, CancellationToken ct)
     {
         await repo.SetStatusAsync(groupId, "active", ct);
-        await _postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
+        await postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
         var action = trigger == "Leader confirmated!!!" ? "GROUP_CONFIRMED_ACTIVE" : "GROUP_AUTO_ACTIVATED";
         var message = trigger == "Leader confirmated!!!"
             ? "Leader confirmed the group is ready and activated it"
@@ -699,7 +541,7 @@ public sealed class GroupService(
     {
         if (_semesterPolicyCache.TryGetValue(semesterId, out var cached))
             return cached;
-        var policy = await _semesterQueries.GetPolicyAsync(semesterId, ct);
+        var policy = await semesterQueries.GetPolicyAsync(semesterId, ct);
         _semesterPolicyCache[semesterId] = policy;
         return policy;
     }
@@ -708,7 +550,7 @@ public sealed class GroupService(
     {
         if (_semesterDetailCache.TryGetValue(semesterId, out var cached))
             return cached;
-        var detail = await _semesterQueries.GetByIdAsync(semesterId, ct);
+        var detail = await semesterQueries.GetByIdAsync(semesterId, ct);
         _semesterDetailCache[semesterId] = detail;
         return detail;
     }

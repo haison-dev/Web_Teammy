@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;

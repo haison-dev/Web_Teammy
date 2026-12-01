@@ -9,7 +9,7 @@ public sealed class NotificationHub : Hub
     public Task JoinAdminFeed()
     {
         if (Context.User?.IsInRole("admin") != true)
-            throw new HubException("not_admin");
+            throw new HubException("Chỉ quản trị viên được theo dõi luồng hoạt động.");
         return Groups.AddToGroupAsync(Context.ConnectionId, ActivityLogNotifier.AdminGroupName);
     }
 }

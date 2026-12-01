@@ -8,11 +8,6 @@ public interface IGroupRepository
         string name, string? description, int maxMembers, string? skillsJson, CancellationToken ct);
 
     Task AddMembershipAsync(Guid groupId, Guid userId, Guid semesterId, string status, CancellationToken ct);
-
-    Task UpdateMembershipStatusAsync(Guid groupMemberId, string newStatus, CancellationToken ct);
-
-    Task DeleteMembershipAsync(Guid groupMemberId, CancellationToken ct);
-
     Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
 
     Task CloseGroupAsync(Guid groupId, CancellationToken ct);
@@ -21,7 +16,7 @@ public interface IGroupRepository
 
     Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? majorId, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct);
 
-    // Update only group status
+    // Chỉ cập nhật trạng thái nhóm
     Task SetStatusAsync(Guid groupId, string newStatus, CancellationToken ct);
 
     Task<IReadOnlyList<GroupMemberRoleDto>> ListMemberRolesAsync(Guid groupId, Guid memberUserId, CancellationToken ct);

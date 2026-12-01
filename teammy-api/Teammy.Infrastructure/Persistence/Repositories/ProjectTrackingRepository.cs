@@ -1,10 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.ProjectTracking.Dtos;
-using Teammy.Application.ProjectTracking.Interfaces;
-using Teammy.Infrastructure.Persistence;
+using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -49,9 +46,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task UpdateBacklogItemAsync(Guid backlogItemId, Guid groupId, UpdateBacklogItemRequest req, CancellationToken ct)
     {
         var entity = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
-                    ?? throw new KeyNotFoundException("Backlog item not found");
+                    ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
         if (entity.group_id != groupId)
-            throw new UnauthorizedAccessException("Backlog item does not belong to this group");
+            throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
 
         var status = NormalizeBacklogStatus(req.Status);
 
@@ -73,13 +70,18 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         var entity = await db.backlog_items
             .Include(b => b.milestone_items)
             .FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
-            ?? throw new KeyNotFoundException("Backlog item not found");
+            ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
         if (entity.group_id != groupId)
-            throw new UnauthorizedAccessException("Backlog item does not belong to this group");
+            throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.tasks.Where(t => t.backlog_item_id == backlogItemId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.backlog_item_id, (Guid?)null), ct);
 
         db.milestone_items.RemoveRange(entity.milestone_items);
         db.backlog_items.Remove(entity);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     public async Task<Guid> CreateMilestoneAsync(Guid groupId, Guid createdBy, CreateMilestoneRequest req, CancellationToken ct)
@@ -107,9 +109,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task UpdateMilestoneAsync(Guid milestoneId, Guid groupId, UpdateMilestoneRequest req, CancellationToken ct)
     {
         var entity = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
-                    ?? throw new KeyNotFoundException("Milestone not found");
+                    ?? throw new NotFoundException("Không tìm thấy cột mốc.");
         if (entity.group_id != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         entity.name = req.Name;
         entity.description = req.Description;
@@ -125,9 +127,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     {
         var entity = await db.milestones.Include(m => m.milestone_items)
             .FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
-            ?? throw new KeyNotFoundException("Milestone not found");
+            ?? throw new NotFoundException("Không tìm thấy cột mốc.");
         if (entity.group_id != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         db.milestone_items.RemoveRange(entity.milestone_items);
         db.milestones.Remove(entity);
@@ -137,18 +139,18 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task AssignMilestoneItemsAsync(Guid milestoneId, Guid groupId, IReadOnlyList<Guid> backlogItemIds, CancellationToken ct)
     {
         var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
-                        ?? throw new KeyNotFoundException("Milestone not found");
+                        ?? throw new NotFoundException("Không tìm thấy cột mốc.");
         if (milestone.group_id != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var ids = backlogItemIds.Where(id => id != Guid.Empty).Distinct().ToArray();
         if (ids.Length == 0) return;
 
         var backlogItems = await db.backlog_items.Where(b => ids.Contains(b.backlog_item_id)).ToListAsync(ct);
         if (backlogItems.Count != ids.Length)
-            throw new KeyNotFoundException("One or more backlog items were not found");
+            throw new NotFoundException("Không tìm thấy một hoặc nhiều hạng mục backlog.");
         if (backlogItems.Any(b => b.group_id != groupId))
-            throw new UnauthorizedAccessException("All backlog items must belong to the same group");
+            throw new ForbiddenException("Các hạng mục backlog phải thuộc cùng một nhóm.");
 
         var existingLinks = await db.milestone_items.Where(mi => ids.Contains(mi.backlog_item_id)).ToListAsync(ct);
         db.milestone_items.RemoveRange(existingLinks.Where(mi => mi.milestone_id != milestoneId));
@@ -172,9 +174,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task RemoveMilestoneItemAsync(Guid milestoneId, Guid backlogItemId, Guid groupId, CancellationToken ct)
     {
         var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
-                        ?? throw new KeyNotFoundException("Milestone not found");
+                        ?? throw new NotFoundException("Không tìm thấy cột mốc.");
         if (milestone.group_id != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var link = await db.milestone_items
             .FirstOrDefaultAsync(mi => mi.milestone_id == milestoneId && mi.backlog_item_id == backlogItemId, ct);
@@ -187,9 +189,9 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task ExtendMilestoneTargetDateAsync(Guid milestoneId, Guid groupId, DateOnly newTargetDate, CancellationToken ct)
     {
         var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
-                        ?? throw new KeyNotFoundException("Milestone not found");
+                        ?? throw new NotFoundException("Không tìm thấy cột mốc.");
         if (milestone.group_id != groupId)
-            throw new UnauthorizedAccessException("Milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         milestone.target_date = newTargetDate;
         milestone.updated_at = DateTime.UtcNow;
@@ -212,30 +214,30 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
             .ThenInclude(b => b.tasks)
             .ThenInclude(t => t.column)
             .FirstOrDefaultAsync(m => m.milestone_id == sourceMilestoneId, ct)
-            ?? throw new KeyNotFoundException("Source milestone not found");
+            ?? throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
 
         if (sourceMilestone.group_id != groupId)
-            throw new UnauthorizedAccessException("Source milestone does not belong to this group");
+            throw new ForbiddenException("Cột mốc nguồn không thuộc nhóm này.");
 
         Guid finalTargetMilestoneId;
 
-        // Nếu cần tạo milestone mới
+        // Nếu cần tạo cột mốc mới
         if (newMilestoneId.HasValue)
         {
             finalTargetMilestoneId = newMilestoneId.Value;
             // Milestone mới đã được tạo trước đó, chỉ cần verify
             var newMilestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == finalTargetMilestoneId, ct)
-                ?? throw new KeyNotFoundException("Target milestone not found");
+                ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
             if (newMilestone.group_id != groupId)
-                throw new UnauthorizedAccessException("Target milestone does not belong to this group");
+                throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
         }
         else
         {
             finalTargetMilestoneId = targetMilestoneId;
             var targetMilestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == targetMilestoneId, ct)
-                ?? throw new KeyNotFoundException("Target milestone not found");
+                ?? throw new NotFoundException("Không tìm thấy cột mốc đích.");
             if (targetMilestone.group_id != groupId)
-                throw new UnauthorizedAccessException("Target milestone does not belong to this group");
+                throw new ForbiddenException("Cột mốc đích không thuộc nhóm này.");
         }
 
         // Lấy các backlog items chưa hoàn thành
@@ -286,7 +288,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     {
         var status = input?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(status) || !BacklogStatuses.Contains(status))
-            throw new ArgumentException("Invalid backlog status", nameof(input));
+            throw new BadRequestException("Trạng thái hạng mục backlog không hợp lệ.");
         return status;
     }
 
@@ -294,7 +296,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     {
         var status = input?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(status) || !MilestoneStatuses.Contains(status))
-            throw new ArgumentException("Invalid milestone status", nameof(input));
+            throw new BadRequestException("Trạng thái cột mốc không hợp lệ.");
         return status;
     }
 }

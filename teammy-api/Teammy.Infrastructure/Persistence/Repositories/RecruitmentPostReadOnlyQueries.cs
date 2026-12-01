@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Posts.Dtos;
-using Teammy.Infrastructure.Persistence;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -100,7 +99,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
         var q = db.recruitment_posts.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.status == status);
         if (majorId.HasValue) q = q.Where(p => p.major_id == majorId);
-        // skill filtering moved to service layer to avoid case-sensitivity issues in JSON storage
+        // Lọc kỹ năng đặt ở service để tránh lỗi phân biệt hoa thường khi lưu JSON
 
         return await q
             .OrderByDescending(p => p.created_at)
@@ -301,15 +300,6 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             .Select(p => new ValueTuple<Guid?, Guid, Guid?, DateTime?, string>(p.group_id, p.semester_id, p.user_id, p.application_deadline, p.status))
             .FirstOrDefaultAsync(ct);
 
-    public Task<(Guid ApplicationId, Guid PostId)?> FindPendingApplicationInGroupAsync(Guid groupId, Guid userId, CancellationToken ct)
-        => (from c in db.candidates.AsNoTracking()
-            join p in db.recruitment_posts.AsNoTracking() on c.post_id equals p.post_id
-            where p.group_id == groupId && c.applicant_user_id == userId && c.status == "pending"
-            orderby c.created_at descending
-            select new ValueTuple<Guid, Guid>(c.candidate_id, c.post_id))
-            .FirstOrDefaultAsync(ct)
-            .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, Guid>?)null : t.Result, ct);
-
     public Task<(Guid ApplicationId, string Status)?> FindApplicationByPostAndUserAsync(Guid postId, Guid userId, CancellationToken ct)
         => db.candidates.AsNoTracking()
             .Where(c => c.post_id == postId && c.applicant_user_id == userId)
@@ -456,7 +446,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.description,
                 x.p.created_at,
                 x.p.application_deadline,
-                true, // hasApplied (by construction)
+                true, // hasApplied luôn đúng với danh sách này
                 db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == userId)
                     .Select(c => (Guid?)c.candidate_id).FirstOrDefault(),
                 db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == userId)
@@ -476,7 +466,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                             && (m.status == "member" || m.status == "leader")));
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.status == status);
         if (majorId.HasValue) q = q.Where(p => p.major_id == majorId);
-        // skill filtering handled in service layer
+        // Lọc kỹ năng được xử lý ở service
 
         return await q
             .OrderByDescending(p => p.created_at)
@@ -572,7 +562,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 pos => (Guid?)pos.position_id,
                 (t, poss) => new { t.p, t.s, t.m, t.u, poss })
             .SelectMany(x => x.poss.DefaultIfEmpty(), (x, pos) => new { x.p, x.s, x.m, x.u, pos })
-            .GroupJoin(db.mv_students_pools.AsNoTracking(),
+            .GroupJoin(db.vw_students_pools.AsNoTracking(),
                 t => new { user_id = t.u != null ? (Guid?)t.u.user_id : null, semester_id = (Guid?)t.p.semester_id },
                 sp => new { user_id = sp.user_id, semester_id = sp.semester_id },
                 (t, sps) => new { t.p, t.s, t.m, t.u, t.pos, sps })

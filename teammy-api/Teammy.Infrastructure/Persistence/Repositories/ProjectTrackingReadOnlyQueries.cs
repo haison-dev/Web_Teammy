@@ -1,10 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.ProjectTracking.Dtos;
-using Teammy.Application.ProjectTracking.Interfaces;
-using Teammy.Infrastructure.Persistence;
+using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -152,7 +149,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                 Mentor = g.mentor == null ? null : new { g.mentor.user_id, g.mentor.display_name }
             })
             .FirstOrDefaultAsync(ct)
-            ?? throw new KeyNotFoundException("Group not found");
+            ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
         var leaders = await db.group_members.AsNoTracking()
             .Where(m => m.group_id == groupId && m.status == "leader")
@@ -601,7 +598,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var isOverdue = milestone.target_date.HasValue && milestone.target_date.Value < today;
 
-        // Lấy tất cả backlog items trong milestone
+        // Lấy tất cả hạng mục backlog trong cột mốc
         var milestoneItems = await db.milestone_items.AsNoTracking()
             .Where(mi => mi.milestone_id == milestoneId)
             .Select(mi => new
@@ -641,7 +638,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             {
                 incompleteCount++;
 
-                // Kiểm tra backlog item overdue
+                // Kiểm tra hạng mục backlog quá hạn
                 if (item.BacklogItem.due_date.HasValue && item.BacklogItem.due_date.Value < nowUtc)
                 {
                     overdueCount++;
@@ -656,7 +653,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                     ));
                 }
 
-                // Kiểm tra tasks có due_date sau milestone target_date
+                // Kiểm tra công việc có due_date sau target_date của cột mốc
                 if (milestoneTargetDateUtc.HasValue && item.Task?.due_date.HasValue == true
                     && item.Task.due_date.Value > milestoneTargetDateUtc.Value)
                 {
@@ -700,12 +697,12 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         }
         else
         {
-            // Nếu không có date filter, get all (không filter theo date)
+            // Nếu không lọc theo ngày thì lấy tất cả
             actualStartDate = DateOnly.MinValue;
             actualEndDate = DateOnly.MaxValue;
         }
 
-        // Lấy milestones
+        // Lấy các cột mốc
         var milestonesQuery = db.milestones.AsNoTracking()
             .Where(m => m.group_id == groupId);
 

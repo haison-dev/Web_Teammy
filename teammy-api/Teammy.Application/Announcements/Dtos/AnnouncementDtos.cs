@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using Teammy.Application.Common.Dtos;
 
 namespace Teammy.Application.Announcements.Dtos;

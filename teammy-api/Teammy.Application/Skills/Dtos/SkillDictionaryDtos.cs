@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Teammy.Application.Skills.Dtos;
 
 public sealed record SkillDictionaryDto(

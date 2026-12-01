@@ -193,7 +193,7 @@ public sealed record MilestoneItemStatusVm(
     bool? ColumnIsDone
 );
 
-// Overdue Actions Panel DTOs
+// DTO cho bảng xử lý cột mốc quá hạn
 public sealed record MilestoneOverdueActionsVm(
     Guid MilestoneId,
     string MilestoneName,
@@ -243,7 +243,7 @@ public sealed record MilestoneActionResultVm(
     Guid? NewMilestoneId
 );
 
-// Timeline DTOs
+// DTO cho dòng thời gian
 public sealed record TimelineVm(
     DateOnly StartDate,
     DateOnly EndDate,

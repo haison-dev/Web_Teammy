@@ -1,6 +1,6 @@
 using Teammy.Application.ProjectTracking.Dtos;
 
-namespace Teammy.Application.ProjectTracking.Interfaces;
+namespace Teammy.Application.Common.Interfaces;
 
 public interface IProjectTrackingReadOnlyQueries
 {

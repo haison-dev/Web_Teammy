@@ -1,6 +1,6 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -28,17 +28,9 @@ public sealed class InvitationRepository(AppDbContext db) : IInvitationRepositor
     public async Task UpdateStatusAsync(Guid invitationId, string newStatus, DateTime? respondedAt, CancellationToken ct)
     {
         var inv = await db.invitations.FirstOrDefaultAsync(x => x.invitation_id == invitationId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
+            ?? throw new NotFoundException("Không tìm thấy lời mời.");
         inv.status = newStatus;
         inv.responded_at = respondedAt;
-        await db.SaveChangesAsync(ct);
-    }
-
-    public async Task UpdateExpirationAsync(Guid invitationId, DateTime expiresAt, CancellationToken ct)
-    {
-        var inv = await db.invitations.FirstOrDefaultAsync(x => x.invitation_id == invitationId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
-        inv.expires_at = expiresAt;
         await db.SaveChangesAsync(ct);
     }
 
@@ -62,7 +54,7 @@ public sealed class InvitationRepository(AppDbContext db) : IInvitationRepositor
     public async Task ResetPendingAsync(Guid invitationId, DateTime newCreatedAt, DateTime expiresAt, CancellationToken ct)
     {
         var inv = await db.invitations.FirstOrDefaultAsync(x => x.invitation_id == invitationId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
+            ?? throw new NotFoundException("Không tìm thấy lời mời.");
         inv.status = "pending";
         inv.created_at = newCreatedAt;
         inv.responded_at = null;
@@ -72,24 +64,9 @@ public sealed class InvitationRepository(AppDbContext db) : IInvitationRepositor
     public async Task MarkMentorAwaitingLeaderAsync(Guid invitationId, DateTime respondedAt, CancellationToken ct)
     {
         var inv = await db.invitations.FirstOrDefaultAsync(x => x.invitation_id == invitationId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
+            ?? throw new NotFoundException("Không tìm thấy lời mời.");
         inv.responded_at = respondedAt;
         await db.SaveChangesAsync(ct);
-    }
-
-    public async Task<int> RevokePendingMentorInvitesAsync(Guid groupId, Guid exceptInvitationId, CancellationToken ct)
-    {
-        var items = await db.invitations
-            .Where(i => i.group_id == groupId && i.invitation_id != exceptInvitationId && i.topic_id != null && i.status == "pending")
-            .ToListAsync(ct);
-        if (items.Count == 0) return 0;
-        foreach (var inv in items)
-        {
-            inv.status = "revoked";
-            inv.responded_at = DateTime.UtcNow;
-        }
-        await db.SaveChangesAsync(ct);
-        return items.Count;
     }
 
     public async Task<IReadOnlyList<(Guid InvitationId, Guid GroupId)>> RevokePendingForUserInSemesterAsync(Guid userId, Guid semesterId, Guid? exceptInvitationId, CancellationToken ct)

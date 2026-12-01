@@ -1,11 +1,6 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
+namespace Teammy.Application.Common.Interfaces;
 
-namespace Teammy.Application.Common.Interfaces
+public interface IMentorLookupService
 {
-    public interface IMentorLookupService
-    {
-        Task<Guid> GetMentorIdByEmailAsync(string email, CancellationToken ct);
-    }
+    Task<Guid> GetMentorIdByEmailAsync(string email, CancellationToken ct);
 }

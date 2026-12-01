@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
@@ -38,7 +34,7 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
         };
 
         _db.skill_dictionaries.Add(entity);
-        await _db.SaveChangesAsync(ct);
+        await SaveAsync(ct);
     }
 
     public async Task UpdateAsync(string token, string role, string major, IReadOnlyList<string> aliases, CancellationToken ct)
@@ -46,7 +42,7 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
         var entity = await _db.skill_dictionaries
             .Include(x => x.skill_aliases)
             .FirstOrDefaultAsync(x => x.token == token, ct)
-            ?? throw new KeyNotFoundException("Skill token not found.");
+            ?? throw new NotFoundException("Không tìm thấy kỹ năng.");
 
         entity.role = role;
         entity.major = major;
@@ -76,7 +72,7 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
             }
         }
 
-        await _db.SaveChangesAsync(ct);
+        await SaveAsync(ct);
     }
 
     public async Task DeleteAsync(string token, CancellationToken ct)
@@ -91,5 +87,25 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
         _db.skill_aliases.RemoveRange(entity.skill_aliases);
         _db.skill_dictionaries.Remove(entity);
         await _db.SaveChangesAsync(ct);
+    }
+
+    // Báo rõ giá trị nào đã bị dùng thay vì thông báo trùng chung chung.
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException ex)
+        {
+            // Bỏ các dòng bị từ chối để dòng import kế tiếp vẫn lưu được.
+            _db.ChangeTracker.Clear();
+
+            if (ex.Violates("skill_aliases_pkey"))
+                throw new ConflictException("Tên gọi khác này đã thuộc về một kỹ năng khác.", ex);
+            if (ex.Violates("skill_dictionary_pkey"))
+                throw new ConflictException("Mã kỹ năng đã tồn tại.", ex);
+            throw;
+        }
     }
 }

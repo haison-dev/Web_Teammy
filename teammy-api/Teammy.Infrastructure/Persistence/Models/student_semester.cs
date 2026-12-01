@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class student_semester
 {

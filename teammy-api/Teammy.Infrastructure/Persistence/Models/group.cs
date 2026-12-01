@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class group
 {
@@ -55,7 +52,6 @@ public partial class group
 
     public virtual semester semester { get; set; } = null!;
 
-    public virtual ICollection<shared_file> shared_files { get; set; } = new List<shared_file>();
 
     public virtual ICollection<task> tasks { get; set; } = new List<task>();
 

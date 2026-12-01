@@ -1,5 +1,3 @@
-using System;
-
 namespace Teammy.Application.Dashboard.Dtos;
 
 public sealed record ModeratorDashboardStatsDto(

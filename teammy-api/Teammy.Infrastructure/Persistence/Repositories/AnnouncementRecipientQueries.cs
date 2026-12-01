@@ -1,10 +1,7 @@
-using System;
-using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Dtos;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 

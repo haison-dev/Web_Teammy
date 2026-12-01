@@ -1,5 +1,3 @@
-using System;
-
 namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class chat_session_participant
