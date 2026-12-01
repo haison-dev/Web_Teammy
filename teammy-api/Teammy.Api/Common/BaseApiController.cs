@@ -1,5 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Application.Common.Exceptions;
 
@@ -13,15 +11,7 @@ public abstract class BaseApiController : ControllerBase
         => CurrentUserIdOrNull ?? throw new UnauthenticatedException("Phiên đăng nhập không hợp lệ.");
 
     /// <summary>Id người dùng đang đăng nhập, hoặc null ở API cho phép gọi khi chưa đăng nhập.</summary>
-    protected Guid? CurrentUserIdOrNull
-    {
-        get
-        {
-            var value = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                        ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-            return Guid.TryParse(value, out var id) ? id : null;
-        }
-    }
+    protected Guid? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     protected ActionResult<ResponseData<T>> Success<T>(T data, object? data2nd = null)
         => Ok(ResponseData.Success(data, data2nd));
