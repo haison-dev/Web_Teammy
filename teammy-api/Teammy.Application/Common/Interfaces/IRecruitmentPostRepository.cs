@@ -1,5 +1,3 @@
-using Teammy.Application.Posts.Dtos;
-
 namespace Teammy.Application.Common.Interfaces;
 
 public interface IRecruitmentPostRepository
@@ -26,11 +24,6 @@ public interface IRecruitmentPostRepository
     Task ExpireOpenPostsAsync(DateTime utcNow, CancellationToken ct);
 
     Task<int> CloseAllOpenPostsForGroupAsync(Guid groupId, CancellationToken ct);
-
-    Task<int> CloseAllOpenPostsExceptAsync(Guid groupId, Guid keepPostId, CancellationToken ct);
-
-    Task<int> SetOpenPostsStatusForGroupAsync(Guid groupId, string newStatus, CancellationToken ct);
-
     Task<int> RejectPendingApplicationsForUserInGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
     Task<int> WithdrawPendingApplicationsForUserInSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct);
 

@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Teammy.Application.Kanban.Interfaces;
-using Teammy.Infrastructure.Persistence;
+using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -20,7 +19,4 @@ public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
                            && (g.mentor_id == userId
                                || (g.mentor_ids != null && g.mentor_ids.Contains(userId))), ct);
 
-    public Task<bool> IsGroupActiveAsync(Guid groupId, CancellationToken ct)
-        => db.groups.AsNoTracking()
-           .AnyAsync(g => g.group_id == groupId && g.status == "active", ct);
 }

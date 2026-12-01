@@ -1,8 +1,7 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Teammy.Application.Chat.Dtos;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -34,7 +33,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DuplicateKeyException)
         {
             var fallback = await db.chat_sessions.AsNoTracking()
                 .Where(s => s.group_id == groupId)
@@ -78,7 +77,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (DuplicateKeyException)
         {
             var fallback = await db.chat_sessions.AsNoTracking()
                 .Where(s => s.type == "dm" && s.participant_a == smaller && s.participant_b == larger)
@@ -301,7 +300,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
     public async Task<ChatMessageDto> SetMessagePinAsync(Guid chatSessionId, Guid messageId, Guid userId, bool pin, CancellationToken ct)
     {
         var entity = await db.messages.FirstOrDefaultAsync(m => m.message_id == messageId && m.chat_session_id == chatSessionId, ct)
-            ?? throw new KeyNotFoundException("Message not found");
+            ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
 
         entity.is_pinned = pin;
         entity.pinned_by = pin ? userId : null;
@@ -314,7 +313,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
     public async Task<ChatMessageDto> MarkMessageDeletedAsync(Guid chatSessionId, Guid messageId, Guid userId, CancellationToken ct)
     {
         var entity = await db.messages.FirstOrDefaultAsync(m => m.message_id == messageId && m.chat_session_id == chatSessionId, ct)
-            ?? throw new KeyNotFoundException("Message not found");
+            ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
         if (entity.is_deleted) return await ProjectMessageAsync(messageId, ct);
 
         entity.is_deleted = true;
@@ -352,7 +351,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
     public async Task SetSessionPinAsync(Guid chatSessionId, bool pin, CancellationToken ct)
     {
         var session = await db.chat_sessions.FirstOrDefaultAsync(s => s.chat_session_id == chatSessionId, ct)
-            ?? throw new KeyNotFoundException("Session not found");
+            ?? throw new NotFoundException("Không tìm thấy phiên trò chuyện.");
         session.is_pinned = pin;
         session.pinned_at = pin ? DateTime.UtcNow : null;
         session.updated_at = DateTime.UtcNow;

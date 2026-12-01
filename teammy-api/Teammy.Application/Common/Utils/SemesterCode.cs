@@ -1,4 +1,4 @@
-using System;
+using Teammy.Application.Common.Exceptions;
 using System.Text.RegularExpressions;
 
 namespace Teammy.Application.Common.Utils;
@@ -8,7 +8,7 @@ public static class SemesterCode
     public static (string Season, int Year) Parse(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
-            throw new ArgumentException("Semester code is required");
+            throw new BadRequestException("Vui lòng nhập mã học kỳ.");
 
         var s = raw.Trim().ToUpperInvariant();
         s = Regex.Replace(s, @"[\s_\-]+", "");
@@ -36,7 +36,7 @@ public static class SemesterCode
         var m2 = Regex.Match(s, @"^(SPRING|SUMMER|FALL)(\d{2})$");
         if (m2.Success) return (m2.Groups[1].Value, 2000 + int.Parse(m2.Groups[2].Value));
 
-        throw new ArgumentException($"Cannot parse semester code: '{raw}'");
+        throw new BadRequestException($"Không đọc được mã học kỳ: '{raw}'.");
     }
 
     private static bool StartsWithAbbreviation(string value, string prefix)

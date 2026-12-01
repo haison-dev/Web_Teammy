@@ -1,15 +1,11 @@
-using System.Collections.Generic;
+using Teammy.Application.Common.Exceptions;
 using System.Globalization;
-using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
-using Teammy.Application.Ai.SkillExtraction;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Application.Files;
 using Teammy.Application.Topics.Dtos;
 using Teammy.Application.Common.Utils;
 
@@ -20,7 +16,6 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
     private static readonly string[] Headers = TopicImportColumns.All;
     private static readonly string[] AllowedStatuses = { "open", "closed", "archived" };
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".docx", ".txt" };
-    private static readonly Regex MultiWhitespace = new(@"\s+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private const string LegacyRegistrationHeader = "RegistrationFile";
     private static readonly char[] SkillTokenSeparators =
     {
@@ -32,10 +27,8 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
     private readonly ISemesterWriteRepository _semesters;
     private readonly IMentorLookupService _mentorLookup;
     private readonly ITopicMentorService _topicMentors;
-    private readonly IFileStorage _fileStorage;
     private readonly IMajorReadOnlyQueries _majorQueries;
     private readonly ISkillDictionaryReadOnlyQueries _skillDictionary;
-    private readonly IAiLlmClient _llmClient;
 
     public TopicRegistrationPackageImportService(
         ITopicWriteRepository repo,
@@ -43,20 +36,16 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         ISemesterWriteRepository semesters,
         IMentorLookupService mentorLookup,
         ITopicMentorService topicMentors,
-        IFileStorage fileStorage,
         IMajorReadOnlyQueries majorQueries,
-        ISkillDictionaryReadOnlyQueries skillDictionary,
-        IAiLlmClient llmClient)
+        ISkillDictionaryReadOnlyQueries skillDictionary)
     {
         _repo = repo;
         _read = read;
         _semesters = semesters;
         _mentorLookup = mentorLookup;
         _topicMentors = topicMentors;
-        _fileStorage = fileStorage;
         _majorQueries = majorQueries;
         _skillDictionary = skillDictionary;
-        _llmClient = llmClient;
     }
 
     public async Task<byte[]> BuildTemplateAsync(CancellationToken ct)
@@ -107,7 +96,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
             await using (var writer = new StreamWriter(docsEntry.Open(), Encoding.UTF8, leaveOpen: false))
             {
                 await writer.WriteLineAsync("1. Giữ file metadata ở gốc (Topics.xlsx).");
-                await writer.WriteLineAsync("2. Đặt tất cả file đăng ký topic (.docx/.txt) trong thư mục docs/.");
+                await writer.WriteLineAsync("2. (Tùy chọn) Đặt file mô tả topic (.docx/.txt) trong thư mục docs/ để tự nhận diện kỹ năng..");
                 await writer.WriteLineAsync("3. Đặt tên file đúng Title hoặc theo chuẩn <SemesterCode>_<Title>_<Owner>.docx (vd: FA25SE092_Teammy - A Digital Solution..._TruongLV11.docx). Hệ thống sẽ tự ánh xạ, không cần cột Source.");
             }
         }
@@ -124,7 +113,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
         using var archive = new ZipArchive(packageBuffer, ZipArchiveMode.Read, leaveOpen: false);
         var workbookEntry = FindWorkbookEntry(archive)
-            ?? throw new InvalidOperationException("ZIP phải chứa file Topics.xlsx mô tả metadata.");
+            ?? throw new BadRequestException("ZIP phải chứa file Topics.xlsx mô tả metadata.");
 
         using var workbookBuffer = new MemoryStream();
         await using (var workbookStream = workbookEntry.Open())
@@ -171,50 +160,38 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
             if (string.IsNullOrWhiteSpace(rawSemester))
             {
-                errors.Add($"Row {row}: SemesterCode required");
+                errors.Add($"Dòng {row}: thiếu SemesterCode");
                 skipped++;
                 continue;
             }
 
             if (string.IsNullOrWhiteSpace(title))
             {
-                errors.Add($"Row {row}: Title required");
+                errors.Add($"Dòng {row}: thiếu Title");
                 skipped++;
                 continue;
             }
 
-            // Prevent duplicate topic title in the same semester within a single import package.
+            // Không cho trùng tên đề tài trong cùng học kỳ ở một gói import.
             var dupKey = $"{rawSemester.Trim()}|{title.Trim()}";
             if (!seenTopicKeys.Add(dupKey))
             {
-                errors.Add($"Row {row}: Duplicate Title '{title}' in Semester '{rawSemester}' (not allowed)");
+                errors.Add($"Dòng {row}: Title '{title}' bị trùng trong học kỳ '{rawSemester}' (không được phép)");
                 skipped++;
                 continue;
             }
 
-            var (entry, entryError) = ResolveDocument(title, registrationPath, documents);
-            if (entry is null)
-            {
-                errors.Add($"Row {row}: {entryError}");
-                skipped++;
-                continue;
-            }
-
-            if (!IsSupportedDocument(entry.Name))
-            {
-                errors.Add($"Row {row}: Registration file '{entry.Name}' must be DOCX or TXT.");
-                skipped++;
-                continue;
-            }
+            // Tệp mô tả không bắt buộc; nếu có thì chỉ đọc để nhận diện kỹ năng.
+            var entry = ResolveDocument(title, registrationPath, documents);
 
             Guid semesterId;
             try
             {
                 semesterId = await _semesters.EnsureByCodeAsync(rawSemester, ct);
             }
-            catch (Exception ex)
+            catch (AppException ex)
             {
-                errors.Add($"Row {row}: Invalid SemesterCode '{rawSemester}' ({ex.Message})");
+                errors.Add($"Dòng {row}: SemesterCode '{rawSemester}' không hợp lệ ({ex.Message})");
                 skipped++;
                 continue;
             }
@@ -225,7 +202,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 majorId = await _read.FindMajorIdByNameAsync(majorName, ct);
                 if (majorId is null)
                 {
-                    errors.Add($"Row {row}: Major '{majorName}' not found");
+                    errors.Add($"Dòng {row}: không tìm thấy chuyên ngành '{majorName}'");
                     skipped++;
                     continue;
                 }
@@ -237,7 +214,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
             if (!AllowedStatuses.Contains(status))
             {
-                errors.Add($"Row {row}: Status must be open|closed|archived");
+                errors.Add($"Dòng {row}: Status phải là open, closed hoặc archived");
                 skipped++;
                 continue;
             }
@@ -250,26 +227,20 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 {
                     mentorIds.Add(await _mentorLookup.GetMentorIdByEmailAsync(email, ct));
                 }
-                catch (Exception ex)
+                catch (AppException ex)
                 {
-                    errors.Add($"Row {row}: Mentor '{email}' error: {ex.Message}");
+                    errors.Add($"Dòng {row}: lỗi mentor '{email}': {ex.Message}");
                 }
             }
 
-            byte[] fileBytes;
-            await using (var entryStream = entry.Open())
+            IReadOnlyList<string>? skillTags = null;
+            if (entry is not null)
             {
+                await using var entryStream = entry.Open();
                 using var ms = new MemoryStream();
                 await entryStream.CopyToAsync(ms, ct);
-                fileBytes = ms.ToArray();
+                skillTags = BuildSkillTags(ms.ToArray(), entry.Name, skillTokens);
             }
-
-            var skillTags = await BuildSkillTagsAsync(fileBytes, entry.Name, skillTokens, ct);
-
-            await using var uploadStream = new MemoryStream(fileBytes);
-            uploadStream.Position = 0;
-            var uploadName = BuildUploadPath(rawSemester, entry.Name);
-            var (fileUrl, fileType, fileSize) = await _fileStorage.SaveAsync(uploadStream, uploadName, ct);
 
             var (topicId, isCreated) = await _repo.UpsertAsync(
                 semesterId,
@@ -277,10 +248,6 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 string.IsNullOrWhiteSpace(description) ? null : description,
                 status,
                 majorId,
-                fileUrl,
-                entry.Name,
-                fileType,
-                fileSize,
                 skillTags,
                 performedBy,
                 ct);
@@ -327,7 +294,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
             if (rowEmpty)
             {
-                const string emptyMessage = "Row is empty";
+                const string emptyMessage = "Dòng trống";
                 foreach (var header in Headers)
                     columns.Add(new TopicColumnValidation(header, false, emptyMessage));
                 validations.Add(new TopicImportRowValidation(rowNumber, false, columns, new[] { emptyMessage }));
@@ -339,14 +306,14 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
             columns.Add(new TopicColumnValidation(TopicImportColumns.SemesterCode, semesterValidation.Valid, semesterValidation.Error));
 
             bool titleValid = !string.IsNullOrWhiteSpace(title);
-            string? titleError = titleValid ? null : "Title is required";
+            string? titleError = titleValid ? null : "Vui lòng nhập tiêu đề.";
             if (titleValid && !string.IsNullOrWhiteSpace(semesterCode))
             {
                 var key = $"{semesterCode}|{title}";
                 if (!titleBySemester.Add(key))
                 {
                     titleValid = false;
-                    titleError = "Duplicate Title within the same SemesterCode";
+                    titleError = "Title bị trùng trong cùng SemesterCode";
                 }
             }
             columns.Add(new TopicColumnValidation(TopicImportColumns.Title, titleValid, titleError));
@@ -360,7 +327,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 if (!AllowedStatuses.Contains(normalized))
                 {
                     statusValid = false;
-                    statusError = "Status must be open, closed, or archived";
+                    statusError = "Status phải là open, closed hoặc archived";
                 }
             }
             columns.Add(new TopicColumnValidation(TopicImportColumns.Status, statusValid, statusError));
@@ -381,14 +348,14 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 if (!mentorSet.Add(email))
                 {
                     mentorsValid = false;
-                    mentorErrors.Add($"Duplicate mentor email '{email}'");
+                    mentorErrors.Add($"Email mentor '{email}' bị trùng");
                     continue;
                 }
 
                 if (!IsValidEmail(email))
                 {
                     mentorsValid = false;
-                    mentorErrors.Add($"Mentor email '{email}' format is invalid");
+                    mentorErrors.Add($"Email mentor '{email}' sai định dạng");
                     continue;
                 }
 
@@ -397,7 +364,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 if (!validation.Valid)
                 {
                     mentorsValid = false;
-                    mentorErrors.Add(validation.Error ?? $"Mentor '{email}' not found");
+                    mentorErrors.Add(validation.Error ?? $"Không tìm thấy mentor '{email}'");
                 }
             }
 
@@ -418,7 +385,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         (bool Valid, string? Error) ValidateSemester(string code)
         {
             if (string.IsNullOrWhiteSpace(code))
-                return (false, "SemesterCode is required");
+                return (false, "Vui lòng nhập SemesterCode");
 
             if (semesterCache.TryGetValue(code, out var cached))
                 return cached;
@@ -428,7 +395,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 _ = SemesterCode.Parse(code);
                 semesterCache[code] = (true, null);
             }
-            catch (Exception ex)
+            catch (AppException ex)
             {
                 semesterCache[code] = (false, ex.Message);
             }
@@ -446,7 +413,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
             var id = await _read.FindMajorIdByNameAsync(name, ct);
             var result = id is null
-                ? (false, $"Major '{name}' not found")
+                ? (false, $"Không tìm thấy chuyên ngành '{name}'")
                 : (true, (string?)null);
             majorCache[name] = result;
             return result;
@@ -462,7 +429,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
                 await _mentorLookup.GetMentorIdByEmailAsync(email, ct);
                 mentorCache[email] = (true, null);
             }
-            catch (Exception ex)
+            catch (AppException ex)
             {
                 mentorCache[email] = (false, ex.Message);
             }
@@ -513,42 +480,28 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         return new DocumentLookup(byPath, byTitle);
     }
 
-    private static (ZipArchiveEntry? Entry, string? Error) ResolveDocument(string title, string? rawPath, DocumentLookup documents)
+    // Trả về null khi không xác định được đúng một tệp: không tìm thấy hoặc có nhiều tệp cùng khớp.
+    private static ZipArchiveEntry? ResolveDocument(string title, string? rawPath, DocumentLookup documents)
     {
         if (!string.IsNullOrWhiteSpace(rawPath))
             return ResolveDocumentByPath(rawPath, documents.ByPath);
 
-        if (string.IsNullOrWhiteSpace(title))
-            return (null, "Title is required to match a registration document");
-
         var titleKey = NormalizeDocumentKey(title);
         if (string.IsNullOrWhiteSpace(titleKey))
-            return (null, $"Unable to build a file name from Title '{title}'");
+            return null;
 
         var candidates = FindDocumentCandidates(titleKey, documents.ByTitle);
-        if (candidates.Count == 0)
-        {
-            return (null,
-                $"Registration document for '{title}' was not found. Name the file exactly like the Title or follow the pattern <SemesterCode>_<Title>_<Owner>.docx (e.g., FA25SE092_Teammy - A Digital Solution..._TruongLV11.docx).");
-        }
-
-        if (candidates.Count > 1)
-            return (null, $"Multiple registration documents match Title '{title}'. Ensure only one file uses that naming pattern.");
-
-        return (candidates[0], null);
+        return candidates.Count == 1 ? candidates[0] : null;
     }
 
-    private static (ZipArchiveEntry? Entry, string? Error) ResolveDocumentByPath(string rawPath, IReadOnlyDictionary<string, ZipArchiveEntry> entries)
+    private static ZipArchiveEntry? ResolveDocumentByPath(string rawPath, IReadOnlyDictionary<string, ZipArchiveEntry> entries)
     {
         var normalized = NormalizePath(rawPath);
         if (entries.TryGetValue(normalized, out var entry))
-            return (entry, null);
+            return entry;
 
         var fileName = Path.GetFileName(normalized);
-        if (!string.IsNullOrWhiteSpace(fileName) && entries.TryGetValue(fileName, out entry))
-            return (entry, null);
-
-        return (null, $"Registration file '{rawPath}' was not found inside the ZIP.");
+        return !string.IsNullOrWhiteSpace(fileName) && entries.TryGetValue(fileName, out entry) ? entry : null;
     }
 
     private static IReadOnlyList<ZipArchiveEntry> FindDocumentCandidates(
@@ -582,45 +535,15 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         return results;
     }
 
-    private async Task<IReadOnlyList<string>> BuildSkillTagsAsync(
+    private static IReadOnlyList<string> BuildSkillTags(
         byte[] data,
         string fileName,
-        IReadOnlyList<SkillDictionaryToken> dictionary,
-        CancellationToken ct)
+        IReadOnlyList<SkillDictionaryToken> dictionary)
     {
-        var extension = Path.GetExtension(fileName);
-        var text = ExtractDocumentText(data, extension);
-        if (string.IsNullOrWhiteSpace(text))
-            return Array.Empty<string>();
-
-        var dictionaryMatches = ExtractSkillTagsFromDictionary(text, dictionary);
-
-        // Topic import is an interactive HTTP request; avoid long-running LLM calls that can cause reverse-proxy timeouts.
-        // If dictionary heuristics already found enough signals, skip AI extraction.
-        if (dictionaryMatches.Count >= 18)
-            return dictionaryMatches;
-
-        IReadOnlyList<string> aiMatches = Array.Empty<string>();
-
-        try
-        {
-            aiMatches = await SkillExtractionPipeline.ExtractSkillsAsync(
-                _llmClient,
-                "topic_registration",
-                Guid.NewGuid(),
-                text,
-                ct,
-                chunkSize: 3500,
-                maxChunks: 2,
-                perChunkTimeout: TimeSpan.FromSeconds(8),
-                totalTimeout: TimeSpan.FromSeconds(15));
-        }
-        catch
-        {
-            // ignore extraction failures; dictionary matches still returned
-        }
-
-        return MergeSkillTags(dictionaryMatches, aiMatches);
+        var text = ExtractDocumentText(data, Path.GetExtension(fileName));
+        return string.IsNullOrWhiteSpace(text)
+            ? Array.Empty<string>()
+            : ExtractSkillTagsFromDictionary(text, dictionary);
     }
 
     private static IReadOnlyList<string> ExtractSkillTagsFromDictionary(string text, IReadOnlyList<SkillDictionaryToken> dictionary)
@@ -659,24 +582,6 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         return matches.Count == 0 ? Array.Empty<string>() : matches.Take(30).ToList();
     }
 
-    private static IReadOnlyList<string> MergeSkillTags(IReadOnlyList<string> dictionaryMatches, IReadOnlyList<string> aiMatches)
-    {
-        var merged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var skill in dictionaryMatches)
-        {
-            if (!string.IsNullOrWhiteSpace(skill))
-                merged.Add(skill.Trim());
-        }
-
-        foreach (var skill in aiMatches)
-        {
-            if (!string.IsNullOrWhiteSpace(skill))
-                merged.Add(skill.Trim());
-        }
-
-        return merged.Count == 0 ? Array.Empty<string>() : merged.Take(40).ToList();
-    }
-
     private async Task<IReadOnlyList<SkillDictionaryToken>> LoadSkillDictionaryAsync(CancellationToken ct)
     {
         var rows = await _skillDictionary.ListAsync(null, null, ct);
@@ -699,7 +604,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
             return Encoding.UTF8.GetString(buffer);
 
         if (!string.Equals(extension, ".docx", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Unsupported registration file format. Only DOCX and TXT are allowed.");
+            throw new BadRequestException("Định dạng tệp mô tả không được hỗ trợ. Chỉ chấp nhận DOCX và TXT.");
 
         using var stream = new MemoryStream(buffer, writable: false);
         using var doc = WordprocessingDocument.Open(stream, false);
@@ -778,12 +683,6 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         if (string.IsNullOrWhiteSpace(needle))
             return false;
         return Regex.IsMatch(haystack, $"\\b{Regex.Escape(needle)}\\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-    }
-
-    private static string BuildUploadPath(string semesterCode, string fileName)
-    {
-        var season = string.IsNullOrWhiteSpace(semesterCode) ? "unknown" : semesterCode.Trim();
-        return $"topics/{season}/{fileName}";
     }
 
     private static bool IsSupportedDocument(string? path)
