@@ -5,8 +5,6 @@ using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
 using Teammy.Application.Posts.Dtos;
-using Teammy.Application.ProjectTracking.Interfaces;
-using Teammy.Application.Reports;
 using Teammy.Application.Reports.Dtos;
 using Teammy.Infrastructure.Persistence;
 
@@ -19,12 +17,6 @@ public sealed class ExcelReportExportService(
     IProjectTrackingReadOnlyQueries projectTrackingQueries,
     AppDbContext db) : IReportExportService
 {
-    private readonly IGroupReadOnlyQueries _groupQueries = groupQueries;
-    private readonly IRecruitmentPostReadOnlyQueries _postQueries = postQueries;
-    private readonly IActivityLogRepository _activityLogRepository = activityLogRepository;
-    private readonly IProjectTrackingReadOnlyQueries _projectTrackingQueries = projectTrackingQueries;
-    private readonly AppDbContext _db = db;
-
     public async Task<ReportFileResult> ExportAsync(ReportRequest? request, CancellationToken ct)
     {
         request ??= new ReportRequest();
@@ -35,7 +27,7 @@ public sealed class ExcelReportExportService(
         var shouldLoadGroups = request.IncludeGroups || request.IncludeGroupMembers || request.IncludeMilestones || request.IncludeTasks;
         if (shouldLoadGroups)
         {
-            var groups = await _groupQueries.ListGroupsAsync(
+            var groups = await groupQueries.ListGroupsAsync(
                 request.GroupStatus,
                 request.MajorId,
                 null,
@@ -70,7 +62,7 @@ public sealed class ExcelReportExportService(
 
         if (request.IncludeRecruitmentPosts)
         {
-            var posts = await _postQueries.ListAsync(
+            var posts = await postQueries.ListAsync(
                 skills: null,
                 majorId: request.MajorId,
                 status: request.RecruitmentStatus,
@@ -100,7 +92,7 @@ public sealed class ExcelReportExportService(
                 StartUtc = request.StartDateUtc,
                 EndUtc = request.EndDateUtc
             };
-            var logs = await _activityLogRepository.ListAsync(logRequest, ct);
+            var logs = await activityLogRepository.ListAsync(logRequest, ct);
             WriteActivityLogSheet(workbook, logs);
         }
 
@@ -163,7 +155,7 @@ public sealed class ExcelReportExportService(
         var row = 2;
         foreach (var group in groups)
         {
-            var members = await _groupQueries.ListActiveMembersAsync(group.Id, ct);
+            var members = await groupQueries.ListActiveMembersAsync(group.Id, ct);
             foreach (var member in members)
             {
                 ws.Cell(row, 1).Value = group.Id.ToString();
@@ -237,10 +229,10 @@ public sealed class ExcelReportExportService(
         var groupNameMap = groups.ToDictionary(g => g.Id, g => g.Name);
 
         var taskRows = await (
-            from t in _db.tasks.AsNoTracking()
-            join c in _db.columns.AsNoTracking() on t.column_id equals c.column_id into cc
+            from t in db.tasks.AsNoTracking()
+            join c in db.columns.AsNoTracking() on t.column_id equals c.column_id into cc
             from c in cc.DefaultIfEmpty()
-            join b in _db.boards.AsNoTracking() on c.board_id equals b.board_id into bb
+            join b in db.boards.AsNoTracking() on c.board_id equals b.board_id into bb
             from b in bb.DefaultIfEmpty()
             where groupIds.Contains(t.group_id)
             select new
@@ -269,8 +261,8 @@ public sealed class ExcelReportExportService(
 
         var taskIds = taskRows.Select(t => t.task_id).ToList();
         var assignees = await (
-            from a in _db.task_assignments.AsNoTracking()
-            join u in _db.users.AsNoTracking() on a.user_id equals u.user_id
+            from a in db.task_assignments.AsNoTracking()
+            join u in db.users.AsNoTracking() on a.user_id equals u.user_id
             where taskIds.Contains(a.task_id)
             select new { a.task_id, u.display_name, u.email }
         ).ToListAsync(ct);
@@ -363,7 +355,7 @@ public sealed class ExcelReportExportService(
         var row = 2;
         foreach (var group in groups)
         {
-            var milestones = await _projectTrackingQueries.ListMilestonesAsync(group.Id, ct);
+            var milestones = await projectTrackingQueries.ListMilestonesAsync(group.Id, ct);
             foreach (var milestone in milestones)
             {
                 ws.Cell(row, 1).Value = group.Id.ToString();

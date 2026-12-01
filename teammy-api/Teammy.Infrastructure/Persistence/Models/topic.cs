@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class topic
 {
@@ -15,15 +12,7 @@ public partial class topic
 
     public string? description { get; set; }
 
-    public string? source { get; set; }
-
     public string? skills { get; set; }
-
-    public string? source_file_name { get; set; }
-
-    public string? source_file_type { get; set; }
-
-    public long? source_file_size { get; set; }
 
     public string status { get; set; } = null!;
 

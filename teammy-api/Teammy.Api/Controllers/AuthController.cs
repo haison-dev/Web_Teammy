@@ -1,56 +1,38 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
+using Teammy.Api.Common;
 using Teammy.Application.Auth.Dtos;
-using Teammy.Application.Auth.Queries;
 using Teammy.Application.Auth.Services;
 
 namespace Teammy.Api.Controllers;
 
-[ApiController]
 [Route("api/auth")]
-public sealed class AuthController : ControllerBase
+public sealed class AuthController(IAuthService service) : BaseApiController
 {
-    private readonly AuthenticationService _authentication;
-    private readonly CurrentUserQueryService _currentUserQuery;
-
-    public AuthController(AuthenticationService authentication, CurrentUserQueryService currentUserQuery)
-    {
-        _authentication = authentication;
-        _currentUserQuery = currentUserQuery;
-    }
-
     [HttpPost("login")]
     [AllowAnonymous]
-    public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
-    {
-        try
-        {
-            var result = await _authentication.LoginWithFirebaseAsync(request, ct);
-            return Ok(result);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-    }
+    public async Task<ActionResult<ResponseData<LoginResponse>>> Login([FromBody] LoginRequest request, CancellationToken ct)
+        => Success(await service.LoginAsync(request, ct));
 
     [HttpGet("me")]
     [Authorize]
-    public async Task<ActionResult<CurrentUserDto>> Me(CancellationToken ct)
+    public async Task<ActionResult<ResponseData<CurrentUserDto>>> Me(CancellationToken ct)
+        => Success(await service.GetCurrentUserAsync(CurrentUserId, ct));
+
+    [HttpPut("me/password")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
-        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
-               ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        await service.ChangePasswordAsync(CurrentUserId, request, ct);
+        return Success();
+    }
 
-        if (!Guid.TryParse(sub, out var userId))
-            return Unauthorized("Invalid token");
-
-        var me = await _currentUserQuery.GetAsync(userId, ct);
-        return me is null ? NotFound() : Ok(me);
+    // Tài khoản mới (tạo tay hoặc import) chỉ đăng nhập được sau khi admin đặt mật khẩu.
+    [HttpPut("users/{userId:guid}/password")]
+    [Authorize(Roles = "admin")]
+    public async Task<ActionResult<ResponseData<object>>> SetPassword(Guid userId, [FromBody] SetPasswordRequest request, CancellationToken ct)
+    {
+        await service.SetPasswordAsync(userId, request.NewPassword, ct);
+        return Success();
     }
 }

@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
-using Teammy.Infrastructure.Ai.Indexing;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence;
@@ -50,11 +47,7 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<milestone_item> milestone_items { get; set; }
 
-    public virtual DbSet<mv_group_capacity> mv_group_capacities { get; set; }
-
-    public virtual DbSet<mv_group_topic_match> mv_group_topic_matches { get; set; }
-
-    public virtual DbSet<mv_students_pool> mv_students_pools { get; set; }
+    public virtual DbSet<vw_students_pool> vw_students_pools { get; set; }
 
     public virtual DbSet<recruitment_post> recruitment_posts { get; set; }
 
@@ -63,8 +56,6 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<semester> semesters { get; set; }
 
     public virtual DbSet<semester_policy> semester_policies { get; set; }
-
-    public virtual DbSet<shared_file> shared_files { get; set; }
 
     public virtual DbSet<skill_alias> skill_aliases { get; set; }
 
@@ -84,20 +75,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<user_role> user_roles { get; set; }
 
-    public virtual DbSet<vw_groups_without_topic> vw_groups_without_topics { get; set; }
-
-    public virtual DbSet<vw_topics_available> vw_topics_availables { get; set; }
-
-    public virtual DbSet<AiIndexOutboxItem> AiIndexOutbox { get; set; } = null!;
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder
-            .HasPostgresEnum("teammy", "season_enum", new[] { "SPRING", "SUMMER", "FALL" })
-            .HasPostgresExtension("citext")
-            .HasPostgresExtension("pgcrypto")
-            .HasPostgresExtension("unaccent");
-
         modelBuilder.Entity<activity_log>(entity =>
         {
             entity.HasKey(e => e.activity_id).HasName("activity_logs_pkey");
@@ -107,11 +86,10 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.group_id, e.created_at }, "ix_activity_logs_group").IsDescending(false, true);
             entity.HasIndex(e => new { e.actor_id, e.created_at }, "ix_activity_logs_actor").IsDescending(false, true);
 
-            entity.Property(e => e.activity_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.activity_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.status).HasDefaultValue("success");
             entity.Property(e => e.severity).HasDefaultValue("info");
-            entity.Property(e => e.metadata).HasColumnType("jsonb");
 
             entity.HasOne(d => d.actor).WithMany()
                 .HasForeignKey(d => d.actor_id)
@@ -135,10 +113,10 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("announcements", "teammy");
 
-            entity.Property(e => e.announcement_id).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.announcement_id).HasDefaultValueSql("NEWID()");
             entity.Property(e => e.pinned).HasDefaultValue(false);
-            entity.Property(e => e.publish_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.scope).HasDefaultValueSql("'semester'::text");
+            entity.Property(e => e.publish_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.scope).HasDefaultValue("semester");
 
             entity.HasOne(d => d.created_byNavigation).WithMany(p => p.announcements)
                 .HasForeignKey(d => d.created_by)
@@ -162,10 +140,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.group_id, e.status }, "ix_backlog_items_group_status");
 
-            entity.Property(e => e.backlog_item_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'planned'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.backlog_item_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("planned");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.created_byNavigation).WithMany(p => p.backlog_itemcreated_bies)
                 .HasForeignKey(d => d.created_by)
@@ -191,8 +169,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.group_id, "boards_group_id_key").IsUnique();
 
-            entity.Property(e => e.board_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.board_name).HasDefaultValueSql("'Board'::text");
+            entity.Property(e => e.board_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.board_name).HasDefaultValue("Board");
 
             entity.HasOne(d => d.group).WithOne(p => p.board)
                 .HasForeignKey<board>(d => d.group_id)
@@ -207,16 +185,16 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.post_id, e.applicant_group_id }, "ux_cand_post_group")
                 .IsUnique()
-                .HasFilter("(applicant_group_id IS NOT NULL)");
+                .HasFilter("[applicant_group_id] IS NOT NULL");
 
             entity.HasIndex(e => new { e.post_id, e.applicant_user_id }, "ux_cand_post_user")
                 .IsUnique()
-                .HasFilter("(applicant_user_id IS NOT NULL)");
+                .HasFilter("[applicant_user_id] IS NOT NULL");
 
-            entity.Property(e => e.candidate_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'pending'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.candidate_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("pending");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.applicant_group).WithMany(p => p.candidates)
                 .HasForeignKey(d => d.applicant_group_id)
@@ -246,17 +224,17 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.group_id, "ux_chat_project_single")
                 .IsUnique()
-                .HasFilter("(type = 'project'::text)");
+                .HasFilter("[type] = 'project'");
 
             entity.HasIndex(e => new { e.participant_a, e.participant_b }, "ux_chat_dm_pair")
                 .IsUnique()
-                .HasFilter("(type = 'dm'::text)");
+                .HasFilter("[type] = 'dm'");
 
-            entity.Property(e => e.chat_session_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.chat_session_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.members).HasDefaultValue(0);
-            entity.Property(e => e.type).HasDefaultValueSql("'group'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.type).HasDefaultValue("group");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.is_pinned).HasDefaultValue(false);
 
             entity.HasOne(d => d.group).WithOne(p => p.chat_session)
@@ -273,7 +251,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.user_id, "ix_chat_session_participants_user");
 
-            entity.Property(e => e.joined_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.joined_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.chat_session).WithMany(p => p.chat_session_participants)
                 .HasForeignKey(d => d.chat_session_id)
@@ -294,7 +272,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.user_id, "ix_chat_session_reads_user");
 
-            entity.Property(e => e.last_read_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.last_read_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.chat_session).WithMany()
                 .HasForeignKey(d => d.chat_session_id)
@@ -322,10 +300,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.board_id, e.position }, "columns_board_id_position_key").IsUnique();
 
-            entity.Property(e => e.column_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.column_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.is_done).HasDefaultValue(false);
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.board).WithMany(p => p.columns)
                 .HasForeignKey(d => d.board_id)
@@ -338,9 +316,9 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("comments", "teammy");
 
-            entity.Property(e => e.comment_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.comment_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.task).WithMany(p => p.comments)
                 .HasForeignKey(d => d.task_id)
@@ -361,14 +339,12 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.topic_id, "ux_group_unique_topic")
                 .IsUnique()
-                .HasFilter("(topic_id IS NOT NULL)");
+                .HasFilter("[topic_id] IS NOT NULL");
 
-            entity.Property(e => e.group_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'recruiting'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.skills).HasColumnType("jsonb");
-            entity.Property(e => e.mentor_ids).HasColumnType("uuid[]");
+            entity.Property(e => e.group_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("recruiting");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.major).WithMany(p => p.groups)
                 .HasForeignKey(d => d.major_id)
@@ -389,7 +365,7 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("groups_topic_id_fkey");
 
-            // announcements are no longer linked to groups via FK
+            // Thông báo không còn liên kết với nhóm bằng khóa ngoại
             entity.Ignore(e => e.announcements);
         });
 
@@ -401,14 +377,14 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.group_id, "ux_group_single_leader")
                 .IsUnique()
-                .HasFilter("(status = 'leader'::text)");
+                .HasFilter("[status] = 'leader'");
 
             entity.HasIndex(e => new { e.user_id, e.semester_id }, "ux_member_user_semester_active")
                 .IsUnique()
-                .HasFilter("(status = ANY (ARRAY['pending'::text, 'member'::text, 'leader'::text]))");
+                .HasFilter("[status] IN ('pending','member','leader')");
 
-            entity.Property(e => e.group_member_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.joined_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.group_member_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.joined_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.group).WithMany(p => p.group_members)
                 .HasForeignKey(d => d.group_id)
@@ -433,8 +409,8 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.group_member_id, e.role_name }, "ux_group_member_role")
                 .IsUnique();
 
-            entity.Property(e => e.group_member_role_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.assigned_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.group_member_role_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.assigned_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne<group_member>()
                 .WithMany()
@@ -452,10 +428,10 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.group_id, e.created_at }, "ix_group_feedback_group").IsDescending(false, true);
             entity.HasIndex(e => new { e.mentor_id, e.created_at }, "ix_group_feedback_mentor").IsDescending(false, true);
 
-            entity.Property(e => e.feedback_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'submitted'::text");
+            entity.Property(e => e.feedback_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("submitted");
 
             entity.HasOne(d => d.group).WithMany(p => p.group_feedbacks)
                 .HasForeignKey(d => d.group_id)
@@ -484,9 +460,9 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("invitations", "teammy");
 
-            entity.Property(e => e.invitation_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'pending'::text");
+            entity.Property(e => e.invitation_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("pending");
 
             entity.HasOne(d => d.group).WithMany(p => p.invitations)
                 .HasForeignKey(d => d.group_id)
@@ -515,7 +491,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.major_name, "majors_major_name_key").IsUnique();
 
-            entity.Property(e => e.major_id).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.major_id).HasDefaultValueSql("NEWID()");
         });
 
         modelBuilder.Entity<message>(entity =>
@@ -526,9 +502,9 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.chat_session_id, e.created_at }, "ix_messages_session_created").IsDescending(false, true);
 
-            entity.Property(e => e.message_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.message_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.is_pinned).HasDefaultValue(false);
             entity.Property(e => e.is_deleted).HasDefaultValue(false);
 
@@ -561,10 +537,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.group_id, e.status }, "ix_milestones_group_status");
 
-            entity.Property(e => e.milestone_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'planned'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.milestone_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("planned");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.created_byNavigation).WithMany(p => p.milestone_created_bies)
                 .HasForeignKey(d => d.created_by)
@@ -587,8 +563,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.milestone_id, e.backlog_item_id }, "milestone_items_milestone_id_backlog_item_id_key").IsUnique();
 
-            entity.Property(e => e.milestone_item_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.added_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.milestone_item_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.added_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.backlog_item).WithMany(p => p.milestone_items)
                 .HasForeignKey(d => d.backlog_item_id)
@@ -599,27 +575,11 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("milestone_items_milestone_id_fkey");
         });
 
-        modelBuilder.Entity<mv_group_capacity>(entity =>
+        modelBuilder.Entity<vw_students_pool>(entity =>
         {
             entity
                 .HasNoKey()
-                .ToView("mv_group_capacity", "teammy");
-        });
-
-        modelBuilder.Entity<mv_group_topic_match>(entity =>
-        {
-            entity
-                .HasNoKey()
-                .ToView("mv_group_topic_match", "teammy");
-        });
-
-        modelBuilder.Entity<mv_students_pool>(entity =>
-        {
-            entity
-                .HasNoKey()
-                .ToView("mv_students_pool", "teammy");
-
-            entity.Property(e => e.skills).HasColumnType("jsonb");
+                .ToView("vw_students_pool", "teammy");
         });
 
         modelBuilder.Entity<recruitment_post>(entity =>
@@ -630,15 +590,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.semester_id, e.status, e.post_type }, "ix_posts_semester_status_type");
 
-            entity.HasIndex(e => e.required_skills, "ix_rp_required_skills_gin")
-                .HasMethod("gin")
-                .HasOperators(new[] { "jsonb_path_ops" });
-
-            entity.Property(e => e.post_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.required_skills).HasColumnType("jsonb");
-            entity.Property(e => e.status).HasDefaultValueSql("'open'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.post_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("open");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.group).WithMany(p => p.recruitment_posts)
                 .HasForeignKey(d => d.group_id)
@@ -669,7 +624,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.name, "roles_name_key").IsUnique();
 
-            entity.Property(e => e.role_id).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.role_id).HasDefaultValueSql("NEWID()");
         });
 
         modelBuilder.Entity<semester>(entity =>
@@ -680,7 +635,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.season, e.year }, "uq_semesters_season_year").IsUnique();
 
-            entity.Property(e => e.semester_id).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.semester_id).HasDefaultValueSql("NEWID()");
             entity.Property(e => e.is_active).HasDefaultValue(false);
         });
 
@@ -707,10 +662,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.user_id, "ux_student_semesters_current")
                 .IsUnique()
-                .HasFilter("(is_current = true)");
+                .HasFilter("[is_current] = 1");
 
             entity.Property(e => e.is_current).HasDefaultValue(false);
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.user).WithMany()
                 .HasForeignKey(d => d.user_id)
@@ -723,40 +678,14 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("student_semesters_semester_id_fkey");
         });
 
-        modelBuilder.Entity<shared_file>(entity =>
-        {
-            entity.HasKey(e => e.file_id).HasName("shared_files_pkey");
-
-            entity.ToTable("shared_files", "teammy");
-
-            entity.Property(e => e.file_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.file_name).HasMaxLength(255);
-
-            entity.HasOne(d => d.group).WithMany(p => p.shared_files)
-                .HasForeignKey(d => d.group_id)
-                .HasConstraintName("shared_files_group_id_fkey");
-
-            entity.HasOne(d => d.task).WithMany(p => p.shared_files)
-                .HasForeignKey(d => d.task_id)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("shared_files_task_id_fkey");
-
-            entity.HasOne(d => d.uploaded_byNavigation).WithMany(p => p.shared_files)
-                .HasForeignKey(d => d.uploaded_by)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("shared_files_uploaded_by_fkey");
-        });
-
         modelBuilder.Entity<skill_alias>(entity =>
         {
             entity.HasKey(e => e.alias).HasName("skill_aliases_pkey");
 
             entity.ToTable("skill_aliases", "teammy");
 
-            entity.Property(e => e.alias).HasColumnType("citext");
-            entity.Property(e => e.token).HasColumnType("citext");
+            entity.Property(e => e.alias).HasMaxLength(100);
+            entity.Property(e => e.token).HasMaxLength(100);
 
             entity.HasOne(d => d.tokenNavigation).WithMany(p => p.skill_aliases)
                 .HasForeignKey(d => d.token)
@@ -770,7 +699,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("skill_dictionary", "teammy");
 
-            entity.Property(e => e.token).HasColumnType("citext");
+            entity.Property(e => e.token).HasMaxLength(100);
         });
 
         modelBuilder.Entity<task>(entity =>
@@ -783,12 +712,12 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.backlog_item_id, "ux_tasks_backlog_item")
                 .IsUnique()
-                .HasFilter("(backlog_item_id IS NOT NULL)");
+                .HasFilter("[backlog_item_id] IS NOT NULL");
 
-            entity.Property(e => e.task_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.task_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.sort_order).HasPrecision(20, 6);
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.column).WithMany(p => p.tasks)
                 .HasForeignKey(d => d.column_id)
@@ -812,8 +741,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.task_id, e.user_id }, "task_assignments_task_id_user_id_key").IsUnique();
 
-            entity.Property(e => e.task_assignment_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.assigned_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.task_assignment_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.assigned_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.task).WithMany(p => p.task_assignments)
                 .HasForeignKey(d => d.task_id)
@@ -832,10 +761,9 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.semester_id, e.title }, "topics_semester_id_title_key").IsUnique();
 
-            entity.Property(e => e.topic_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'open'::text");
-            entity.Property(e => e.skills).HasColumnType("jsonb");
+            entity.Property(e => e.topic_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("open");
 
             entity.HasOne(d => d.created_byNavigation).WithMany(p => p.topics)
                 .HasForeignKey(d => d.created_by)
@@ -875,16 +803,15 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.email, "users_email_key").IsUnique();
 
-            entity.Property(e => e.user_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.email).HasColumnType("citext");
+            entity.Property(e => e.user_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.email).HasMaxLength(320);
+            entity.Property(e => e.password_hash).HasMaxLength(256);
             entity.Property(e => e.email_verified).HasDefaultValue(false);
             entity.Property(e => e.is_active).HasDefaultValue(true);
-            entity.Property(e => e.skills).HasColumnType("jsonb");
             entity.Property(e => e.skills_completed).HasDefaultValue(false);
             entity.Property(e => e.student_code).HasMaxLength(30);
-            entity.Property(e => e.portfolio_url).HasColumnType("text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.major).WithMany(p => p.users)
                 .HasForeignKey(d => d.major_id)
@@ -902,10 +829,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.target_type, e.target_id }, "ix_reports_target");
 
-            entity.Property(e => e.report_id).HasDefaultValueSql("gen_random_uuid()");
-            entity.Property(e => e.created_at).HasDefaultValueSql("now()");
-            entity.Property(e => e.status).HasDefaultValueSql("'open'::text");
-            entity.Property(e => e.updated_at).HasDefaultValueSql("now()");
+            entity.Property(e => e.report_id).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.created_at).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.status).HasDefaultValue("open");
+            entity.Property(e => e.updated_at).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.assigned_toNavigation).WithMany(p => p.user_reportassigned_toNavigations)
                 .HasForeignKey(d => d.assigned_to)
@@ -929,7 +856,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.user_id, e.role_id }, "user_roles_user_id_role_id_key").IsUnique();
 
-            entity.Property(e => e.user_role_id).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.user_role_id).HasDefaultValueSql("NEWID()");
 
             entity.HasOne(d => d.role).WithMany(p => p.user_roles)
                 .HasForeignKey(d => d.role_id)
@@ -938,73 +865,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.user).WithMany(p => p.user_roles)
                 .HasForeignKey(d => d.user_id)
                 .HasConstraintName("user_roles_user_id_fkey");
-        });
-
-        modelBuilder.Entity<vw_groups_without_topic>(entity =>
-        {
-            entity
-                .HasNoKey()
-                .ToView("vw_groups_without_topic", "teammy");
-        });
-
-        modelBuilder.Entity<vw_topics_available>(entity =>
-        {
-            entity
-                .HasNoKey()
-                .ToView("vw_topics_available", "teammy");
-        });
-
-        modelBuilder.Entity<AiIndexOutboxItem>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.ToTable("ai_index_outbox", "teammy");
-
-            entity.Property(e => e.Id)
-                .HasColumnName("id")
-                .ValueGeneratedOnAdd();
-
-            entity.Property(e => e.CreatedAtUtc)
-                .HasColumnName("created_at_utc")
-                .HasDefaultValueSql("now() at time zone 'utc'");
-
-            entity.Property(e => e.Type)
-                .HasColumnName("type")
-                .HasMaxLength(64)
-                .IsRequired();
-
-            entity.Property(e => e.EntityId)
-                .HasColumnName("entity_id");
-
-            entity.Property(e => e.PointId)
-                .HasColumnName("point_id")
-                .HasMaxLength(64)
-                .IsRequired();
-
-            entity.Property(e => e.Action)
-                .HasColumnName("action")
-                .HasConversion<int>();
-
-            entity.Property(e => e.SemesterId)
-                .HasColumnName("semester_id");
-
-            entity.Property(e => e.MajorId)
-                .HasColumnName("major_id");
-
-            entity.Property(e => e.RetryCount)
-                .HasColumnName("retry_count");
-
-            entity.Property(e => e.LastError)
-                .HasColumnName("last_error")
-                .HasMaxLength(1024);
-
-            entity.Property(e => e.ProcessedAtUtc)
-                .HasColumnName("processed_at_utc");
-
-            entity.HasIndex(e => new { e.Type, e.EntityId, e.ProcessedAtUtc })
-                .HasDatabaseName("ix_ai_index_outbox_type_entity_processed");
-
-            entity.HasIndex(e => e.ProcessedAtUtc)
-                .HasDatabaseName("ix_ai_index_outbox_processed");
         });
 
         OnModelCreatingPartial(modelBuilder);

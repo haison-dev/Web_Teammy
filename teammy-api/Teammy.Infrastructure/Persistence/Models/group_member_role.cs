@@ -1,5 +1,3 @@
-using System;
-
 namespace Teammy.Infrastructure.Persistence.Models;
 
 public partial class group_member_role

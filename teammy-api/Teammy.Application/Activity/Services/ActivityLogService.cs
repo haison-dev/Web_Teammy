@@ -6,10 +6,8 @@ namespace Teammy.Application.Activity.Services;
 
 public sealed class ActivityLogService(
     IActivityLogRepository repository,
-    IActivityLogNotifier notifier)
+    IActivityLogNotifier notifier) : IActivityLogService
 {
-    private readonly IActivityLogRepository _repository = repository;
-    private readonly IActivityLogNotifier _notifier = notifier;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<ActivityLogDto> LogAsync(ActivityLogCreateRequest request, CancellationToken ct)
@@ -31,11 +29,11 @@ public sealed class ActivityLogService(
             request.Platform,
             string.IsNullOrWhiteSpace(request.Severity) ? "info" : request.Severity);
 
-        var dto = await _repository.InsertAsync(record, ct);
-        await _notifier.NotifyAsync(dto, ct);
+        var dto = await repository.InsertAsync(record, ct);
+        await notifier.NotifyAsync(dto, ct);
         return dto;
     }
 
     public Task<IReadOnlyList<ActivityLogDto>> GetRecentAsync(ActivityLogListRequest request, CancellationToken ct)
-        => _repository.ListAsync(request, ct);
+        => repository.ListAsync(request, ct);
 }

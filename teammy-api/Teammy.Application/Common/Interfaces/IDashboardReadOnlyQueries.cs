@@ -1,4 +1,3 @@
-using System;
 using Teammy.Application.Dashboard.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;

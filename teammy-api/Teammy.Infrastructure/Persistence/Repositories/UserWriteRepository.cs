@@ -1,11 +1,6 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -92,7 +87,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
     {
         var entity = await _db.users.FirstOrDefaultAsync(u => u.user_id == userId, ct);
         if (entity is null)
-            throw new KeyNotFoundException("User not found");
+            throw new NotFoundException("Không tìm thấy người dùng.");
 
         if (!string.IsNullOrWhiteSpace(email))
             entity.email = email;
@@ -149,7 +144,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
     {
         var entity = await _db.users.FirstOrDefaultAsync(u => u.user_id == userId, ct);
         if (entity is null)
-            throw new KeyNotFoundException("User not found");
+            throw new NotFoundException("Không tìm thấy người dùng.");
 
         entity.display_name = displayName;
         entity.phone = phone;
@@ -164,23 +159,11 @@ public sealed class UserWriteRepository : IUserWriteRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateAvatarAsync(Guid userId, string avatarUrl, CancellationToken ct)
-    {
-        var entity = await _db.users.FirstOrDefaultAsync(u => u.user_id == userId, ct);
-        if (entity is null)
-            throw new KeyNotFoundException("User not found");
-
-        entity.avatar_url = avatarUrl;
-        entity.updated_at = DateTime.UtcNow;
-
-        await _db.SaveChangesAsync(ct);
-    }
-
     public async Task UpdateDesiredPositionAsync(Guid userId, Guid? desiredPositionId, CancellationToken ct)
     {
         var entity = await _db.users.FirstOrDefaultAsync(u => u.user_id == userId, ct);
         if (entity is null)
-            throw new KeyNotFoundException("User not found");
+            throw new NotFoundException("Không tìm thấy người dùng.");
 
         entity.desired_position_id = desiredPositionId;
         entity.updated_at = DateTime.UtcNow;

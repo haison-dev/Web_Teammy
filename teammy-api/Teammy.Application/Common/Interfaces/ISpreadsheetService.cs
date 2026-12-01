@@ -1,0 +1,23 @@
+namespace Teammy.Application.Common.Interfaces;
+
+/// <summary>Đọc và ghi tệp Excel một trang tính dùng cho các màn hình import.</summary>
+public interface ISpreadsheetService
+{
+    /// <summary>Tạo tệp mẫu gồm dòng tiêu đề và một dòng ví dụ.</summary>
+    byte[] CreateTemplate(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<string> example);
+
+    /// <summary>
+    /// Đọc trang tính đầu tiên. Báo lỗi cho người dùng khi tệp không phải bảng tính hoặc dòng tiêu đề
+    /// thiếu một cột trong <paramref name="requiredColumns"/>.
+    /// </summary>
+    IReadOnlyList<SpreadsheetRow> ReadRows(Stream content, params string[] requiredColumns);
+}
+
+/// <summary>Một dòng dữ liệu. Lấy ô theo tên cột, không phân biệt hoa thường.</summary>
+public sealed class SpreadsheetRow(int number, IReadOnlyDictionary<string, string> cells)
+{
+    public int Number { get; } = number;
+
+    /// <summary>Nội dung ô đã bỏ khoảng trắng thừa, hoặc chuỗi rỗng nếu không có cột đó.</summary>
+    public string this[string column] => cells.TryGetValue(column, out var value) ? value : string.Empty;
+}

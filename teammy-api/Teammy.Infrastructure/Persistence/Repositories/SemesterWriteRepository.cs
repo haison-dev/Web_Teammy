@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Common.Utils;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -41,6 +40,6 @@ public sealed class SemesterWriteRepository(AppDbContext db) : ISemesterWriteRep
             "SPRING" => (new DateOnly(year, 1, 1),  new DateOnly(year, 4, 30)),
             "SUMMER" => (new DateOnly(year, 5, 1),  new DateOnly(year, 8, 31)),
             "FALL"   => (new DateOnly(year, 9, 1),  new DateOnly(year, 12, 31)),
-            _        => throw new ArgumentOutOfRangeException(nameof(season), $"Unknown season: {season}")
+            _        => throw new ArgumentOutOfRangeException(nameof(season), $"Mùa học không xác định: {season}")
         };
 }

@@ -39,8 +39,6 @@ public interface IUserWriteRepository
         string? portfolioUrl,
         CancellationToken ct);
 
-    Task UpdateAvatarAsync(Guid userId, string avatarUrl, CancellationToken ct);
-
     Task UpdateDesiredPositionAsync(Guid userId, Guid? desiredPositionId, CancellationToken ct);
 
 }

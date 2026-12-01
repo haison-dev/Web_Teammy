@@ -7,21 +7,18 @@ namespace Teammy.Api.Hubs;
 [Authorize]
 public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<GroupChatHub> logger) : Hub
 {
-    private readonly IChatPresenceTracker _presenceTracker = presenceTracker;
-    private readonly ILogger<GroupChatHub> _logger = logger;
-
     public override async Task OnConnectedAsync()
     {
         try
         {
-            _logger.LogInformation("✅ OnConnectedAsync: ConnectionId={ConnectionId}, User={User}", 
+            logger.LogInformation("✅ OnConnectedAsync: ConnectionId={ConnectionId}, User={User}", 
                 Context.ConnectionId, Context.User?.Identity?.Name ?? "Anonymous");
             await base.OnConnectedAsync();
             
             var user = GetUserInfo();
             if (user != null)
             {
-                _logger.LogInformation("🟢 Broadcasting UserOnline: UserId={UserId}, DisplayName={DisplayName}", 
+                logger.LogInformation("🟢 Phát sự kiện UserOnline: UserId={UserId}, DisplayName={DisplayName}", 
                     user.Value.UserId, user.Value.DisplayName);
                 await Clients.All.SendAsync("UserOnline", new 
                 { 
@@ -30,11 +27,11 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
                 });
             }
             
-            _logger.LogInformation("✅ OnConnectedAsync completed for {ConnectionId}", Context.ConnectionId);
+            logger.LogInformation("✅ OnConnectedAsync hoàn tất cho {ConnectionId}", Context.ConnectionId);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ OnConnectedAsync failed: {Message}", ex.Message);
+            logger.LogError(ex, "❌ OnConnectedAsync thất bại: {Message}", ex.Message);
             throw;
         }
     }
@@ -43,23 +40,23 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
     {
         try
         {
-            _logger.LogInformation("📍 JoinGroup called: groupId={GroupId}, connectionId={ConnectionId}", groupId, Context.ConnectionId);
+            logger.LogInformation("📍 Gọi JoinGroup: groupId={GroupId}, connectionId={ConnectionId}", groupId, Context.ConnectionId);
             if (Guid.TryParse(groupId, out var gid))
             {
                 await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(gid));
                 var user = GetUserInfo();
-                _logger.LogInformation("✅ JoinGroup: User {UserId} joined group {GroupId}", user?.UserId, gid);
+                logger.LogInformation("✅ JoinGroup: người dùng {UserId} đã vào nhóm {GroupId}", user?.UserId, gid);
                 await Clients.Group(GetGroupName(gid))
                     .SendAsync("PresenceChanged", new { groupId = gid, user?.UserId, user?.DisplayName, status = "joined" });
             }
             else
             {
-                _logger.LogWarning("⚠️ JoinGroup: Invalid groupId format: {GroupId}", groupId);
+                logger.LogWarning("⚠️ JoinGroup: groupId sai định dạng: {GroupId}", groupId);
             }
         }  
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ JoinGroup failed: {Message}", ex.Message);
+            logger.LogError(ex, "❌ JoinGroup thất bại: {Message}", ex.Message);
             throw;
         }
     }
@@ -79,36 +76,36 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
     {
         try
         {
-            _logger.LogInformation("📍 JoinSession called: sessionId={SessionId}, connectionId={ConnectionId}", sessionId, Context.ConnectionId);
+            logger.LogInformation("📍 Gọi JoinSession: sessionId={SessionId}, connectionId={ConnectionId}", sessionId, Context.ConnectionId);
             
             if (!Guid.TryParse(sessionId, out var sid))
             {
-                _logger.LogWarning("⚠️ JoinSession: Invalid sessionId format: {SessionId}", sessionId);
+                logger.LogWarning("⚠️ JoinSession: sessionId sai định dạng: {SessionId}", sessionId);
                 return;
             }
             
             var user = GetUserInfo();
             if (user is null)
             {
-                _logger.LogWarning("⚠️ JoinSession: User info not found for connectionId={ConnectionId}", Context.ConnectionId);
+                logger.LogWarning("⚠️ JoinSession: không tìm thấy thông tin người dùng của connectionId={ConnectionId}", Context.ConnectionId);
                 return;
             }
 
             await Groups.AddToGroupAsync(Context.ConnectionId, GetSessionName(sid));
-            var snapshot = _presenceTracker.AddSessionConnection(sid, user.Value.UserId, user.Value.DisplayName, Context.ConnectionId);
+            var snapshot = presenceTracker.AddSessionConnection(sid, user.Value.UserId, user.Value.DisplayName, Context.ConnectionId);
 
-            _logger.LogInformation("✅ JoinSession: User {UserId} ({DisplayName}) joined session {SessionId}, snapshot has {Count} users", 
+            logger.LogInformation("✅ JoinSession: người dùng {UserId} ({DisplayName}) đã vào phiên {SessionId}, danh sách hiện có {Count} người", 
                 user.Value.UserId, user.Value.DisplayName, sid, snapshot.Count);
 
             await Clients.Caller.SendAsync("SessionPresenceSnapshot", new { sessionId = sid, users = snapshot });
             await Clients.GroupExcept(GetSessionName(sid), new[] { Context.ConnectionId })
                 .SendAsync("SessionPresenceChanged", new { sessionId = sid, userId = user.Value.UserId, displayName = user.Value.DisplayName, status = "joined" });
             
-            _logger.LogInformation("✅ JoinSession: Events sent successfully");
+            logger.LogInformation("✅ JoinSession: đã gửi sự kiện thành công");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ JoinSession failed: {Message}", ex.Message);
+            logger.LogError(ex, "❌ JoinSession thất bại: {Message}", ex.Message);
             throw;
         }
     }
@@ -117,15 +114,15 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
     {
         try
         {
-            _logger.LogInformation("📍 LeaveSession called: sessionId={SessionId}, connectionId={ConnectionId}", sessionId, Context.ConnectionId);
+            logger.LogInformation("📍 Gọi LeaveSession: sessionId={SessionId}, connectionId={ConnectionId}", sessionId, Context.ConnectionId);
             
             if (!Guid.TryParse(sessionId, out var sid)) return;
             var user = GetUserInfo();
             if (user is null) return;
 
-            if (_presenceTracker.TryRemoveSessionConnection(sid, user.Value.UserId, Context.ConnectionId, out var displayName, out var userRemoved) && userRemoved)
+            if (presenceTracker.TryRemoveSessionConnection(sid, user.Value.UserId, Context.ConnectionId, out var displayName, out var userRemoved) && userRemoved)
             {
-                _logger.LogInformation("✅ LeaveSession: User {UserId} left session {SessionId}", user.Value.UserId, sid);
+                logger.LogInformation("✅ LeaveSession: người dùng {UserId} đã rời phiên {SessionId}", user.Value.UserId, sid);
                 await Clients.Group(GetSessionName(sid))
                     .SendAsync("SessionPresenceChanged", new { sessionId = sid, userId = user.Value.UserId, displayName, status = "left" });
             }
@@ -134,7 +131,7 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ LeaveSession failed: {Message}", ex.Message);
+            logger.LogError(ex, "❌ LeaveSession thất bại: {Message}", ex.Message);
             throw;
         }
     }
@@ -162,13 +159,13 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
     {
         try
         {
-            _logger.LogInformation("🔴 OnDisconnectedAsync: ConnectionId={ConnectionId}, Exception={Exception}", 
+            logger.LogInformation("🔴 OnDisconnectedAsync: ConnectionId={ConnectionId}, Exception={Exception}", 
                 Context.ConnectionId, exception?.Message ?? "None");
             
             var user = GetUserInfo();
             if (user != null)
             {
-                _logger.LogInformation("🔴 Broadcasting UserOffline: UserId={UserId}, DisplayName={DisplayName}", 
+                logger.LogInformation("🔴 Phát sự kiện UserOffline: UserId={UserId}, DisplayName={DisplayName}", 
                     user.Value.UserId, user.Value.DisplayName);
                 await Clients.All.SendAsync("UserOffline", new 
                 { 
@@ -177,8 +174,8 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
                 });
             }
             
-            var removals = _presenceTracker.RemoveConnection(Context.ConnectionId);
-            _logger.LogInformation("✅ OnDisconnectedAsync: Removed {Count} session connections", removals.Count);
+            var removals = presenceTracker.RemoveConnection(Context.ConnectionId);
+            logger.LogInformation("✅ OnDisconnectedAsync: đã gỡ {Count} kết nối phiên", removals.Count);
             
             foreach (var (sessionId, userId, displayName) in removals)
             {
@@ -190,7 +187,7 @@ public sealed class GroupChatHub(IChatPresenceTracker presenceTracker, ILogger<G
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ OnDisconnectedAsync failed: {Message}", ex.Message);
+            logger.LogError(ex, "❌ OnDisconnectedAsync thất bại: {Message}", ex.Message);
             throw;
         }
     }

@@ -1,7 +1,3 @@
-using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -14,7 +10,7 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
 {
     private static readonly TimeSpan MinDelay = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan FallbackDelay = TimeSpan.FromHours(12);
-    // Task.Delay(TimeSpan) only supports up to int.MaxValue milliseconds (~24.8 days).
+    // Task.Delay(TimeSpan) chỉ hỗ trợ tối đa int.MaxValue mili giây (khoảng 24,8 ngày).
     private static readonly TimeSpan MaxDelay = TimeSpan.FromMilliseconds(int.MaxValue);
     private static readonly TimeZoneInfo VietnamTimeZone = ResolveVietnamTimeZone();
     private readonly IServiceScopeFactory _scopeFactory;
@@ -53,7 +49,7 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "CloseTopicsOnSemesterEndJob failed. Retrying later.");
+                _logger.LogError(ex, "CloseTopicsOnSemesterEndJob bị lỗi. Sẽ thử lại sau.");
                 await Task.Delay(FallbackDelay, stoppingToken);
             }
         }
@@ -69,7 +65,7 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.status, t => "closed"), ct);
 
         if (affected > 0)
-            _logger.LogInformation("Closed {Count} topics for ended semesters.", affected);
+            _logger.LogInformation("Đã đóng {Count} đề tài của các học kỳ đã kết thúc.", affected);
     }
 
     private async Task<DateTime> GetNextRunUtcAsync(DateOnly today, CancellationToken ct)

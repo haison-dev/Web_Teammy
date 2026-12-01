@@ -1,3 +1,4 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
@@ -9,15 +10,15 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
     public async Task<Guid> CreateAsync(Guid majorId, string positionName, CancellationToken ct)
     {
         if (majorId == Guid.Empty)
-            throw new ArgumentException("majorId is required", nameof(majorId));
+            throw new BadRequestException("Vui lòng cung cấp majorId.");
         if (string.IsNullOrWhiteSpace(positionName))
-            throw new ArgumentException("positionName is required", nameof(positionName));
+            throw new BadRequestException("Vui lòng nhập positionName.");
 
         var normalized = positionName.Trim();
         var exists = await db.position_lists
             .AnyAsync(p => p.major_id == majorId && p.position_name.ToLower() == normalized.ToLower(), ct);
         if (exists)
-            throw new InvalidOperationException("Position already exists for this major.");
+            throw new ConflictException("Vị trí đã tồn tại trong chuyên ngành này.");
 
         var entity = new position_list
         {
@@ -35,15 +36,15 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
     public async Task UpdateAsync(Guid positionId, Guid majorId, string positionName, CancellationToken ct)
     {
         if (positionId == Guid.Empty)
-            throw new ArgumentException("positionId is required", nameof(positionId));
+            throw new BadRequestException("Vui lòng cung cấp positionId.");
         if (majorId == Guid.Empty)
-            throw new ArgumentException("majorId is required", nameof(majorId));
+            throw new BadRequestException("Vui lòng cung cấp majorId.");
         if (string.IsNullOrWhiteSpace(positionName))
-            throw new ArgumentException("positionName is required", nameof(positionName));
+            throw new BadRequestException("Vui lòng nhập positionName.");
 
         var entity = await db.position_lists
             .FirstOrDefaultAsync(p => p.position_id == positionId, ct)
-            ?? throw new KeyNotFoundException("Position not found.");
+            ?? throw new NotFoundException("Không tìm thấy vị trí.");
 
         var normalized = positionName.Trim();
         var exists = await db.position_lists
@@ -51,7 +52,7 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
                            && p.major_id == majorId
                            && p.position_name.ToLower() == normalized.ToLower(), ct);
         if (exists)
-            throw new InvalidOperationException("Position already exists for this major.");
+            throw new ConflictException("Vị trí đã tồn tại trong chuyên ngành này.");
 
         entity.major_id = majorId;
         entity.position_name = normalized;
@@ -65,7 +66,12 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
         if (entity is null)
             return;
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.users.Where(u => u.desired_position_id == positionId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.desired_position_id, (Guid?)null), ct);
+
         db.position_lists.Remove(entity);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }
