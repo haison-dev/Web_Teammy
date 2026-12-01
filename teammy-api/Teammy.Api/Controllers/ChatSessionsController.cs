@@ -1,84 +1,35 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
+using Teammy.Api.Common;
 using Teammy.Application.Chat.Dtos;
 using Teammy.Application.Chat.Services;
 
 namespace Teammy.Api.Controllers;
 
-[ApiController]
 [Route("api/chat/sessions")]
 [Authorize]
-public sealed class ChatSessionsController(ChatSessionMessageService service) : ControllerBase
+public sealed class ChatSessionsController(IChatSessionMessageService service) : BaseApiController
 {
-    private Guid GetUserId()
-    {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(sub, out var userId)) throw new UnauthorizedAccessException("Invalid token");
-        return userId;
-    }
-
     [HttpGet("{sessionId:guid}/messages")]
-    public async Task<ActionResult<IReadOnlyList<ChatMessageDto>>> ListMessages([FromRoute] Guid sessionId, [FromQuery] int limit = 50, [FromQuery] int offset = 0, CancellationToken ct = default)
-    {
-        try
-        {
-            var messages = await service.ListMessagesAsync(sessionId, GetUserId(), limit, offset, ct);
-            return Ok(messages);
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<ActionResult<ResponseData<IReadOnlyList<ChatMessageDto>>>> ListMessages([FromRoute] Guid sessionId, [FromQuery] int limit = 50, [FromQuery] int offset = 0, CancellationToken ct = default)
+        => Success(await service.ListMessagesAsync(sessionId, CurrentUserId, limit, offset, ct));
 
     [HttpPost("{sessionId:guid}/messages")]
-    public async Task<ActionResult> SendMessage([FromRoute] Guid sessionId, [FromBody] SendChatMessageRequest request, CancellationToken ct)
-    {
-        try
-        {
-            var msg = await service.SendMessageAsync(sessionId, GetUserId(), request, ct);
-            return Ok(msg);
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (ArgumentException ex) { return BadRequest(ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<ActionResult<ResponseData<ChatMessageDto>>> SendMessage([FromRoute] Guid sessionId, [FromBody] SendChatMessageRequest request, CancellationToken ct)
+        => Success(await service.SendMessageAsync(sessionId, CurrentUserId, request, ct));
 
     [HttpPost("{sessionId:guid}/messages/{messageId:guid}/pin")]
-    public async Task<ActionResult> PinMessage(Guid sessionId, Guid messageId, [FromBody] PinChatMessageRequest request, CancellationToken ct)
-    {
-        try
-        {
-            var dto = await service.SetPinAsync(sessionId, messageId, GetUserId(), request?.Pin ?? true, ct);
-            return Ok(dto);
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (ArgumentException ex) { return BadRequest(ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<ActionResult<ResponseData<ChatMessageDto>>> PinMessage(Guid sessionId, Guid messageId, [FromBody] PinChatMessageRequest request, CancellationToken ct)
+        => Success(await service.SetPinAsync(sessionId, messageId, CurrentUserId, request?.Pin ?? true, ct));
 
     [HttpDelete("{sessionId:guid}/messages/{messageId:guid}")]
-    public async Task<ActionResult> DeleteMessage(Guid sessionId, Guid messageId, CancellationToken ct)
-    {
-        try
-        {
-            var dto = await service.DeleteMessageAsync(sessionId, messageId, GetUserId(), ct);
-            return Ok(dto);
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (ArgumentException ex) { return BadRequest(ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<ActionResult<ResponseData<ChatMessageDto>>> DeleteMessage(Guid sessionId, Guid messageId, CancellationToken ct)
+        => Success(await service.DeleteMessageAsync(sessionId, messageId, CurrentUserId, ct));
 
     [HttpPost("{sessionId:guid}/read")]
-    public async Task<ActionResult> MarkRead([FromRoute] Guid sessionId, [FromBody] MarkChatSessionReadRequest request, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<object>>> MarkRead([FromRoute] Guid sessionId, [FromBody] MarkChatSessionReadRequest request, CancellationToken ct)
     {
-        try
-        {
-            await service.MarkReadAsync(sessionId, GetUserId(), request?.MessageId, ct);
-            return NoContent();
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (InvalidOperationException ex) { return Conflict(ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
+        await service.MarkReadAsync(sessionId, CurrentUserId, request?.MessageId, ct);
+        return Success();
     }
 }

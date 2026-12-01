@@ -2,32 +2,21 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi.Models;
-using System.Linq;
 using System.Text;
-using Teammy.Application.Activity.Services;
-using Microsoft.Extensions.Configuration.Json;
-using Teammy.Application.Auth.Queries;
-using Teammy.Application.Auth.Services;
+using Teammy.Api.Common;
 using Teammy.Api.Hubs;
-using Teammy.Application.Chat.Services;
-using Teammy.Application.Groups.Services;
-using Teammy.Application.Posts.Services;
-using Teammy.Application.Invitations.Services;
+using Teammy.Application;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure;
-using Teammy.Application.Feedback.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Render's free tier limits inotify watchers; disable config file hot reload to avoid hitting the limit.
-foreach (var jsonSource in builder.Configuration.Sources.OfType<JsonConfigurationSource>())
-    jsonSource.ReloadOnChange = false;
-
 builder.Services.AddControllers();
+builder.Services.AddApiResponses();
 builder.Services.AddMemoryCache();
 builder.Services.Configure<FormOptions>(options =>
 {
-    options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; // 2 GB limit for uploads
+    options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; // Giới hạn tệp gửi lên là 2 GB
     options.ValueLengthLimit = int.MaxValue;
     options.MemoryBufferThreshold = int.MaxValue;
 });
@@ -70,35 +59,19 @@ builder.Services.AddCors(options =>
 });
 });
 
-// Application services
-builder.Services.AddScoped<ActivityLogService>();
-builder.Services.AddScoped<AuthenticationService>();
-builder.Services.AddScoped<CurrentUserQueryService>();
-builder.Services.AddScoped<GroupService>();
-builder.Services.AddScoped<RecruitmentPostService>();
-builder.Services.AddScoped<ProfilePostService>();
-builder.Services.AddScoped<InvitationService>();
-builder.Services.AddScoped<GroupChatService>();
-builder.Services.AddScoped<ChatConversationService>();
-builder.Services.AddScoped<ChatSessionMessageService>();
+// Service của tầng Application
+builder.Services.AddApplication();
+
+// Gửi thông báo thời gian thực qua SignalR
 builder.Services.AddScoped<IGroupChatNotifier, GroupChatNotifier>();
 builder.Services.AddScoped<IInvitationNotifier, InvitationNotifier>();
 builder.Services.AddScoped<IAnnouncementNotifier, AnnouncementNotifier>();
 builder.Services.AddScoped<IActivityLogNotifier, ActivityLogNotifier>();
 builder.Services.AddScoped<IGroupStatusNotifier, GroupStatusNotifier>();
-builder.Services.AddScoped<MentorFeedbackService>();
-builder.Services.AddSingleton<IAppUrlProvider, Teammy.Api.App.AppUrlProvider>();
 builder.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
 
-// Infrastructure (DbContext, Auth services, Repositories)
+// Tầng Infrastructure (DbContext, xác thực, repository)
 builder.Services.AddInfrastructure(builder.Configuration);
-
-// Startup diagnostics for AI gateway wiring
-builder.Logging.AddFilter("Teammy.Infrastructure.Ai", Microsoft.Extensions.Logging.LogLevel.Information);
-Console.WriteLine($"[Startup] ASPNETCORE_ENVIRONMENT={builder.Environment.EnvironmentName}");
-Console.WriteLine($"[Startup] AI_GATEWAY_BASE_URL={builder.Configuration["AI_GATEWAY_BASE_URL"]}");
-Console.WriteLine($"[Startup] AI_GATEWAY_API_KEY={(string.IsNullOrWhiteSpace(builder.Configuration["AI_GATEWAY_API_KEY"]) ? "<empty>" : "<set>")}");
-Console.WriteLine($"[Startup] Ai:IndexOutboxWorker:Active={builder.Configuration["Ai:IndexOutboxWorker:Active"] ?? "<null>"}");
 
 // JWT
 var key = builder.Configuration["Auth:Jwt:Key"]!;
@@ -117,7 +90,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key))
         };
-           o.Events = new JwtBearerEvents
+        o.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
@@ -133,10 +106,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 return Task.CompletedTask;
             }
         };
+        o.Events.UseResponseData();
     });
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// Chỉ ở môi trường phát triển: tạo học kỳ và tài khoản mẫu khi database đã có bảng.
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<Teammy.Infrastructure.Persistence.DevelopmentSeeder>().SeedAsync();
+}
+
+app.UseApiResponses();
 app.UseSwagger(); app.UseSwaggerUI();
 app.UseHttpsRedirection();
 app.UseCors("TeammyPolicy");
