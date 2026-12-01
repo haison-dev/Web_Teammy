@@ -1,16 +1,16 @@
 import React, { useState } from "react";
 import { Layout, Menu, Button, Tooltip } from "antd";
 import { Link, useLocation } from "react-router-dom";
-import { getRoleMenus } from "../../consts/roleMenus.jsx";
-import { LogoutOutlined } from "@ant-design/icons";
-import { useLanguage } from "../../context/LanguageContext";
-import { getTranslation } from "../../translations";
+import { getRoleMenus } from "./roleMenus";
+import { getTranslation } from "@/shared/i18n/translations";
+import { useLanguageStore } from "@/shared/stores/languageStore";
+import { LogOutIcon } from "lucide-react";
 
 const { Sider } = Layout;
 
-const Sidebar = ({ role, collapsed: collapsedProp, onToggle, onLogout }) => {
+const DashboardSidebar = ({ role, collapsed: collapsedProp, onToggle, onLogout }) => {
   const location = useLocation();
-  const { language } = useLanguage();
+  const language = useLanguageStore((state) => state.language);
   const menus = getRoleMenus(role, language);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -67,7 +67,7 @@ const Sidebar = ({ role, collapsed: collapsedProp, onToggle, onLogout }) => {
         >
           <Button
             type="text"
-            icon={<LogoutOutlined style={{ color: "red" }} />}
+            icon={<LogOutIcon size="1em" style={{ color: "red" }} />}
             onClick={onLogout}
             className={`flex items-center justify-center ${
               !isCollapsed ? "w-[200px]" : "w-full"
@@ -85,4 +85,4 @@ const Sidebar = ({ role, collapsed: collapsedProp, onToggle, onLogout }) => {
   );
 };
 
-export default Sidebar;
+export default DashboardSidebar;

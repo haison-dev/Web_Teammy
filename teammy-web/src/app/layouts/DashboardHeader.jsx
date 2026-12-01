@@ -1,36 +1,37 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Layout, Avatar } from "antd";
 import {
-  BellOutlined,
-  UserOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-} from "@ant-design/icons";
-import { Globe } from "lucide-react";
-import { useLanguage } from "../../context/LanguageContext";
-import { AuthService } from "../../services/auth.service";
-import { useAuth } from "../../context/AuthContext";
-import { subscribeGroupStatus } from "../../services/groupStatusHub";
-import NotificationDrawer from "../../components/common/NotificationDrawer";
-import { GroupService } from "../../services/group.service";
+  Globe,
+  BellIcon,
+  UserIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+} from "lucide-react";
+import NotificationDrawer from "./NotificationDrawer";
+import { authApi } from "@/features/auth/api/authApi";
+import { groupApi } from "@/features/groups/api/groupApi";
+import { useAuthStore } from "@/features/auth/store/authStore";
+import { useLanguageStore } from "@/shared/stores/languageStore";
+import { realtimeClient } from "@/shared/realtime/realtimeClient";
 
 const { Header } = Layout;
 
-const HeaderBar = ({ collapsed, onToggle }) => {
-  const { language, toggleLanguage } = useLanguage();
+const DashboardHeader = ({ collapsed, onToggle }) => {
+  const language = useLanguageStore((state) => state.language);
+  const toggleLanguage = useLanguageStore((state) => state.toggleLanguage);
   const [avatarUrl, setAvatarUrl] = useState(null);
   // Unread bell badge for realtime group close events (mentor view)
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [groupNameMap, setGroupNameMap] = useState({});
+  const [, setGroupNameMap] = useState({});
   const groupNameRef = useRef({});
-  const { role } = useAuth();
+  const role = useAuthStore((state) => state.role);
 
   useEffect(() => {
     const fetchUserData = async () => {
       try {
-        const response = await AuthService.me();
+        const response = await authApi.getMe();
         if (response?.data?.avatarUrl) {
           setAvatarUrl(response.data.avatarUrl);
         }
@@ -68,7 +69,7 @@ const HeaderBar = ({ collapsed, onToggle }) => {
       const fetchGroupName = async (gid) => {
         if (groupNameRef.current[gid]) return groupNameRef.current[gid];
         try {
-          const res = await GroupService.getGroupDetail(gid);
+          const res = await groupApi.getById(gid);
           const name =
             res?.data?.name ||
             res?.data?.title ||
@@ -120,7 +121,7 @@ const HeaderBar = ({ collapsed, onToggle }) => {
       })();
     };
 
-    const unsubscribe = subscribeGroupStatus(handler);
+    const unsubscribe = realtimeClient.on("GroupStatusChanged", handler);
     return () => unsubscribe();
   }, [role]);
 
@@ -141,7 +142,7 @@ const HeaderBar = ({ collapsed, onToggle }) => {
           className="text-gray-600 hover:text-blue-600 transition"
           aria-label="Toggle sidebar"
         >
-          {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          {collapsed ? <PanelLeftOpenIcon size="1em" /> : <PanelLeftCloseIcon size="1em" />}
         </button>
       </div>
 
@@ -168,14 +169,14 @@ const HeaderBar = ({ collapsed, onToggle }) => {
             setUnreadCount(0);
           }}
         >
-          <BellOutlined className="text-gray-500 text-lg hover:text-blue-600 transition" />
+          <BellIcon size="1em" className="text-gray-500 text-lg hover:text-blue-600 transition" />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[11px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center">
               {unreadCount}
             </span>
           )}
         </button>
-        <Avatar size="medium" icon={<UserOutlined />} src={avatarUrl} />
+        <Avatar size="medium" icon={<UserIcon size="1em" />} src={avatarUrl} />
       </div>
 
       <NotificationDrawer
@@ -187,4 +188,4 @@ const HeaderBar = ({ collapsed, onToggle }) => {
   );
 };
 
-export default HeaderBar;
+export default DashboardHeader;

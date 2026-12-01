@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Icon cỡ 1em đứng cùng dòng với chữ. Đặt ở layer base để class của Tailwind vẫn ghi đè được. */
+@layer base {
+  svg.lucide[width="1em"] {
+    display: inline-block;
+    vertical-align: -0.125em;
+  }
+}
+
 /* Inter Font Family */
 * {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
