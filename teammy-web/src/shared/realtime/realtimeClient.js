@@ -1,0 +1,180 @@
+import * as signalR from "@microsoft/signalr";
+import { API_ORIGIN } from "@/shared/config/env";
+import logger from "@/shared/utils/logger";
+
+/** Các sự kiện hub gửi xuống. Tên phải khớp chính xác với backend. */
+export const REALTIME_EVENTS = Object.freeze([
+  "ReceiveMessage",
+  "SessionPresenceChanged",
+  "PresenceChanged",
+  "TypingSession",
+  "InvitationCreated",
+  "InvitationStatusChanged",
+  "PendingUpdated",
+  "GroupStatusChanged",
+]);
+
+/** Một kết nối SignalR dùng chung cho chat, lời mời và trạng thái nhóm. */
+class RealtimeClient {
+  connection = null;
+  startPromise = null;
+  currentSessionId = null;
+  retryTimer = null;
+  connected = false;
+  statusListeners = new Set();
+  getToken = () => null;
+  listeners = new Map(REALTIME_EVENTS.map((event) => [event, new Set()]));
+
+  configure({ getToken }) {
+    this.getToken = getToken;
+  }
+
+  // Nhiều nơi gọi cùng lúc phải dùng chung một lần kết nối.
+  start() {
+    if (!this.startPromise) {
+      this.startPromise = this.connect().catch((error) => {
+        this.startPromise = null;
+        this.connection = null;
+        throw error;
+      });
+    }
+    return this.startPromise;
+  }
+
+  async connect() {
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(`${API_ORIGIN}/groupChatHub`, {
+        accessTokenFactory: () => this.getToken() || "",
+      })
+      .withAutomaticReconnect([0, 0, 3000, 5000, 10000, 30000])
+      .configureLogging(signalR.LogLevel.Warning)
+      .build();
+
+    this.listeners.forEach((callbacks, event) => {
+      connection.on(event, (payload) => this.emit(event, callbacks, payload));
+    });
+
+    connection.onreconnecting(() => this.setConnected(false));
+    connection.onreconnected(() => this.setConnected(true));
+    connection.onclose(() => this.handleClose(connection));
+
+    this.connection = connection;
+    await connection.start();
+    this.setConnected(true);
+    return connection;
+  }
+
+  // Hết số lần tự kết nối lại mà vẫn đang đăng nhập thì thử kết nối mới.
+  handleClose(connection) {
+    if (this.connection !== connection) return;
+    this.connection = null;
+    this.startPromise = null;
+    this.setConnected(false);
+    this.retryTimer = setTimeout(() => {
+      this.start().catch((error) => logger.warn("Không kết nối lại được realtime", error));
+    }, 5000);
+  }
+
+  setConnected(connected) {
+    if (this.connected === connected) return;
+    this.connected = connected;
+    this.statusListeners.forEach((listener) => listener());
+  }
+
+  // Hai hàm dưới là mũi tên để truyền thẳng vào useSyncExternalStore.
+  subscribeStatus = (listener) => {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  };
+
+  isConnected = () => this.connected;
+
+  emit(event, callbacks, payload) {
+    callbacks.forEach((callback) => {
+      try {
+        callback(payload);
+      } catch (error) {
+        logger.error(`Lỗi khi xử lý sự kiện ${event}`, error);
+      }
+    });
+  }
+
+  async stop() {
+    const { connection } = this;
+    clearTimeout(this.retryTimer);
+    this.setConnected(false);
+    this.connection = null;
+    this.startPromise = null;
+    this.currentSessionId = null;
+    if (!connection) return;
+    try {
+      await connection.stop();
+    } catch (error) {
+      logger.warn("Không đóng được kết nối realtime", error);
+    }
+  }
+
+  /** Đăng ký nhận sự kiện. Trả về hàm hủy đăng ký. */
+  on(event, callback) {
+    const callbacks = this.listeners.get(event);
+    if (!callbacks) {
+      logger.warn(`Sự kiện realtime không được hỗ trợ: ${event}`);
+      return () => {};
+    }
+    callbacks.add(callback);
+    return () => callbacks.delete(callback);
+  }
+
+  // Hub ném HubException khi không có quyền hoặc id sai, nên mọi lời gọi đều phải bắt lỗi.
+  async invoke(method, ...args) {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    try {
+      await this.connection.invoke(method, ...args);
+    } catch (error) {
+      logger.warn(`Gọi ${method} thất bại`, error);
+    }
+  }
+
+  async join(method, id) {
+    try {
+      await this.start();
+    } catch (error) {
+      logger.warn("Không kết nối được realtime", error);
+      return;
+    }
+    await this.invoke(method, id);
+  }
+
+  async joinSession(sessionId) {
+    if (!sessionId) return;
+    if (this.currentSessionId && this.currentSessionId !== sessionId) {
+      await this.leaveSession(this.currentSessionId);
+    }
+    this.currentSessionId = sessionId;
+    await this.join("JoinSession", sessionId);
+  }
+
+  async leaveSession(sessionId) {
+    if (!sessionId) return;
+    if (this.currentSessionId === sessionId) this.currentSessionId = null;
+    await this.invoke("LeaveSession", sessionId);
+  }
+
+  async joinGroup(groupId) {
+    if (groupId) await this.join("JoinGroup", groupId);
+  }
+
+  async leaveGroup(groupId) {
+    if (groupId) await this.invoke("LeaveGroup", groupId);
+  }
+
+  async typing(groupId, isTyping = false) {
+    if (groupId) await this.invoke("Typing", groupId, isTyping);
+  }
+
+  async typingSession(sessionId, isTyping = false) {
+    if (sessionId) await this.invoke("TypingSession", sessionId, isTyping);
+  }
+}
+
+export const realtimeClient = new RealtimeClient();
