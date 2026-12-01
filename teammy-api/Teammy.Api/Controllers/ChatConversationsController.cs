@@ -1,49 +1,34 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
+using Teammy.Api.Common;
 using Teammy.Application.Chat.Dtos;
 using Teammy.Application.Chat.Services;
+using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Controllers;
 
-[ApiController]
 [Route("api/chat/conversations")]
 [Authorize]
-public sealed class ChatConversationsController(ChatConversationService service) : ControllerBase
+public sealed class ChatConversationsController(IChatConversationService service) : BaseApiController
 {
-    private Guid GetUserId()
-    {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(sub, out var userId)) throw new UnauthorizedAccessException("Invalid token");
-        return userId;
-    }
-
     [HttpGet]
-    public Task<IReadOnlyList<ConversationSummaryDto>> List(CancellationToken ct)
-        => service.ListMyConversationsAsync(GetUserId(), ct);
+    public async Task<ActionResult<ResponseData<IReadOnlyList<ConversationSummaryDto>>>> List(CancellationToken ct)
+        => Success(await service.ListMyConversationsAsync(CurrentUserId, ct));
 
     [HttpPost]
-    public async Task<ActionResult> Create([FromBody] CreateDirectConversationRequest request, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<ChatSessionRefDto>>> Create([FromBody] CreateDirectConversationRequest request, CancellationToken ct)
     {
-        if (request is null || request.UserId == Guid.Empty)
-            return BadRequest("userId is required");
-        try
-        {
-            var sessionId = await service.CreateDirectConversationAsync(GetUserId(), request.UserId, ct);
-            return Ok(new { sessionId });
-        }
-        catch (ArgumentException ex) { return BadRequest(ex.Message); }
+        if (request.UserId == Guid.Empty)
+            throw new BadRequestException("Vui lòng cung cấp userId.");
+
+        var sessionId = await service.CreateDirectConversationAsync(CurrentUserId, request.UserId, ct);
+        return Success(new ChatSessionRefDto(sessionId));
     }
 
     [HttpPost("{sessionId:guid}/pin")]
-    public async Task<ActionResult> Pin([FromRoute] Guid sessionId, [FromBody] PinChatSessionRequest request, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<object>>> Pin([FromRoute] Guid sessionId, [FromBody] PinChatSessionRequest request, CancellationToken ct)
     {
-        try
-        {
-            await service.SetPinAsync(sessionId, GetUserId(), request?.Pin ?? true, ct);
-            return NoContent();
-        }
-        catch (UnauthorizedAccessException ex) { return StatusCode(403, ex.Message); }
-        catch (KeyNotFoundException) { return NotFound(); }
+        await service.SetPinAsync(sessionId, CurrentUserId, request?.Pin ?? true, ct);
+        return Success();
     }
 }

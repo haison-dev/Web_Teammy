@@ -1,137 +1,94 @@
-# TEAMMY API — Student Project Group Formation & Management
+# TEAMMY API
 
-TEAMMY is a backend API that helps universities manage **student project groups** for coursework/capstone:
-- Students can **create/join groups**, post recruitment, apply to teams.
-- Mentors/Admins can **monitor progress** and **evaluate** groups.
-- Teams get **Kanban boards**, **tasks**, **chat**, and file attachments.
-- Enforced **business rule**: *one student can belong to at most one group per term*.
+Backend for managing student project groups: forming groups, recruitment posts and invitations,
+topics and mentors, Kanban boards and backlog, chat (SignalR), announcements, feedback and reports.
 
-This repository implements the API using **.NET 8**, **Clean Architecture** (Domain–Application–Infrastructure–API), and **PostgreSQL**. Authentication defaults to **Google Sign-In (OpenID Connect)**; the frontend consumes JWTs issued by the API.
+## Stack
 
----
+- .NET 8, ASP.NET Core, SignalR
+- EF Core 8 with SQL Server (LocalDB for development)
+- Email and password sign-in, JWT bearer tokens
 
-## Project Goals
+## Conventions
 
-1. **Fair & Transparent Grouping**
-   - Guarantee one-member-one-group-per-term at the **database** level.
-   - Clear recruiting flow: recruitment posts, invitations, applications.
+Read [docs/QUY_CHUAN_BACKEND.md](docs/QUY_CHUAN_BACKEND.md) (Vietnamese) before changing the backend. It covers the
+architecture, the `ResponseData<T>` contract, error handling and the rule that error messages and comments
+are written in Vietnamese.
 
-2. **Productivity for Teams**
-   - Board/Column model for customizable workflows (Kanban).
-   - Tasks with assignees, labels, comments, attachments.
-   - Real-time updates and notifications (design-ready).
+## Layout
 
-3. **Mentorship & Evaluation**
-   - Mentor/admin evaluations with rubric JSON and scores per milestone.
-   - Reporting hooks (export/analytics) and non-screen batch jobs.
+| Project                 | Contents                                                |
+| ----------------------- | ------------------------------------------------------- |
+| `Teammy.Domain`         | Domain entities                                         |
+| `Teammy.Application`    | Use cases, DTOs, interfaces                             |
+| `Teammy.Infrastructure` | EF Core model and migrations, repositories, auth, Excel |
+| `Teammy.Api`            | Controllers, SignalR hubs, startup                      |
 
-4. **Security & Reliability**
-   - Google SSO by default; domain allow-list.
-   - Measurable non-functional targets (availability, performance).
-   - Backups & migrations; observability hooks.
+## Run locally
 
----
+Requirements: .NET SDK 8 or newer, and SQL Server LocalDB. If only a newer .NET runtime is installed,
+set `DOTNET_ROLL_FORWARD=Major` before using the EF tool.
 
-## High-Level Architecture
+Run these from the `teammy-api` folder:
 
-```
-Teammy/
-├─ src/
-│  ├─ Teammy.Domain/               # Entities, Value Objects, domain events
-│  ├─ Teammy.Application/          # Use cases (CQRS), DTOs, validation
-│  ├─ Teammy.Infrastructure/       # EF Core (PostgreSQL), OAuth/JWT, external services
-│  └─ Teammy.Api/                  # Presentation (Controllers/Minimal APIs), DI, Swagger
+```powershell
+sqllocaldb start MSSQLLocalDB
+dotnet tool restore
+dotnet ef database update --project Teammy.Infrastructure --startup-project Teammy.Api
+dotnet run --project Teammy.Api --launch-profile http
 ```
 
-**Key Technology**
-- .NET 8, ASP.NET Core
-- PostgreSQL 14+ (EF Core provider: Npgsql)
-- Google OpenID Connect (id_token verification) → JWT for FE
-- Optional: Redis (cache/queues), SignalR (real-time), object storage (files)
+Swagger UI: <http://localhost:5126/swagger>
 
----
+The database is named `Teammy`. To browse it in SSMS, connect to `(localdb)\MSSQLLocalDB`
+with Windows Authentication.
 
-## Core Business Rules (Summary)
+### Using a SQL Server login
 
-- **One user–one group per term** (active statuses: `pending`, `member`, `leader`). Enforced via **partial unique index** on `(user_id, term_id)`.
-- A group has **exactly one leader** at a time.
-- Recruitment post, invitations, applications are **scoped to a term**.
-- Default auth is **Google**; only **verified** emails (optionally allow-listed by domain) can sign in.
+By default the API connects with Windows Authentication. To use a SQL login instead, keep its password
+out of source control by storing the connection string in user secrets, which override
+`appsettings.Development.json`:
 
----
+```powershell
+dotnet user-secrets set "ConnectionStrings:Default" "Server=(localdb)\MSSQLLocalDB;Database=Teammy;User Id=teammy;Password=<password>;TrustServerCertificate=True" --project Teammy.Api
+```
 
-## Run Locally (Development)
+The login needs the `db_owner` role on the `Teammy` database to apply migrations.
 
-> This is a high-level guide. Commands/scripts may vary based on how your solution is organized.
+## Database changes
 
-1. **Requirements**
-   - .NET 8 SDK
-   - PostgreSQL 14+ (create an empty DB, e.g., `teammy`)
-   - `dotnet-ef`: `dotnet tool update --global dotnet-ef`
+The EF Core model is the source of truth for the schema. After changing it:
 
-2. **Configuration**
-   - Set a connection string in `appsettings.Development.json` (in `Teammy.Api`):
-     ```json
-     {
-       "ConnectionStrings": {
-         "Default": "Host=localhost;Database=teammy;Username=postgres;Password=postgres"
-       },
-       "Jwt": {
-         "Issuer": "teammy-api",
-         "Audience": "teammy-client",
-         "Key": "dev-only-change-me-please-very-long-secret"
-       },
-       "Auth": {
-         "GoogleAllowedDomains": [ "student.university.edu" ]
-       }
-     }
-     ```
+```powershell
+dotnet ef migrations add <Name> --project Teammy.Infrastructure --startup-project Teammy.Api --output-dir Persistence/Migrations
+```
 
-3. **Database**
-   - _Code-first path_: run EF migrations (if the repo includes them):
-     ```bash
-     dotnet ef database update --project src/Teammy.Infrastructure --startup-project src/Teammy.Api
-     ```
-   - _DB-first path_: scaffold entities from an existing database:
-     ```bash
-     dotnet ef dbcontext scaffold "Host=localhost;Database=teammy;Username=postgres;Password=postgres"        Npgsql.EntityFrameworkCore.PostgreSQL        --project src/Teammy.Infrastructure        --startup-project src/Teammy.Api        --context TeammyDbContext        --context-dir Persistence        --output-dir Persistence/Models        --schema teammy        --data-annotations        --no-onconfiguring
-     ```
+Views, triggers and reference data (roles, majors, positions) live in the
+`ViewsTriggersAndReferenceData` migration.
 
-4. **Run API**
-   ```bash
-   dotnet run --project src/Teammy.Api
-   ```
-   - Swagger UI available at `https://localhost:xxxx/swagger`
+## Sign-in
 
----
+In the `Development` environment the API creates an active semester and the accounts listed under
+`Seed:Accounts` in `appsettings.Development.json`, one per role (admin, moderator, mentor, student).
+These passwords are for local use only.
 
-## Authentication Flow (Default)
+| Endpoint                                | Purpose                                 |
+| --------------------------------------- | --------------------------------------- |
+| `POST /api/auth/login`                  | `{ "email", "password" }`; JWT in `data.accessToken` |
+| `PUT /api/auth/me/password`             | Change your own password                |
+| `PUT /api/auth/users/{userId}/password` | Admin sets a user's password            |
 
-- Frontend obtains **Google ID Token** (One Tap / button).
-- API verifies `id_token` (issuer, audience, signature, expiration).
-- If `oauth_accounts(provider='google', provider_uid=sub)` exists → log in user.
-- Else if `email_verified` and `users.email` exists → **link** OAuth to existing user.
-- Else create a new user (role = `student`), link OAuth account.
-- API returns **JWT** to the frontend. Admin/mentor roles are assigned by admins.
+Users created by an admin or imported from Excel have no password. They cannot sign in until an admin
+sets one.
 
----
+## Configuration
 
-## Non-Functional Targets (Snapshot)
+| Key                         | Purpose                            |
+| --------------------------- | ---------------------------------- |
+| `ConnectionStrings:Default` | SQL Server connection string       |
+| `Auth:Jwt:Key`              | Token signing key                  |
+| `Seed:Accounts`             | Development sign-in accounts       |
 
-- Availability ≥ **99.5%** monthly (maintenance ≤ 2h/month).
-- Auth callback ≤ **1.2s** (95p). Board load (≤500 tasks) ≤ **2.0s**.
-- Backups: nightly full + 15-min WAL; **RPO ≤ 15m**, **RTO ≤ 2h**.
-- Security: TLS 1.2+, domain allow-list, OWASP Top 10 mitigations.
-
----
-
-## Environments & Secrets
-
-- Keep secrets in environment variables or a secret manager (Azure/GCP/AWS/Vault).
-- Do **not** commit secrets. Local development can use `dotnet user-secrets` or `.env` kept out of VCS.
-
----
-
-## License
-
-Internal academic project material for the TEAMMY system. Update this section as needed for your distribution model.
+Outside local development, supply the connection string and a new JWT key through environment variables
+(`ConnectionStrings__Default`, `Auth__Jwt__Key`). The key in `appsettings.json` is a placeholder and is
+public.

@@ -1,5 +1,3 @@
-using System;
-
 namespace Teammy.Application.Users.Dtos;
 
 public sealed record AdminCreateUserRequest(

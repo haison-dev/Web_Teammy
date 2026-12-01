@@ -1,7 +1,3 @@
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace Teammy.Application.Common.Interfaces;
 
 public interface ISkillDictionaryWriteRepository

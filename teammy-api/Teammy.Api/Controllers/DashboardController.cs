@@ -1,22 +1,21 @@
-using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Teammy.Application.Common.Interfaces;
+using Teammy.Api.Common;
 using Teammy.Application.Dashboard.Dtos;
+using Teammy.Application.Dashboard.Services;
 
 namespace Teammy.Api.Controllers;
 
-[ApiController]
 [Route("api/dashboard")]
 [Authorize]
-public sealed class DashboardController(IDashboardReadOnlyQueries queries) : ControllerBase
+public sealed class DashboardController(IDashboardService service) : BaseApiController
 {
     [HttpGet]
-    public Task<DashboardStatsDto> Get([FromQuery] Guid? semesterId, CancellationToken ct)
-        => queries.GetStatsAsync(semesterId, ct);
+    public async Task<ActionResult<ResponseData<DashboardStatsDto>>> Get([FromQuery] Guid? semesterId, CancellationToken ct)
+        => Success(await service.GetStatsAsync(semesterId, ct));
 
     [HttpGet("moderator")]
     [Authorize(Roles = "moderator")]
-    public Task<ModeratorDashboardStatsDto> GetModerator([FromQuery] Guid? semesterId, CancellationToken ct)
-        => queries.GetModeratorStatsAsync(semesterId, ct);
+    public async Task<ActionResult<ResponseData<ModeratorDashboardStatsDto>>> GetModerator([FromQuery] Guid? semesterId, CancellationToken ct)
+        => Success(await service.GetModeratorStatsAsync(semesterId, ct));
 }

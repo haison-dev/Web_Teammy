@@ -1,6 +1,6 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -53,7 +53,7 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
     public async Task UpdatePostAsync(Guid postId, string? title, string? description, string? positionNeeded, string? status, string? requiredSkillsJson, DateTime? applicationDeadline, CancellationToken ct)
     {
         var post = await db.recruitment_posts.FirstOrDefaultAsync(x => x.post_id == postId, ct)
-            ?? throw new KeyNotFoundException("Post not found");
+            ?? throw new NotFoundException("Không tìm thấy bài đăng.");
         if (title is not null) post.title = title;
         if (description is not null) post.description = description;
         if (positionNeeded is not null) post.position_needed = positionNeeded;
@@ -67,7 +67,7 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
     public async Task DeletePostAsync(Guid postId, CancellationToken ct)
     {
         var post = await db.recruitment_posts.FirstOrDefaultAsync(x => x.post_id == postId, ct)
-            ?? throw new KeyNotFoundException("Post not found");
+            ?? throw new NotFoundException("Không tìm thấy bài đăng.");
         db.recruitment_posts.Remove(post);
         await db.SaveChangesAsync(ct);
     }
@@ -91,7 +91,7 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
     public async Task UpdateApplicationStatusAsync(Guid applicationId, string newStatus, CancellationToken ct)
     {
         var c = await db.candidates.FirstOrDefaultAsync(x => x.candidate_id == applicationId, ct)
-            ?? throw new KeyNotFoundException("Application not found");
+            ?? throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
         c.status = newStatus;
         c.updated_at = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
@@ -100,7 +100,7 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
     public async Task ReactivateApplicationAsync(Guid applicationId, string? message, CancellationToken ct)
     {
         var c = await db.candidates.FirstOrDefaultAsync(x => x.candidate_id == applicationId, ct)
-            ?? throw new KeyNotFoundException("Application not found");
+            ?? throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
         c.status = "pending";
         if (message is not null) c.message = message;
         c.updated_at = DateTime.UtcNow;
@@ -112,22 +112,6 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
         var posts = await db.recruitment_posts.Where(p => p.group_id == groupId && p.status == "open").ToListAsync(ct);
         if (posts.Count == 0) return 0;
         foreach (var p in posts) { p.status = "closed"; p.updated_at = DateTime.UtcNow; }
-        return await db.SaveChangesAsync(ct);
-    }
-
-    public async Task<int> CloseAllOpenPostsExceptAsync(Guid groupId, Guid keepPostId, CancellationToken ct)
-    {
-        var posts = await db.recruitment_posts.Where(p => p.group_id == groupId && p.status == "open" && p.post_id != keepPostId).ToListAsync(ct);
-        if (posts.Count == 0) return 0;
-        foreach (var p in posts) { p.status = "closed"; p.updated_at = DateTime.UtcNow; }
-        return await db.SaveChangesAsync(ct);
-    }
-
-    public async Task<int> SetOpenPostsStatusForGroupAsync(Guid groupId, string newStatus, CancellationToken ct)
-    {
-        var posts = await db.recruitment_posts.Where(p => p.group_id == groupId && p.status == "open").ToListAsync(ct);
-        if (posts.Count == 0) return 0;
-        foreach (var p in posts) { p.status = newStatus; p.updated_at = DateTime.UtcNow; }
         return await db.SaveChangesAsync(ct);
     }
 

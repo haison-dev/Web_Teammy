@@ -6,14 +6,10 @@ public interface IInvitationReadOnlyQueries
 {
     Task<InvitationDetailDto?> GetAsync(Guid invitationId, CancellationToken ct);
     Task<IReadOnlyList<InvitationListItemDto>> ListForUserAsync(Guid userId, string? status, Guid? semesterId, Guid? majorId, CancellationToken ct);
-
-    // Check for duplicate pending invitation for same group + invitee
-    Task<Guid?> FindPendingIdAsync(Guid groupId, Guid inviteeUserId, CancellationToken ct);
-
-    // Check if any invitation exists for (groupId, invitee) and return id + status
+    // Kiểm tra đã có lời mời cho (groupId, người được mời) chưa; trả về id và trạng thái
     Task<(Guid InvitationId, string Status, Guid? TopicId)?> FindAnyAsync(Guid groupId, Guid inviteeUserId, CancellationToken ct);
 
-    // Check if group already has a pending mentor invite (topic)
+    // Kiểm tra nhóm có lời mời mentor (theo đề tài) đang chờ hay không
     Task<Guid?> GetPendingMentorTopicAsync(Guid groupId, CancellationToken ct);
 
     Task<IReadOnlyList<(Guid InvitationId, Guid InviteeUserId, Guid InvitedBy)>> ListPendingMentorInvitesForGroupTopicAsync(

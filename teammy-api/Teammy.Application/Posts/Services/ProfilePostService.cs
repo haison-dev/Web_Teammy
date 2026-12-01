@@ -1,9 +1,6 @@
-using System.Collections.Generic;
-using System.Net;
-using Teammy.Application.Common.Email;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Invitations.Dtos;
-using Teammy.Application.Invitations.Templates;
 using Teammy.Application.Posts.Dtos;
 
 namespace Teammy.Application.Posts.Services;
@@ -14,38 +11,25 @@ public sealed class ProfilePostService(
     IGroupReadOnlyQueries groupQueries,
     IGroupRepository groupRepo,
     IUserReadOnlyQueries userQueries,
-    IEmailSender emailSender,
-    IAppUrlProvider urlProvider,
     IInvitationRepository invitationRepo,
     IInvitationNotifier invitationNotifier,
     IStudentSemesterReadOnlyQueries studentSemesterQueries,
-    ISemesterReadOnlyQueries semesterQueries)
+    ISemesterReadOnlyQueries semesterQueries) : IProfilePostService
 {
-    private readonly IGroupReadOnlyQueries _groupQueries = groupQueries;
-    private readonly IRecruitmentPostReadOnlyQueries _queries = queries;
-    private readonly IUserReadOnlyQueries _userQueries = userQueries;
-    private readonly IEmailSender _emailSender = emailSender;
-    private readonly IAppUrlProvider _urlProvider = urlProvider;
-    private readonly IInvitationRepository _invitationRepo = invitationRepo;
-    private readonly IInvitationNotifier _invitationNotifier = invitationNotifier;
-    private readonly IStudentSemesterReadOnlyQueries _studentSemesters = studentSemesterQueries;
-    private readonly ISemesterReadOnlyQueries _semesterQueries = semesterQueries;
-    private const string AppName = "TEAMMY";
-
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateProfilePostRequest req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Title)) throw new ArgumentException("Title is required");
-        var semesterId = await _studentSemesters.GetCurrentSemesterIdAsync(currentUserId, ct)
-            ?? throw new InvalidOperationException("No current semester");
-        var policy = await _semesterQueries.GetPolicyAsync(semesterId, ct);
+        if (string.IsNullOrWhiteSpace(req.Title)) throw new BadRequestException("Vui lòng nhập tiêu đề.");
+        var semesterId = await studentSemesterQueries.GetCurrentSemesterIdAsync(currentUserId, ct)
+            ?? throw new ConflictException("Bạn chưa thuộc học kỳ hiện tại nào.");
+        var policy = await semesterQueries.GetPolicyAsync(semesterId, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (policy is null || today < policy.TeamSelfSelectStart || today > policy.TeamSelfSelectEnd)
-            throw new InvalidOperationException("Profile-post time is closed");
+            throw new ConflictException("Đã hết thời gian đăng bài hồ sơ.");
         var membership = await groupQueries.CheckUserGroupAsync(currentUserId, semesterId, includePending: false, ct);
         if (membership.HasGroup)
-            throw new InvalidOperationException("Members of groups cannot create profile posts");
-        var userDetail = await _userQueries.GetAdminDetailAsync(currentUserId, ct)
-            ?? throw new InvalidOperationException("User not found");
+            throw new ConflictException("Sinh viên đã có nhóm không được tạo bài hồ sơ.");
+        var userDetail = await userQueries.GetAdminDetailAsync(currentUserId, ct)
+            ?? throw new ConflictException("Không tìm thấy người dùng.");
         var targetMajor = req.MajorId ?? userDetail.MajorId;
 
         return await repo.CreateRecruitmentPostAsync(
@@ -62,26 +46,61 @@ public sealed class ProfilePostService(
             ct);
     }
 
-    public Task<ProfilePostDetailDto?> GetAsync(Guid id, ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => queries.GetProfilePostAsync(id, expand, currentUserId, ct);
+    // Giao diện luôn hiển thị học kỳ, chuyên ngành và tác giả của bài đăng.
+    private const ExpandOptions ViewParts = ExpandOptions.Semester | ExpandOptions.Major | ExpandOptions.User;
 
-    public Task<IReadOnlyList<ProfilePostSummaryDto>> ListAsync(string? skills, Guid? majorId, string? status, ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => queries.ListProfilePostsAsync(skills, majorId, status, expand, currentUserId, ct);
+    public async Task<ProfilePostViewDto> GetAsync(Guid id, Guid? currentUserId, CancellationToken ct)
+    {
+        var d = await queries.GetProfilePostAsync(id, ViewParts, currentUserId, ct)
+            ?? throw new NotFoundException("Không tìm thấy bài hồ sơ.");
+
+        return new ProfilePostViewDto(
+            d.Id, d.Type, d.Status, d.Title, d.Description, d.Skills, d.CreatedAt, d.HasApplied,
+            d.MyApplicationId, d.MyApplicationStatus, d.Semester, d.User, d.Major,
+            await GetAuthorGroupAsync(d.User?.UserId, d.SemesterId, ct));
+    }
+
+    public async Task<IReadOnlyList<ProfilePostViewDto>> ListAsync(string? skills, Guid? majorId, string? status, Guid? currentUserId, CancellationToken ct)
+    {
+        var items = await queries.ListProfilePostsAsync(skills, majorId, status, ViewParts, currentUserId, ct);
+        var views = new List<ProfilePostViewDto>(items.Count);
+        foreach (var d in items)
+        {
+            views.Add(new ProfilePostViewDto(
+                d.Id, d.Type, d.Status, d.Title, d.Description, d.Skills, d.CreatedAt, d.HasApplied,
+                d.MyApplicationId, d.MyApplicationStatus, d.Semester, d.User, d.Major,
+                await GetAuthorGroupAsync(d.User?.UserId, d.SemesterId, ct)));
+        }
+        return views;
+    }
+
+    private async Task<PostUserGroupDto?> GetAuthorGroupAsync(Guid? authorId, Guid semesterId, CancellationToken ct)
+    {
+        if (authorId is not Guid userId)
+            return null;
+
+        var check = await groupQueries.CheckUserGroupAsync(userId, semesterId, includePending: false, ct);
+        if (!check.HasGroup || check.GroupId is not Guid groupId)
+            return null;
+
+        var members = await groupQueries.ListActiveMembersAsync(groupId, ct);
+        return new PostUserGroupDto(groupId, members.Select(m => m.UserId).ToArray());
+    }
 
     public async Task UpdateAsync(Guid profilePostId, Guid currentUserId, UpdateProfilePostRequest req, CancellationToken ct)
     {
         var owner = await queries.GetPostOwnerAsync(profilePostId, ct);
         if (owner == default)
-            throw new KeyNotFoundException("Profile post not found");
+            throw new NotFoundException("Không tìm thấy bài hồ sơ.");
         if (owner.OwnerUserId is null || owner.OwnerUserId.Value != currentUserId)
-            throw new UnauthorizedAccessException("Not your profile post");
+            throw new ForbiddenException("Đây không phải bài hồ sơ của bạn.");
 
         string? status = null;
         if (!string.IsNullOrWhiteSpace(req.Status))
         {
             var normalized = req.Status.Trim().ToLowerInvariant();
             if (normalized is not ("open" or "closed" or "expired"))
-                throw new InvalidOperationException("Invalid status");
+                throw new ConflictException("Trạng thái không hợp lệ.");
             status = normalized;
         }
 
@@ -100,9 +119,9 @@ public sealed class ProfilePostService(
     {
         var owner = await queries.GetPostOwnerAsync(profilePostId, ct);
         if (owner == default)
-            throw new KeyNotFoundException("Profile post not found");
+            throw new NotFoundException("Không tìm thấy bài hồ sơ.");
         if (owner.OwnerUserId is null || owner.OwnerUserId.Value != currentUserId)
-            throw new UnauthorizedAccessException("Not your profile post");
+            throw new ForbiddenException("Đây không phải bài hồ sơ của bạn.");
         await repo.DeletePostAsync(profilePostId, ct);
     }
 
@@ -110,24 +129,24 @@ public sealed class ProfilePostService(
     {
         var owner = await queries.GetPostOwnerAsync(profilePostId, ct);
         if (owner.OwnerUserId is null)
-            throw new InvalidOperationException("Not a profile post");
+            throw new ConflictException("Đây không phải bài hồ sơ.");
 
         if (!string.Equals(owner.Status, "open", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Profile post is not open");
+            throw new ConflictException("Bài hồ sơ không còn mở.");
 
         if (owner.ApplicationDeadline.HasValue && owner.ApplicationDeadline.Value <= DateTime.UtcNow)
         {
             await repo.UpdatePostAsync(profilePostId, null, null, null, "expired", null, null, ct);
-            throw new InvalidOperationException("Profile post expired");
+            throw new ConflictException("Bài hồ sơ đã hết hạn.");
         }
 
         var groupId = await groupQueries.GetLeaderGroupIdAsync(currentUserId, owner.SemesterId, ct)
-            ?? throw new UnauthorizedAccessException("Leader group not found in this semester");
+            ?? throw new ForbiddenException("Bạn không là trưởng nhóm nào trong học kỳ này.");
 
-        var groupDetail = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new KeyNotFoundException("Group not found");
+        var groupDetail = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(groupId, ct);
         if (activeCount >= maxMembers)
-            throw new InvalidOperationException("Group is full");
+            throw new ConflictException("Nhóm đã đủ thành viên.");
 
         var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(
             owner.OwnerUserId.Value,
@@ -135,27 +154,25 @@ public sealed class ProfilePostService(
             ct);
 
         if (hasActive)
-            throw new InvalidOperationException("User already has active/pending membership in this semester");
+            throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
 
-        var ownerDetail = await _userQueries.GetAdminDetailAsync(owner.OwnerUserId.Value, ct)
-            ?? throw new InvalidOperationException("User profile not found");
+        var ownerDetail = await userQueries.GetAdminDetailAsync(owner.OwnerUserId.Value, ct)
+            ?? throw new ConflictException("Không tìm thấy hồ sơ người dùng.");
         var studentMajorId = ownerDetail.MajorId;
         if (groupDetail.MajorId.HasValue)
         {
             if (!studentMajorId.HasValue || studentMajorId.Value != groupDetail.MajorId.Value)
-                throw new InvalidOperationException("major_mismatch");
+                throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
         }
 
         var existing = await queries.FindApplicationByPostAndGroupAsync(profilePostId, groupId, ct);
-        var inviteeEmail = ownerDetail.Email;
         if (existing.HasValue)
         {
             var (applicationId, status) = existing.Value;
             if (string.Equals(status, "pending", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Already Invited!!!");
+                throw new ConflictException($"Nhóm đã gửi lời mời cho bài đăng này.");
 
             await repo.ReactivateApplicationAsync(applicationId, null, ct);
-            await SendProfileInviteEmailAsync(profilePostId, groupId, currentUserId, groupDetail.Name, inviteeEmail, ct);
             await BroadcastProfileInvitationAsync(owner.OwnerUserId.Value, groupId, groupDetail.Name, currentUserId, applicationId, ct);
             return;
         }
@@ -166,7 +183,6 @@ public sealed class ProfilePostService(
             appliedByUserId: currentUserId,
             message: null,
             ct);
-        await SendProfileInviteEmailAsync(profilePostId, groupId, currentUserId, groupDetail.Name, inviteeEmail, ct);
         await BroadcastProfileInvitationAsync(owner.OwnerUserId.Value, groupId, groupDetail.Name, currentUserId, candidateId, ct);
     }
 
@@ -176,100 +192,55 @@ public sealed class ProfilePostService(
     public async Task AcceptInvitationAsync(Guid postId, Guid candidateId, Guid currentUserId, CancellationToken ct)
     {
         var invitation = await queries.GetProfileInvitationAsync(candidateId, currentUserId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
+            ?? throw new NotFoundException("Không tìm thấy lời mời.");
         if (invitation.PostId != postId)
-            throw new UnauthorizedAccessException("Invitation does not belong to this post");
+            throw new ForbiddenException("Lời mời không thuộc bài đăng này.");
         if (!string.Equals(invitation.Status, "pending", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Invitation already handled");
+            throw new ConflictException("Lời mời đã được xử lý.");
 
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(invitation.GroupId, ct);
         if (activeCount >= maxMembers)
-            throw new InvalidOperationException("Group is full");
+            throw new ConflictException("Nhóm đã đủ thành viên.");
 
         var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(currentUserId, invitation.SemesterId, ct);
         if (hasActive)
-            throw new InvalidOperationException("User already has active/pending membership in this semester");
+            throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
 
-        var userDetail = await _userQueries.GetAdminDetailAsync(currentUserId, ct)
-            ?? throw new InvalidOperationException("User profile not found");
+        var userDetail = await userQueries.GetAdminDetailAsync(currentUserId, ct)
+            ?? throw new ConflictException("Không tìm thấy hồ sơ người dùng.");
         var userMajor = userDetail.MajorId;
         if (invitation.GroupMajorId.HasValue)
         {
             if (!userMajor.HasValue || userMajor.Value != invitation.GroupMajorId.Value)
-                throw new InvalidOperationException("major_mismatch");
+                throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
         }
         await groupRepo.AddMembershipAsync(invitation.GroupId, currentUserId, invitation.SemesterId, "member", ct);
         await repo.UpdateApplicationStatusAsync(candidateId, "accepted", ct);
         await repo.RejectPendingProfileInvitationsAsync(currentUserId, invitation.SemesterId, candidateId, ct);
         await repo.DeleteProfilePostsForUserAsync(currentUserId, invitation.SemesterId, ct);
         await repo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, invitation.SemesterId, ct);
-        var revoked = await _invitationRepo.RevokePendingForUserInSemesterAsync(currentUserId, invitation.SemesterId, null, ct);
+        var revoked = await invitationRepo.RevokePendingForUserInSemesterAsync(currentUserId, invitation.SemesterId, null, ct);
         foreach (var (revokedId, revokedGroupId) in revoked)
         {
-            await _invitationNotifier.NotifyInvitationStatusAsync(currentUserId, revokedId, "revoked", ct);
-            await _invitationNotifier.NotifyGroupPendingAsync(revokedGroupId, ct);
+            await invitationNotifier.NotifyInvitationStatusAsync(currentUserId, revokedId, "revoked", ct);
+            await invitationNotifier.NotifyGroupPendingAsync(revokedGroupId, ct);
         }
-        await SendProfileInvitationStatusEmailAsync(invitation, userDetail.DisplayName ?? userDetail.Email ?? "Student", "accepted", ct);
-        await _invitationNotifier.NotifyInvitationStatusAsync(currentUserId, candidateId, "accepted", ct);
-        await _invitationNotifier.NotifyGroupPendingAsync(invitation.GroupId, ct);
+        await invitationNotifier.NotifyInvitationStatusAsync(currentUserId, candidateId, "accepted", ct);
+        await invitationNotifier.NotifyGroupPendingAsync(invitation.GroupId, ct);
     }
 
     public async Task RejectInvitationAsync(Guid postId, Guid candidateId, Guid currentUserId, CancellationToken ct)
     {
         var invitation = await queries.GetProfileInvitationAsync(candidateId, currentUserId, ct)
-            ?? throw new KeyNotFoundException("Invitation not found");
+            ?? throw new NotFoundException("Không tìm thấy lời mời.");
         if (invitation.PostId != postId)
-            throw new UnauthorizedAccessException("Invitation does not belong to this post");
+            throw new ForbiddenException("Lời mời không thuộc bài đăng này.");
         if (!string.Equals(invitation.Status, "pending", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Invitation already handled");
+            throw new ConflictException("Lời mời đã được xử lý.");
 
         await repo.UpdateApplicationStatusAsync(candidateId, "rejected", ct);
-        var userDetail = await _userQueries.GetAdminDetailAsync(currentUserId, ct);
-        var displayName = userDetail?.DisplayName ?? userDetail?.Email ?? "Student";
-        await SendProfileInvitationStatusEmailAsync(invitation, displayName, "rejected", ct);
-        await _invitationNotifier.NotifyInvitationStatusAsync(currentUserId, candidateId, "rejected", ct);
-        await _invitationNotifier.NotifyGroupPendingAsync(invitation.GroupId, ct);
-    }
-
-    private async Task SendProfileInviteEmailAsync(Guid profilePostId, Guid groupId, Guid leaderUserId, string groupName, string? inviteeEmail, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(inviteeEmail)) return;
-        var leader = await _userQueries.GetAdminDetailAsync(leaderUserId, ct);
-        if (leader is null || string.IsNullOrWhiteSpace(leader.Email)) return;
-
-        var profile = await _queries.GetProfilePostAsync(profilePostId, ExpandOptions.None, null, ct);
-        List<(string Label, string Value)>? infoRows = null;
-        if (profile is not null)
-        {
-            infoRows = new List<(string, string)>();
-            if (!string.IsNullOrWhiteSpace(profile.Title))
-                infoRows.Add(("Profile title", profile.Title));
-            if (!string.IsNullOrWhiteSpace(profile.Description))
-                infoRows.Add(("Introduction", profile.Description!));
-            if (!string.IsNullOrWhiteSpace(profile.Skills))
-                infoRows.Add(("Skills", profile.Skills!));
-            if (infoRows.Count == 0) infoRows = null;
-        }
-
-        var actionUrl = _urlProvider.GetProfilePostUrl(profilePostId);
-        var (subject, html) = InvitationEmailTemplate.Build(
-            AppName,
-            leader.DisplayName ?? "Group leader",
-            leader.Email,
-            groupName,
-            actionUrl,
-            logoUrl: null,
-            brandHex: "#F97316",
-            extraInfo: infoRows,
-            extraTitle: "Profile post");
-
-        await _emailSender.SendAsync(
-            inviteeEmail!,
-            subject,
-            html,
-            ct,
-            replyToEmail: leader.Email,
-            fromDisplayName: leader.DisplayName);
+        await invitationNotifier.NotifyInvitationStatusAsync(currentUserId, candidateId, "rejected", ct);
+        await invitationNotifier.NotifyGroupPendingAsync(invitation.GroupId, ct);
     }
 
     private async Task BroadcastProfileInvitationAsync(Guid inviteeUserId, Guid groupId, string groupName, Guid leaderUserId, Guid candidateId, CancellationToken ct)
@@ -285,41 +256,8 @@ public sealed class ProfilePostService(
             null,
             null);
 
-        await _invitationNotifier.NotifyInvitationCreatedAsync(inviteeUserId, dto, ct);
-        await _invitationNotifier.NotifyGroupPendingAsync(groupId, ct);
+        await invitationNotifier.NotifyInvitationCreatedAsync(inviteeUserId, dto, ct);
+        await invitationNotifier.NotifyGroupPendingAsync(groupId, ct);
     }
-
-    private async Task SendProfileInvitationStatusEmailAsync(ProfilePostInvitationDetail invitation, string applicantName, string status, CancellationToken ct)
-    {
-        var leaders = await _groupQueries.ListActiveMembersAsync(invitation.GroupId, ct);
-        var leaderRecipients = leaders
-            .Where(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Email))
-            .ToList();
-        if (leaderRecipients.Count == 0) return;
-
-        var group = await _groupQueries.GetGroupAsync(invitation.GroupId, ct);
-        var groupName = group?.Name ?? "your group";
-        var statusText = status.Equals("accepted", StringComparison.OrdinalIgnoreCase) ? "accepted" : "rejected";
-        var subject = $"{AppName} - {applicantName} {statusText} your invitation";
-        var actionUrl = _urlProvider.GetProfilePostUrl(invitation.PostId);
-        var messageHtml = $@"<p>{WebUtility.HtmlEncode(applicantName)} has <strong>{statusText}</strong> the invitation to join <b>{WebUtility.HtmlEncode(groupName)}</b>.</p>";
-        var html = EmailTemplateBuilder.Build(
-            subject,
-            "Profile invitation update",
-            messageHtml,
-            "View details",
-            actionUrl);
-
-        foreach (var leader in leaderRecipients)
-        {
-            await _emailSender.SendAsync(
-                leader.Email,
-                subject,
-                html,
-                ct,
-                fromDisplayName: groupName);
-        }
-    }
-
 
 }

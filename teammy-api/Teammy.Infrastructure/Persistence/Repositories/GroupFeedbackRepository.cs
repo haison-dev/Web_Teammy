@@ -1,7 +1,7 @@
+using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Feedback.Dtos;
-using Teammy.Infrastructure.Persistence;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -34,7 +34,7 @@ public sealed class GroupFeedbackRepository(AppDbContext db) : IGroupFeedbackRep
     public async Task UpdateAsync(Guid feedbackId, GroupFeedbackUpdateModel model, CancellationToken ct)
     {
         var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
-            ?? throw new KeyNotFoundException("Feedback not found");
+            ?? throw new NotFoundException("Không tìm thấy phản hồi.");
 
         if (model.Category is not null) entity.category = NormalizeOptional(model.Category);
         if (model.Summary is not null) entity.summary = model.Summary;
@@ -50,7 +50,7 @@ public sealed class GroupFeedbackRepository(AppDbContext db) : IGroupFeedbackRep
     public async Task UpdateStatusAsync(Guid feedbackId, string status, Guid? acknowledgedByUserId, string? note, CancellationToken ct)
     {
         var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
-            ?? throw new KeyNotFoundException("Feedback not found");
+            ?? throw new NotFoundException("Không tìm thấy phản hồi.");
 
         entity.status = status;
         entity.acknowledged_by = acknowledgedByUserId;
@@ -64,7 +64,7 @@ public sealed class GroupFeedbackRepository(AppDbContext db) : IGroupFeedbackRep
     public async Task DeleteAsync(Guid feedbackId, CancellationToken ct)
     {
         var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
-            ?? throw new KeyNotFoundException("Feedback not found");
+            ?? throw new NotFoundException("Không tìm thấy phản hồi.");
         db.group_feedbacks.Remove(entity);
         await db.SaveChangesAsync(ct);
     }
