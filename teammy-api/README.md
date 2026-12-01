@@ -34,11 +34,15 @@ Run these from the `teammy-api` folder:
 ```powershell
 sqllocaldb start MSSQLLocalDB
 dotnet tool restore
+# Once per machine: a random JWT signing key of at least 32 bytes, kept out of source control.
+dotnet user-secrets set "Auth:Jwt:Key" "$([Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 })))" --project Teammy.Api
 dotnet ef database update --project Teammy.Infrastructure --startup-project Teammy.Api
 dotnet run --project Teammy.Api --launch-profile http
 ```
 
-Swagger UI: <http://localhost:5126/swagger>
+Swagger UI (Development only): <http://localhost:5126/swagger>
+
+The frontend dev server (`http://localhost:5173`) is allowed by CORS in `appsettings.Development.json`.
 
 The database is named `Teammy`. To browse it in SSMS, connect to `(localdb)\MSSQLLocalDB`
 with Windows Authentication.
@@ -86,9 +90,10 @@ sets one.
 | Key                         | Purpose                            |
 | --------------------------- | ---------------------------------- |
 | `ConnectionStrings:Default` | SQL Server connection string       |
-| `Auth:Jwt:Key`              | Token signing key                  |
+| `Auth:Jwt:Key`              | Token signing key, at least 32 bytes; never in source |
+| `Cors:AllowedOrigins`       | Frontend origins allowed to call the API |
 | `Seed:Accounts`             | Development sign-in accounts       |
 
-Outside local development, supply the connection string and a new JWT key through environment variables
-(`ConnectionStrings__Default`, `Auth__Jwt__Key`). The key in `appsettings.json` is a placeholder and is
-public.
+The API refuses to start without `Auth:Jwt:Key` or `Cors:AllowedOrigins`. Outside local development, supply
+them through environment variables, for example `ConnectionStrings__Default`, `Auth__Jwt__Key` and
+`Cors__AllowedOrigins__0=https://your-frontend.example`.
