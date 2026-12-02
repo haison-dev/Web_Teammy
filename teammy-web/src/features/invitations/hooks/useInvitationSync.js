@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useRef } from "react";
-import { notification } from "antd";
+import { notify } from "@/shared/feedback/feedbackStore";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import logger from "@/shared/utils/logger";
@@ -104,12 +104,11 @@ export const useInvitationSync = () => {
 
     const notice = APPLICATION_NOTICES[payload.status];
     if (notice) {
-      notification[notice.type]({
-        message: t(notice.titleKey) || notice.title,
-        description: notice.describe(payload.postTitle),
-        duration: notice.duration,
-        placement: "topRight",
-      });
+      notify[notice.type](
+        t(notice.titleKey) || notice.title,
+        notice.describe(payload.postTitle),
+        notice.duration ? { duration: notice.duration * 1000 } : undefined,
+      );
     }
   });
 };
