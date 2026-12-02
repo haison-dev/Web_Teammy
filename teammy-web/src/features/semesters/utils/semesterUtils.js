@@ -6,7 +6,7 @@ export const formatSemesterValue = (value) => {
     const season = value.season || value.term || value.name || value.semesterName;
     const year = value.year || value.academicYear;
     if (season && year) return `${season} ${year}`;
-    return season || year || value.semesterCode || value.code || value.semesterId || "";
+    return season || year || value.semesterCode || value.code || value.semesterId || value.id || "";
   }
   return String(value);
 };

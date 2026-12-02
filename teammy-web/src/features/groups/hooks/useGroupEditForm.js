@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { notification } from "antd";
+import { notify } from "@/shared/feedback/feedbackStore";
 import { normalizeSkills } from "@/features/groups/utils/groupUtils";
 import { skillApi } from "@/features/catalog/api/skillApi";
 import { groupApi } from "@/features/groups/api/groupApi";
@@ -93,9 +93,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup })
 
       await groupApi.update(group.id, payload);
 
-      notification.success({
-        message: t("updateSuccess") || "Group updated successfully.",
-      });
+      notify.success(t("updateSuccess") || "Group updated successfully.");
 
       setGroup((prev) =>
         prev
@@ -119,9 +117,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup })
         getErrorMessage(error) || 
         t("error") || 
         "Failed to update group.";
-      notification.info({
-        message: errorMessage,
-      });
+      notify.info(errorMessage);
     } finally {
       setEditSubmitting(false);
     }

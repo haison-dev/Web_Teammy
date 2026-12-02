@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useState } from "react";
-import { notification } from "antd";
+import { notify } from "@/shared/feedback/feedbackStore";
 import dayjs from "dayjs";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -61,9 +61,7 @@ export default function useMilestoneOverdueActions({
   const handleExtendMilestone = useCallback(async (options = {}) => {
     if (!groupId || !milestoneId) return;
     if (!extendDate) {
-      notification.info({
-        message: t("pleaseSelectDate") || "Please select a date.",
-      });
+      notify.info(t("pleaseSelectDate") || "Please select a date.");
       return;
     }
     setExtendLoading(true);
@@ -72,9 +70,7 @@ export default function useMilestoneOverdueActions({
         newTargetDate: dayjs(extendDate).format("YYYY-MM-DD"),
         ...options,
       });
-      notification.success({
-        message: t("updated") || "Updated",
-      });
+      notify.success(t("updated") || "Updated");
       setExtendDate(null);
       if (typeof onExtended === "function") {
         onExtended(extendDate);
@@ -85,13 +81,9 @@ export default function useMilestoneOverdueActions({
       }
       return true;
     } catch (err) {
-      notification.info({
-        message: t("actionFailed") || "Action failed",
-        description:
-          getErrorMessage(err) ||
+      notify.info(t("actionFailed") || "Action failed", getErrorMessage(err) ||
           t("pleaseTryAgain") ||
-          "Please try again.",
-      });
+          "Please try again.");
       return false;
     } finally {
       setExtendLoading(false);
