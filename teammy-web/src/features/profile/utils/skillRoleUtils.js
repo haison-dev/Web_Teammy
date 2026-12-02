@@ -13,7 +13,7 @@ export const ROLE_COLORS = {
 };
 
 export const ROLE_BUTTON_STYLES = {
-  frontend: "bg-blue-600 text-white",
+  frontend: "bg-brand-500 text-white",
   backend: "bg-green-600 text-white",
   mobile: "bg-purple-600 text-white",
   devops: "bg-orange-600 text-white",

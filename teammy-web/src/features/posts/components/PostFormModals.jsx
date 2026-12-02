@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+﻿import { X } from "lucide-react";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/components/Modal";
 import { useRecruitmentPostForm, MIN_REQUIRED_SKILLS } from "@/features/posts/hooks/useRecruitmentPostForm";
 import { useProfilePostForm, useApplyForm } from "@/features/posts/hooks/useProfilePostForms";
@@ -9,10 +9,10 @@ import { ALL_ROLES } from "@/features/profile/utils/skillRoleUtils";
 
 function Field({ label, error, children, hint }) {
   return (
-    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+    <label className="block text-sm font-medium text-ink-soft dark:text-ink-faint">
       {label}
       {children}
-      {hint && !error && <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">{hint}</span>}
+      {hint && !error && <span className="mt-1 block text-xs font-normal text-ink-faint dark:text-ink-faint">{hint}</span>}
       {error && <span className="mt-1 block text-xs font-normal text-rose-600 dark:text-rose-400">{error}</span>}
     </label>
   );
@@ -21,8 +21,8 @@ function Field({ label, error, children, hint }) {
 const chip = (selected) =>
   `rounded-full border px-3 py-1 text-xs font-medium ${
     selected
-      ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-      : "border-slate-300 text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300"
+      ? "border-ink bg-ink text-canvas"
+      : "border-line-strong text-ink-soft hover:border-line-strong dark:text-ink-faint"
   }`;
 
 /** Tạo hoặc sửa bài tuyển thành viên (trưởng nhóm). post có giá trị thì là sửa. */
@@ -51,8 +51,8 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
     >
       <div className="space-y-5">
         {(f.groupName || f.majorName) && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {f.groupName && <span className="font-medium text-slate-800 dark:text-slate-200">{f.groupName}</span>}
+          <p className="text-sm text-ink-faint dark:text-ink-faint">
+            {f.groupName && <span className="font-medium text-ink">{f.groupName}</span>}
             {f.groupName && f.majorName && " · "}
             {f.majorName}
           </p>
@@ -68,7 +68,7 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
 
         <Field label="Vị trí cần tuyển" error={f.form.errors.position_needed}>
           <div className="mt-2 flex flex-wrap gap-2">
-            {f.availablePositions.length === 0 && <span className="text-xs font-normal text-slate-500">Chưa có danh sách vị trí cho chuyên ngành này.</span>}
+            {f.availablePositions.length === 0 && <span className="text-xs font-normal text-ink-faint">Chưa có danh sách vị trí cho chuyên ngành này.</span>}
             {f.availablePositions.map((pos) => {
               const name = pos.positionName ?? pos.name;
               return (
@@ -88,9 +88,9 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
           {f.selectedSkills.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {f.selectedSkills.map((s) => (
-                <span key={s} className="flex items-center gap-1 rounded-full bg-slate-900 py-1 pl-3 pr-1.5 text-xs font-medium text-white dark:bg-white dark:text-slate-900">
+                <span key={s} className="flex items-center gap-1 rounded-full bg-ink py-1 pl-3 pr-1.5 text-xs font-medium text-white dark:bg-surface dark:text-ink">
                   {s}
-                  <button type="button" aria-label={`Bỏ ${s}`} onClick={() => f.removeSkill(s)} className="rounded-full p-0.5 hover:bg-white/20 dark:hover:bg-slate-900/10">
+                  <button type="button" aria-label={`Bỏ ${s}`} onClick={() => f.removeSkill(s)} className="rounded-full p-0.5 hover:bg-white/20">
                     <X size={12} />
                   </button>
                 </span>
@@ -110,7 +110,7 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
                 key={s.token}
                 type="button"
                 onClick={() => f.addSkill(s.token)}
-                className="rounded-full border border-dashed border-slate-300 px-2.5 py-0.5 text-xs text-slate-600 hover:border-slate-500 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:text-white"
+                className="rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-xs text-ink-soft hover:border-line-strong hover:text-ink dark:text-ink-faint"
               >
                 + {s.token}
               </button>
@@ -151,10 +151,10 @@ export function ProfilePostModal({ open, post, currentUserName, onClose, onSaved
         </Field>
         {f.mode === "create" && f.profileSkills.length > 0 && (
           <div>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Kỹ năng (lấy từ hồ sơ)</p>
+            <p className="text-sm font-medium text-ink-soft dark:text-ink-faint">Kỹ năng (lấy từ hồ sơ)</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {f.profileSkills.map((s) => (
-                <span key={s} className="rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
+                <span key={s} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft dark:text-ink-faint">
                   #{s}
                 </span>
               ))}
@@ -189,7 +189,7 @@ export function ApplyModal({ post, loading, onClose, onSubmit }) {
     >
       <div className="space-y-5">
         <div>
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Vị trí ứng tuyển</p>
+          <p className="text-sm font-medium text-ink-soft dark:text-ink-faint">Vị trí ứng tuyển</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {f.positionOptions.map((p) => (
               <button key={p} type="button" className={chip(f.position === p)} onClick={() => f.setPosition(p)}>

@@ -147,10 +147,10 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     try {
       if (selectedMilestone) {
         await milestoneApi.update(groupId, getMilestoneId(selectedMilestone), payload);
-        notify.success("Backlog đã cập nhật");
+        notify.success("Đã cập nhật cột mốc");
       } else {
         await milestoneApi.create(groupId, payload);
-        notify.success("Tạo lúc");
+        notify.success("Đã tạo cột mốc");
       }
       setModalOpen(false);
       setSelectedMilestone(null);
@@ -172,7 +172,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     }
     try {
       await milestoneApi.remove(groupId, id);
-      notify.success("Đã xóa thành công");
+      notify.success("Đã xóa cột mốc");
       fetchMilestones();
     } catch (error) {
       failed(error);
@@ -193,7 +193,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     }
     try {
       await milestoneApi.assignBacklogItems(groupId, assignMilestoneId, assignBacklogIds);
-      notify.success("Backlog đã cập nhật");
+      notify.success("Đã gán mục backlog vào cột mốc");
       setAssignMilestoneId(null);
       setAssignBacklogIds([]);
       fetchMilestones();
@@ -204,11 +204,11 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
 
   const removeItem = async (milestoneId, backlogItemId) => {
     if (!canEdit || !groupId || !milestoneId || !backlogItemId) return;
-    const ok = await confirm({ title: "Xác nhận", content: "Xóa", okText: "Xóa", cancelText: "Hủy" });
+    const ok = await confirm({ title: "Gỡ mục khỏi cột mốc?", content: "Mục backlog vẫn còn trong backlog, chỉ không thuộc cột mốc này nữa.", okText: "Gỡ", cancelText: "Hủy" });
     if (!ok) return;
     try {
       await milestoneApi.removeBacklogItem(groupId, milestoneId, backlogItemId);
-      notify.success("Đã xóa thành công");
+      notify.success("Đã gỡ mục khỏi cột mốc");
       fetchMilestones();
       fetchBacklogOptions();
     } catch (error) {

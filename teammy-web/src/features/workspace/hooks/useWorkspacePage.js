@@ -2,6 +2,9 @@
 import { useLocation, useParams } from "react-router-dom";
 import { PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { groupApi } from "@/features/groups/api/groupApi";
+import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
+import { isGroupClosedStatus } from "@/features/groups/utils/groupStatusUtils";
+import { useAuthStore } from "@/features/auth/store/authStore";
 import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
 import { useTaskListView } from "@/features/workspace/hooks/useTaskListView";
 import { useColumnForm } from "@/features/workspace/hooks/useColumnForm";
@@ -38,9 +41,19 @@ export const useWorkspacePage = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
-  const board = useKanbanBoard(groupId);
+  const userInfo = useAuthStore((state) => state.userInfo);
+  // Thông tin nhóm để biết vai trò (trưởng nhóm hay thành viên) và trạng thái (đã đóng thì chỉ xem).
+  const { group } = useGroupDetail({ groupId, userInfo });
+  const isReadOnly = isGroupClosedStatus(group?.status);
+  const isLeader = Boolean(group?.canEdit);
+
+  const board = useKanbanBoard(groupId, { groupStatus: group?.status });
   const listView = useTaskListView({ groupId, enabled: boardView === "list", board });
-  const columnForm = useColumnForm({ createColumn: board.createColumn, columnCount: Object.keys(board.columnMeta || {}).length });
+  const columnForm = useColumnForm({
+    createColumn: board.createColumn,
+    columnCount: Object.keys(board.columnMeta || {}).length,
+    existingNames: Object.values(board.columnMeta || {}).map((meta) => meta?.title),
+  });
 
   // Chưa có nhóm: lấy nhóm đầu tiên của tôi.
   useEffect(() => {
@@ -121,6 +134,16 @@ export const useWorkspacePage = () => {
 
   return {
     groupId,
+    group,
+    groupStatus: group?.status || "",
+    /** Nhóm đã đóng: không sửa được gì. */
+    isReadOnly,
+    isLeader,
+    /** Chỉ trưởng nhóm được thêm, đổi tên, dời, xóa cột và quản lý cột mốc (backend trả 403 nếu không phải). */
+    canManageStructure: isLeader && !isReadOnly,
+    /** Thành viên được tạo và sửa công việc, backlog. */
+    canEditWork: !isReadOnly,
+    currentUserId: userInfo?.userId,
     // Quay lại trang nhóm đang mở không gian làm việc.
     groupPath: groupId ? `/my-group/${groupId}` : "/my-group",
     activeTab,
