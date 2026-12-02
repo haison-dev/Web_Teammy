@@ -1,43 +1,19 @@
-﻿import React, { useState, useEffect } from "react";
-import HeroSection from "@/features/home/components/HeroSection";
-import FeaturesSection from "@/features/home/components/FeaturesSection";
-import CompleteProfileModal from "@/features/profile/components/CompleteProfileModal";
-import { useAuthStore } from "@/features/auth/store/authStore";
-import { isStaffRole } from "@/features/auth/utils/roleUtils";
+﻿import PagePlaceholder from "@/shared/components/PagePlaceholder";
+import CompleteProfileForm from "@/features/profile/components/CompleteProfileForm";
+import { useHomePage } from "@/features/home/hooks/useHomePage";
 
-const HomePage = () => {
-  const userInfo = useAuthStore((state) => state.userInfo);
-  const updateUserInfo = useAuthStore((state) => state.updateUserInfo);
-  const role = useAuthStore((state) => state.role);
-  const [showCompleteProfile, setShowCompleteProfile] = useState(false);
-
-  useEffect(() => {
-        if (userInfo && userInfo.skillsCompleted === false && !isStaffRole(role)) {
-      setShowCompleteProfile(true);
-    }
-  }, [userInfo, role]);
-
-  const handleProfileComplete = (updatedProfile) => {
-    updateUserInfo({
-      ...updatedProfile,
-      skillsCompleted: true,
-    });
-    setShowCompleteProfile(false);
-  };
-
+// Giao diện tạm. Logic: useHomePage; nội dung giới thiệu cũ nằm trong lịch sử git.
+export default function HomePage() {
+  const page = useHomePage();
   return (
-    <div className="w-full">
-      <HeroSection />
-      <FeaturesSection />
-
-      <CompleteProfileModal
-        isOpen={showCompleteProfile}
-        profileData={userInfo}
-        onComplete={handleProfileComplete}
-        onClose={() => setShowCompleteProfile(false)}
+    <>
+      <PagePlaceholder title="Teammy" hook="useHomePage" data={page} />
+      <CompleteProfileForm
+        open={page.showCompleteProfile}
+        profileData={page.userInfo}
+        onComplete={page.handleProfileComplete}
+        onClose={page.closeCompleteProfile}
       />
-    </div>
+    </>
   );
-};
-
-export default HomePage;
+}

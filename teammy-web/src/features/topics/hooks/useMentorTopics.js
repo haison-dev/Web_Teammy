@@ -3,24 +3,9 @@ import { useTranslation } from "@/shared/hooks/useTranslation";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { majorApi } from "@/features/catalog/api/majorApi";
+import { formatSemesterValue, toOptionArray, uniqueOptions } from "@/features/semesters/utils/semesterUtils";
 
 const CLOSED_DETAIL = { open: false, topic: null, loading: false };
-
-/** Lấy mảng từ nhiều dạng phản hồi (mảng, { data }, { items }). */
-const toArray = (payload) =>
-  Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : payload?.items || [];
-
-const formatSemesterValue = (value) => {
-  if (!value) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "object") {
-    const season = value.season || value.term || value.name || value.semesterName;
-    const year = value.year || value.academicYear;
-    if (season && year) return `${season} ${year}`;
-    return season || year || value.semesterCode || value.code || value.semesterId || "";
-  }
-  return String(value);
-};
 
 /** "open" | "closed" | "block" theo trạng thái thô từ API. */
 const statusKey = (status) => {
@@ -60,7 +45,6 @@ const mapTopic = (topic) => ({
   groups: topic.groups || [],
 });
 
-const uniqueById = (items) => [...new Map(items.map((item) => [String(item.id), item])).values()];
 
 /**
  * Đề tài của mentor: danh sách đề tài mình phụ trách, lọc theo học kỳ/chuyên ngành/trạng thái
@@ -94,12 +78,12 @@ export const useMentorTopics = () => {
       try {
         const [semesterRes, majorRes] = await Promise.all([semesterApi.list(), majorApi.list()]);
         setSemesterOptions(
-          toArray(semesterRes?.data ?? semesterRes)
+          toOptionArray(semesterRes?.data ?? semesterRes)
             .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
             .filter((item) => item.id && item.label),
         );
         setMajorOptions(
-          toArray(majorRes?.data ?? majorRes)
+          toOptionArray(majorRes?.data ?? majorRes)
             .map((item) => ({ id: item.id || item.majorId || item._id, label: item.name || item.title || item.majorName || "" }))
             .filter((item) => item.id && item.label),
         );
@@ -114,12 +98,12 @@ export const useMentorTopics = () => {
 
   const mappedTopics = useMemo(() => topics.map(mapTopic), [topics]);
 
-  const derivedSemesterOptions = uniqueById(
+  const derivedSemesterOptions = uniqueOptions(
     mappedTopics
       .map((topic) => ({ id: topic.semesterId, label: formatSemesterLabel(topic.semesterLabel || topic.semester) }))
       .filter((item) => item.id),
   );
-  const derivedMajorOptions = uniqueById(
+  const derivedMajorOptions = uniqueOptions(
     mappedTopics.map((topic) => ({ id: topic.majorId, label: topic.majorName || topic.domain })).filter((item) => item.id && item.label),
   );
 
