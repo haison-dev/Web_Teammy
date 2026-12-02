@@ -92,8 +92,15 @@ export const useInvitationSync = () => {
   });
 
   useRealtimeEvent("PendingUpdated", (payload) => {
-    if (Array.isArray(payload.candidates)) {
+    // Trưởng nhóm nhận đơn ứng tuyển mới (backend gửi thẳng tới người dùng, kèm thông tin người ứng tuyển).
+    if (Array.isArray(payload.candidates) && payload.candidates.length > 0) {
       useInvitationStore.getState().upsertApplications(payload);
+      const first = payload.candidates[0];
+      const others = payload.candidates.length - 1;
+      notify.info(
+        "Có đơn ứng tuyển mới",
+        `${first.userName || "Một sinh viên"}${others > 0 ? ` và ${others} người khác` : ""} muốn vào nhóm ${payload.groupName || "của bạn"}.`,
+      );
     }
 
     const notice = APPLICATION_NOTICES[payload.status];

@@ -23,19 +23,12 @@ export const useMyGroups = (navigate) => {
   const [rejectingInvitationId, setRejectingInvitationId] = useState(null);
 
   const applications = useInvitationStore((state) => state.applications);
+  const removeApplication = useInvitationStore((state) => state.removeApplication);
   const isConnected = useRealtimeStatus();
 
+  // Có đơn mới hoặc đơn đổi trạng thái: tải lại danh sách chờ của nhóm (thông báo do useInvitationSync hiển thị).
   useRealtimeEvent("PendingUpdated", (payload) => {
-        const count = payload.candidates?.length || 0;
-        if (count > 0) {
-          notify.success("Đơn xin gia nhập mới", `You have ${count} new application${
-              count > 1 ? "s" : ""
-            }`, { duration: 4000 });
-        }
-
-        if (payload.groupId) {
-          refreshPendingForGroup(payload.groupId);
-    }
+    if (payload.groupId) refreshPendingForGroup(payload.groupId);
   });
 
   useEffect(() => {
@@ -56,23 +49,19 @@ export const useMyGroups = (navigate) => {
     }
   }, [activeTab, groups, isConnected]);
 
-  // Sync Redux applications to local state
+  // Gộp đơn nhận qua realtime (store) vào danh sách chờ theo id, không ghi đè các đơn đã tải từ API.
   useEffect(() => {
-    if (applications.length > 0) {
-      // Group applications by groupId
-      const grouped = {};
-      applications.forEach((app) => {
-        if (!grouped[app.groupId]) {
-          grouped[app.groupId] = [];
-        }
-        grouped[app.groupId].push(mapPendingRequest(app));
-      });
-
-      setPendingByGroup((prev) => ({
-        ...prev,
-        ...grouped,
-      }));
-    }
+    if (applications.length === 0) return;
+    setPendingByGroup((prev) => {
+      const next = { ...prev };
+      applications
+        .filter((app) => app.status === "pending")
+        .forEach((app) => {
+          const list = next[app.groupId] || [];
+          if (!list.some((item) => item.id === app.id)) next[app.groupId] = [mapPendingRequest(app), ...list];
+        });
+      return next;
+    });
   }, [applications]);
 
   const hasFetchedGroupsRef = useRef(false);
@@ -158,6 +147,7 @@ export const useMyGroups = (navigate) => {
         postId: request.postId || "",
       };
       await groupApi.acceptJoinRequest(groupId, request.id, payload);
+      removeApplication(request.id);
       setPendingByGroup((prev) => {
         const clone = { ...prev };
         clone[groupId] = (clone[groupId] || []).filter(
@@ -165,9 +155,9 @@ export const useMyGroups = (navigate) => {
         );
         return clone;
       });
-      notify.success("Chấp nhận");
+      notify.success(`Đã nhận ${request.name} vào nhóm`);
     } catch {
-          notify.info("Chấp nhận thất bại");
+          notify.error("Chấp nhận thất bại");
     }
   };
 
@@ -178,6 +168,7 @@ export const useMyGroups = (navigate) => {
         postId: request.postId || "",
       };
       await groupApi.rejectJoinRequest(groupId, request.id, payload);
+      removeApplication(request.id);
       setPendingByGroup((prev) => {
         const clone = { ...prev };
         clone[groupId] = (clone[groupId] || []).filter(
@@ -185,9 +176,9 @@ export const useMyGroups = (navigate) => {
         );
         return clone;
       });
-      notify.info("Từ chối");
+      notify.info("Đã từ chối đơn ứng tuyển");
     } catch {
-      notify.info("Từ chối thất bại");
+      notify.error("Từ chối thất bại");
     }
   };
 

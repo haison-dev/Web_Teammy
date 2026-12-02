@@ -182,14 +182,16 @@ export const normalizeGroup = (group, idx = 0) => {
 };
 
 export const mapPendingRequest = (req = {}) => {
-  const email = req.email || req.requesterEmail || "";
+  const email = req.email || req.requesterEmail || req.userEmail || "";
   return {
     id: req.requestId || req.id,
-    name: req.displayName || req.name || req.requesterName || "Unknown",
+    userId: req.userId || req.applicantUserId || "",
+    name: req.displayName || req.name || req.requesterName || req.userName || "Sinh viên",
     email,
-    requestedAt: req.requestedAt || req.createdAt || "",
+    requestedAt: req.requestedAt || req.createdAt || req.appliedAt || "",
     avatarUrl:
       req.avatarUrl ||
+      req.userAvatar ||
       req.avatarURL ||
       req.photoURL ||
       req.photoUrl ||
