@@ -37,9 +37,10 @@ export const getTaskCardInfo = (task, columnMeta = {}) => {
  * createQuickTask(columnId, { title, dueDate, assignees }) tạo task nhanh trong cột.
  *
  * @param board  Kết quả useKanbanBoard.
- * @param readOnly  true thì không cho thêm/xóa/di chuyển (mentor xem nhóm).
+ * @param readOnly  true thì không cho tạo task (nhóm đã đóng, mentor xem nhóm).
+ * @param canManageColumns  được dời/đổi tên cột (chỉ trưởng nhóm, nhóm chưa đóng).
  */
-export const useKanbanColumns = ({ groupId, board, readOnly = false }) => {
+export const useKanbanColumns = ({ groupId, board, readOnly = false, canManageColumns = !readOnly }) => {
   const { columnMeta, filteredColumns, createTask, updateColumnPositionOptimistic, refetchBoard } = board;
 
   const columns = useMemo(() => {
@@ -51,15 +52,15 @@ export const useKanbanColumns = ({ groupId, board, readOnly = false }) => {
         meta,
         status: status === "to_do" ? "todo" : status,
         index,
-        canMoveLeft: !readOnly && index > 0,
-        canMoveRight: !readOnly && index < sorted.length - 1,
+        canMoveLeft: canManageColumns && index > 0,
+        canMoveRight: canManageColumns && index < sorted.length - 1,
         tasks: filteredColumns?.[id] || [],
       };
     });
-  }, [columnMeta, filteredColumns, readOnly]);
+  }, [columnMeta, filteredColumns, canManageColumns]);
 
   const moveColumn = async (columnId, direction) => {
-    if (readOnly) return;
+    if (!canManageColumns) return;
     const index = columns.findIndex((col) => col.id === columnId);
     const neighbor = columns[direction === "left" ? index - 1 : index + 1];
     if (index < 0 || !neighbor) return;
@@ -69,10 +70,14 @@ export const useKanbanColumns = ({ groupId, board, readOnly = false }) => {
 
     updateColumnPositionOptimistic?.(columnId, neighborPosition, neighbor.id, currentPosition);
     try {
-      await Promise.all([
-        boardApi.updateColumn(groupId, columnId, { position: neighborPosition, columnName: current.meta?.title || columnId }),
-        boardApi.updateColumn(groupId, neighbor.id, { position: currentPosition, columnName: neighbor.meta?.title || neighbor.id }),
-      ]);
+      // Một yêu cầu duy nhất: backend dồn cột bên cạnh sang chỗ cũ. Gửi hai yêu cầu song song làm hai giao dịch
+      // đổi vị trí chồng nhau và vi phạm chỉ mục duy nhất (lỗi 500). Gửi lại isDone/dueDate để không ghi đè về mặc định.
+      await boardApi.updateColumn(groupId, columnId, {
+        position: neighborPosition,
+        columnName: current.meta?.title || columnId,
+        isDone: Boolean(current.meta?.isDone),
+        dueDate: current.meta?.dueDate || null,
+      });
       refetchBoard?.({ showLoading: false });
     } catch (error) {
       notifyError(error);
@@ -94,7 +99,27 @@ export const useKanbanColumns = ({ groupId, board, readOnly = false }) => {
     });
   };
 
-  return { columns, moveColumn, createQuickTask };
+  /** Đổi tên, đánh dấu "cột hoàn thành" và hạn của cột; giữ nguyên vị trí. Trả true khi lưu được. */
+  const updateColumn = async (columnId, { columnName, isDone, dueDate = null }) => {
+    if (!canManageColumns) return false;
+    const current = columns.find((col) => col.id === columnId);
+    if (!current || !columnName?.trim()) return false;
+    try {
+      await boardApi.updateColumn(groupId, columnId, {
+        columnName: columnName.trim(),
+        position: current.meta?.position ?? current.index + 1,
+        isDone: Boolean(isDone),
+        dueDate,
+      });
+      await refetchBoard?.({ showLoading: false });
+      return true;
+    } catch (error) {
+      notifyError(error);
+      return false;
+    }
+  };
+
+  return { columns, moveColumn, createQuickTask, updateColumn };
 };
 
 /** Form tạo nhanh task trong một cột: tiêu đề, hạn, người được gán. */

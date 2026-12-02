@@ -1,5 +1,6 @@
+﻿import Avatar from "@/shared/components/Avatar";
 import { useState } from "react";
-import { CalendarClock, MoreHorizontal, Pencil, Send, Trash2, UserPlus, Users } from "lucide-react";
+import { Briefcase, CalendarClock, Megaphone, MoreHorizontal, Pencil, Send, Sparkles, Trash2, UserPlus, UserSearch, Users } from "lucide-react";
 import { getProfilePostInfo } from "@/features/posts/hooks/usePostDetails";
 import { timeAgoFrom, toArrayPositions, toArraySkills } from "@/shared/utils/formatUtils";
 import { useClickOutside } from "@/shared/hooks/useClickOutside";
@@ -8,10 +9,10 @@ import { useClickOutside } from "@/shared/hooks/useClickOutside";
 // Dùng cho cả bài tuyển của nhóm (type "group_hiring") và bài giới thiệu cá nhân ("individual"). Logic: useForum.
 
 const APPLICATION_LABELS = {
-  pending: { text: "Đang chờ duyệt", className: "border-amber-300 text-amber-800 dark:border-amber-800 dark:text-amber-300" },
-  accepted: { text: "Đã được nhận", className: "border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
-  approved: { text: "Đã được nhận", className: "border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
-  rejected: { text: "Không được chọn", className: "border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400" },
+  pending: { text: "Đang chờ duyệt", className: "border border-amber-300 text-amber-800 dark:border-amber-800 dark:text-amber-300" },
+  accepted: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
+  approved: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
+  rejected: { text: "Không được chọn", className: "border border-line-strong text-ink-faint dark:text-ink-faint" },
 };
 
 const toList = (value) =>
@@ -19,35 +20,28 @@ const toList = (value) =>
     .map((s) => String(s).trim())
     .filter(Boolean);
 
-function Avatar({ name, url, onClick }) {
-  const initials = (name || "?")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+function PostAvatar({ name, url, onClick, group }) {
   return (
     <button type="button" onClick={onClick} className="shrink-0" aria-label={`Xem hồ sơ ${name}`}>
-      {url ? (
-        <img src={url} alt="" className="h-10 w-10 rounded-full object-cover" />
-      ) : (
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-          {initials}
+      {group ? (
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-500 text-white dark:bg-brand-500">
+          <Users size={20} />
         </span>
+      ) : (
+        <Avatar name={name} url={url} size="lg" />
       )}
     </button>
   );
 }
 
 /** Nút trong hàng hành động: biểu tượng + chữ, không viền như Threads. */
-function ActionButton({ icon, children, onClick, disabled }) {
+function ActionButton({ icon, children, onClick, disabled, primary }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+      className={`${primary ? "btn-primary" : "btn-outline"} px-4 py-1.5 text-sm`}
     >
       {icon}
       {children}
@@ -64,19 +58,19 @@ function OwnerMenu({ onEdit, onDelete }) {
         type="button"
         aria-label="Tùy chọn bài viết"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        className="rounded-full p-1.5 text-ink-faint hover:bg-sunken hover:text-ink dark:text-ink-faint"
       >
         <MoreHorizontal size={18} />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-44 rounded-2xl border border-slate-200 bg-white p-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute right-0 z-20 mt-1 w-44 rounded-2xl border border-line bg-surface p-1.5 text-sm">
           <button
             type="button"
             onClick={() => {
               setOpen(false);
               onEdit();
             }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-medium text-ink hover:bg-sunken"
           >
             Chỉnh sửa <Pencil size={15} />
           </button>
@@ -102,10 +96,10 @@ function PostBody({ text }) {
   if (!text) return null;
   const isLong = text.length > 280 || text.split("\n").length > 5;
   return (
-    <div className="mt-1.5 text-[15px] leading-6 text-slate-800 dark:text-slate-200">
+    <div className="mt-1.5 text-[15px] leading-6 text-ink">
       <p className={`whitespace-pre-line ${!expanded && isLong ? "line-clamp-5" : ""}`}>{text}</p>
       {isLong && (
-        <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-sm font-medium text-slate-500 hover:underline dark:text-slate-400">
+        <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-sm font-medium text-ink-faint hover:underline dark:text-ink-faint">
           {expanded ? "Thu gọn" : "Xem thêm"}
         </button>
       )}
@@ -147,9 +141,9 @@ export default function PostCard({ post, forum, currentUserId }) {
   const maxMembers = post.group?.maxMembers;
 
   return (
-    <article className="flex gap-3 px-5 py-5 sm:px-6">
+    <article className={`flex gap-3 px-5 py-5 transition-colors hover:bg-sunken sm:px-6 ${isGroupPost ? "" : ""}`}>
       <div className="flex flex-col items-center">
-        <Avatar name={author.name} url={author.avatarUrl} onClick={author.onProfile} />
+        <PostAvatar name={author.name} url={author.avatarUrl} onClick={author.onProfile} group={isGroupPost} />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -160,13 +154,21 @@ export default function PostCard({ post, forum, currentUserId }) {
               <button
                 type="button"
                 onClick={author.onProfile}
-                className={`truncate font-semibold text-slate-900 dark:text-slate-100 ${author.onProfile ? "hover:underline" : "cursor-default"}`}
+                className={`truncate font-semibold text-ink ${author.onProfile ? "hover:underline" : "cursor-default"}`}
               >
                 {author.name}
               </button>
-              <span className="text-sm text-slate-400 dark:text-slate-500">{timeAgoFrom(post.createdAt)}</span>
+              <span
+                className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+                  isGroupPost ? "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" : "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+                }`}
+              >
+                {isGroupPost ? <Megaphone size={11} /> : <UserSearch size={11} />}
+                {isGroupPost ? "Tuyển thành viên" : "Tìm nhóm"}
+              </span>
+              <span className="text-sm text-ink-faint dark:text-ink-faint">{timeAgoFrom(post.createdAt)}</span>
             </div>
-            {author.subtitle && <p className="truncate text-sm text-slate-500 dark:text-slate-400">{author.subtitle}</p>}
+            {author.subtitle && <p className="truncate text-sm font-medium text-emerald-700 dark:text-emerald-400">{author.subtitle}</p>}
           </div>
           {author.isOwner && (
             <OwnerMenu
@@ -177,15 +179,17 @@ export default function PostCard({ post, forum, currentUserId }) {
         </div>
 
         {/* Nội dung */}
-        {post.title && <h3 className="mt-2 font-semibold leading-snug text-slate-900 dark:text-slate-100">{post.title}</h3>}
+        {post.title && <h3 className="mt-2 font-display text-lg font-bold leading-snug text-ink">{post.title}</h3>}
         <PostBody text={post.description} />
 
         {/* Vị trí cần tuyển */}
         {positions.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Cần tuyển</span>
+            <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
+              <Briefcase size={13} /> Cần tuyển
+            </span>
             {positions.map((p) => (
-              <span key={p} className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">
+              <span key={p} className="rounded-full border border-brand-200 bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-300">
                 {p}
               </span>
             ))}
@@ -196,7 +200,7 @@ export default function PostCard({ post, forum, currentUserId }) {
         {skills.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {skills.map((s) => (
-              <span key={s} className="rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
+              <span key={s} className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
                 #{s}
               </span>
             ))}
@@ -205,37 +209,41 @@ export default function PostCard({ post, forum, currentUserId }) {
 
         {/* Thông tin phụ của bài tuyển */}
         {isGroupPost && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
+            <span className="flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
               <Users size={14} />
               {post.currentMembers ?? 0}
               {maxMembers ? `/${maxMembers}` : ""} thành viên
             </span>
             {deadline && !Number.isNaN(deadline.getTime()) && (
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                 <CalendarClock size={14} />
                 Hạn {deadline.toLocaleDateString("vi-VN")}
               </span>
             )}
-            {post.applicationsCount > 0 && <span>{post.applicationsCount} lượt ứng tuyển</span>}
+            {post.applicationsCount > 0 && (
+              <span className="flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-ink-soft dark:text-ink-faint">
+                <Sparkles size={14} /> {post.applicationsCount} lượt ứng tuyển
+              </span>
+            )}
           </div>
         )}
 
         {/* Hàng hành động */}
-        <div className="-ml-2.5 mt-3 flex flex-wrap items-center gap-1">
+        <div className="mt-4 flex flex-wrap items-center gap-1">
           {status ? (
-            <span className={`ml-2.5 rounded-full border px-3 py-1 text-xs font-medium ${status.className}`}>{status.text}</span>
+            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}>{status.text}</span>
           ) : isGroupPost ? (
             !author.isOwner &&
             !forum.membership.hasGroup && (
-              <ActionButton icon={<Send size={18} strokeWidth={1.75} />} onClick={() => forum.openApply(post)} disabled={forum.applyLoadingId === post.id}>
+              <ActionButton primary icon={<Send size={16} />} onClick={() => forum.openApply(post)} disabled={forum.applyLoadingId === post.id}>
                 Ứng tuyển
               </ActionButton>
             )
           ) : (
             forum.userRole === "leader" &&
             !author.isOwner && (
-              <ActionButton icon={<UserPlus size={18} strokeWidth={1.75} />} onClick={() => forum.invite(post.id)}>
+              <ActionButton icon={<UserPlus size={16} />} onClick={() => forum.invite(post.id)}>
                 Mời vào nhóm
               </ActionButton>
             )

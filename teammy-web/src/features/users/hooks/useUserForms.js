@@ -48,7 +48,7 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
   const [submitting, setSubmitting] = useState(false);
   const { semesters, isLoading: semestersLoading } = useSemesters({ enabled: open });
   const form = useFormState({
-    initialValues: { name: "", email: "Student", status: "Hoạt Động", majorId: undefined, semesterId: undefined, studentCode: "" },
+    initialValues: { name: "", email: "", role: "Student", status: "Hoạt Động", majorId: undefined, semesterId: undefined, studentCode: "", gpa: "" },
     rules: {
       name: [{ required: true, message: "Vui lòng nhập họ tên" }],
       email: [{ required: true, type: "email", message: "Email không hợp lệ" }],

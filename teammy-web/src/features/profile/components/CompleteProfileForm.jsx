@@ -9,7 +9,7 @@ export default function CompleteProfileForm({ open, profileData, onComplete, onC
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={p.submit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded bg-white p-4">
+      <form onSubmit={p.submit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded bg-surface p-4">
         <h2 className="mb-3 font-semibold">Complete your profile</h2>
         <p className="text-sm">Major: {p.majorName}</p>
 

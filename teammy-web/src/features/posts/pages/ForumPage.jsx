@@ -1,4 +1,5 @@
-﻿import { Pencil, Search, X } from "lucide-react";
+﻿import Avatar from "@/shared/components/Avatar";
+import { Pencil, Search, X } from "lucide-react";
 import { useForum } from "@/features/posts/hooks/useForum";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import PostCard from "@/features/posts/components/PostCard";
@@ -23,7 +24,7 @@ function Composer({ forum, userInfo }) {
 
   if (!open) {
     return (
-      <div className="px-5 py-4 text-sm text-slate-500 sm:px-6 dark:text-slate-400">
+      <div className="px-5 py-4 text-sm text-ink-faint sm:px-6 dark:text-ink-faint">
         {forum.membership.hasGroup
           ? "Bạn đã có nhóm. Trưởng nhóm có thể đăng bài tuyển khi nhóm còn thiếu người."
           : "Bạn chưa thể đăng bài lúc này."}
@@ -32,15 +33,9 @@ function Composer({ forum, userInfo }) {
   }
 
   return (
-    <div className="flex items-center gap-3 px-5 py-4 sm:px-6">
-      {userInfo?.photoURL ? (
-        <img src={userInfo.photoURL} alt="" className="h-10 w-10 rounded-full object-cover" />
-      ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-          {name.charAt(0).toUpperCase()}
-        </span>
-      )}
-      <button type="button" onClick={open} className="flex-1 text-left text-[15px] text-slate-400 dark:text-slate-500">
+    <div className="flex items-center gap-3 bg-brand-50 px-5 py-4 sm:px-6 dark:bg-brand-500/15">
+      <Avatar name={name} url={userInfo?.photoURL || userInfo?.avatarUrl} size="lg" />
+      <button type="button" onClick={open} className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-left text-[15px] text-ink-faint hover:border-brand-200 dark:text-ink-faint">
         {prompt}
       </button>
       <button
@@ -57,14 +52,14 @@ function Composer({ forum, userInfo }) {
 
 function FeedSkeleton() {
   return (
-    <div className="divide-y divide-slate-200 dark:divide-slate-800" aria-busy="true">
+    <div className="divide-y divide-line dark:divide-line" aria-busy="true">
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex gap-3 px-6 py-5">
-          <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
+          <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-sunken" />
           <div className="flex-1 space-y-2.5 pt-1">
-            <span className="block h-3 w-32 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
-            <span className="block h-3 w-full animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
-            <span className="block h-3 w-2/3 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
+            <span className="block h-3 w-32 animate-pulse rounded-full bg-sunken" />
+            <span className="block h-3 w-full animate-pulse rounded-full bg-sunken" />
+            <span className="block h-3 w-2/3 animate-pulse rounded-full bg-sunken" />
           </div>
         </div>
       ))}
@@ -94,20 +89,20 @@ export default function ForumPage() {
 
         {/* Tìm kiếm */}
         <div className="relative mt-4 lg:mt-0">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-700 dark:text-brand-300" />
           <input
             type="search"
             value={forum.query}
             onChange={(e) => forum.setQuery(e.target.value)}
             placeholder="Tìm theo kỹ năng, nhóm, đề tài..."
-            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-11 pr-10 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-600"
+            className="w-full rounded-2xl border border-line bg-surface py-3 pl-11 pr-10 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brand-400 focus:ring-2 focus:ring-brand-200 dark:focus:border-brand-400"
           />
           {forum.query && (
             <button
               type="button"
               aria-label="Xóa tìm kiếm"
               onClick={() => forum.setQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-faint hover:bg-sunken hover:text-ink-soft"
             >
               <X size={16} />
             </button>
@@ -116,12 +111,12 @@ export default function ForumPage() {
 
         {/* Bộ lọc đang áp dụng */}
         {activeMajor && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <div className="mt-3 flex items-center gap-2 text-sm text-ink-faint dark:text-ink-faint">
             Đang lọc:
             <button
               type="button"
               onClick={() => forum.setMajorFilter("")}
-              className="flex items-center gap-1 rounded-full border border-slate-300 py-0.5 pl-3 pr-1.5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 py-0.5 pl-3 pr-1.5 font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
             >
               {activeMajor.majorName}
               <X size={14} />
@@ -131,22 +126,22 @@ export default function ForumPage() {
 
         <div className="card-raised mt-4 overflow-hidden">
           <Composer forum={forum} userInfo={userInfo} />
-          <div className="border-t border-slate-200 dark:border-slate-800">
+          <div className="border-t border-line">
             {forum.isLoadingPosts ? (
               <FeedSkeleton />
             ) : shown === 0 ? (
               <div className="px-6 py-16 text-center">
-                <p className="font-semibold text-slate-900 dark:text-slate-100">
+                <p className="font-semibold text-ink">
                   {forum.query || forum.majorFilter ? "Không tìm thấy bài phù hợp" : "Chưa có bài đăng nào"}
                 </p>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-sm text-ink-faint dark:text-ink-faint">
                   {forum.query || forum.majorFilter
                     ? "Thử bỏ bớt bộ lọc hoặc dùng từ khóa khác, ví dụ react, java..."
                     : "Hãy là người đầu tiên đăng bài trong mục này."}
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-line dark:divide-line">
                 {forum.posts.map((post) => (
                   <PostCard key={post.id} post={post} forum={forum} currentUserId={userInfo?.userId} />
                 ))}
@@ -168,7 +163,7 @@ export default function ForumPage() {
           </div>
         )}
         {!forum.isLoadingPosts && shown > 0 && !hasMore && (
-          <p className="mt-6 text-center text-sm text-slate-400 dark:text-slate-500">Bạn đã xem hết bài viết.</p>
+          <p className="mt-6 text-center text-sm text-ink-faint dark:text-ink-faint">Bạn đã xem hết bài viết.</p>
         )}
       </section>
 
