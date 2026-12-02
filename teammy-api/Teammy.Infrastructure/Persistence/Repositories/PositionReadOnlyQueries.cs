@@ -18,9 +18,9 @@ public sealed class PositionReadOnlyQueries : IPositionReadOnlyQueries
         if (string.IsNullOrWhiteSpace(positionName)) return Task.FromResult<Guid?>(null);
 
         var normalized = positionName.Trim().ToLowerInvariant();
-        return _db.position_lists.AsNoTracking()
-            .Where(p => p.major_id == majorId && p.position_name.ToLower() == normalized)
-            .Select(p => (Guid?)p.position_id)
+        return _db.PositionLists.AsNoTracking()
+            .Where(p => p.MajorId == majorId && p.PositionName.ToLower() == normalized)
+            .Select(p => (Guid?)p.PositionId)
             .FirstOrDefaultAsync(ct);
     }
 
@@ -28,12 +28,12 @@ public sealed class PositionReadOnlyQueries : IPositionReadOnlyQueries
     {
         if (majorId == Guid.Empty) return Array.Empty<(Guid, string)>();
 
-        var rows = await _db.position_lists.AsNoTracking()
-            .Where(p => p.major_id == majorId)
-            .OrderBy(p => p.position_name)
-            .Select(p => new { p.position_id, p.position_name })
+        var rows = await _db.PositionLists.AsNoTracking()
+            .Where(p => p.MajorId == majorId)
+            .OrderBy(p => p.PositionName)
+            .Select(p => new { p.PositionId, p.PositionName })
             .ToListAsync(ct);
 
-        return rows.Select(r => (r.position_id, r.position_name)).ToList();
+        return rows.Select(r => (r.PositionId, r.PositionName)).ToList();
     }
 }

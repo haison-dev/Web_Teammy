@@ -12,25 +12,25 @@ public sealed class SkillDictionaryQueries : ISkillDictionaryReadOnlyQueries
 
     public async Task<IReadOnlyList<SkillDictionaryDto>> ListAsync(string? role, string? major, CancellationToken ct)
     {
-        var query = _db.skill_dictionaries
+        var query = _db.SkillDictionaries
             .AsNoTracking()
-            .Include(x => x.skill_aliases)
+            .Include(x => x.SkillAliases)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(role))
         {
             var normalizedRole = role.Trim();
-            query = query.Where(x => x.role == normalizedRole);
+            query = query.Where(x => x.Role == normalizedRole);
         }
 
         if (!string.IsNullOrWhiteSpace(major))
         {
             var normalizedMajor = major.Trim();
-            query = query.Where(x => x.major == normalizedMajor);
+            query = query.Where(x => x.Major == normalizedMajor);
         }
 
         var entities = await query
-            .OrderBy(x => x.token)
+            .OrderBy(x => x.Token)
             .ToListAsync(ct);
 
         return entities
@@ -45,10 +45,10 @@ public sealed class SkillDictionaryQueries : ISkillDictionaryReadOnlyQueries
 
         var normalizedToken = token.Trim();
 
-        var entity = await _db.skill_dictionaries
+        var entity = await _db.SkillDictionaries
             .AsNoTracking()
-            .Include(x => x.skill_aliases)
-            .FirstOrDefaultAsync(x => x.token == normalizedToken, ct);
+            .Include(x => x.SkillAliases)
+            .FirstOrDefaultAsync(x => x.Token == normalizedToken, ct);
 
         return entity is null ? null : Map(entity);
     }
@@ -59,23 +59,23 @@ public sealed class SkillDictionaryQueries : ISkillDictionaryReadOnlyQueries
             return null;
 
         var normalized = alias.Trim();
-        return await _db.skill_aliases.AsNoTracking()
-            .Where(x => x.alias == normalized)
-            .Select(x => x.token)
+        return await _db.SkillAliases.AsNoTracking()
+            .Where(x => x.Alias == normalized)
+            .Select(x => x.Token)
             .FirstOrDefaultAsync(ct);
     }
 
-    private static SkillDictionaryDto Map(Persistence.Models.skill_dictionary entity)
+    private static SkillDictionaryDto Map(Persistence.Models.SkillDictionary entity)
     {
-        var aliases = entity.skill_aliases
-            .OrderBy(a => a.alias)
-            .Select(a => a.alias)
+        var aliases = entity.SkillAliases
+            .OrderBy(a => a.Alias)
+            .Select(a => a.Alias)
             .ToList();
 
         return new SkillDictionaryDto(
-            entity.token,
-            entity.role,
-            entity.major,
+            entity.Token,
+            entity.Role,
+            entity.Major,
             aliases
         );
     }

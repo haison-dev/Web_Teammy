@@ -11,11 +11,11 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
     public async Task<User?> FindActiveByEmailAsync(string email, CancellationToken ct)
     {
         var query =
-            from u in db.users
-            join ur in db.user_roles on u.user_id equals ur.user_id
-            join r in db.roles on ur.role_id equals r.role_id
-            where u.email == email && u.is_active
-            select new { u, RoleName = r.name };
+            from u in db.Users
+            join ur in db.UserRoles on u.UserId equals ur.UserId
+            join r in db.Roles on ur.RoleId equals r.RoleId
+            where u.Email == email && u.IsActive
+            select new { u, RoleName = r.Name };
 
         var row = await query.AsNoTracking().FirstOrDefaultAsync(ct);
         return row is null ? null : PersistenceToDomainMapper.ToDomainUser(row.u, row.RoleName!);
@@ -23,26 +23,26 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
 
     public async Task UpdateAsync(User user, CancellationToken ct)
     {
-        var ef = await db.users.FirstAsync(x => x.user_id == user.Id, ct);
-        ef.display_name = user.DisplayName;
-        ef.email_verified = user.EmailVerified;
-        ef.avatar_url = user.AvatarUrl;
-        ef.updated_at = DateTime.UtcNow;
+        var ef = await db.Users.FirstAsync(x => x.UserId == user.Id, ct);
+        ef.DisplayName = user.DisplayName;
+        ef.EmailVerified = user.EmailVerified;
+        ef.AvatarUrl = user.AvatarUrl;
+        ef.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
     public Task<string?> GetPasswordHashAsync(Guid userId, CancellationToken ct)
-        => db.users.AsNoTracking()
-            .Where(u => u.user_id == userId)
-            .Select(u => u.password_hash)
+        => db.Users.AsNoTracking()
+            .Where(u => u.UserId == userId)
+            .Select(u => u.PasswordHash)
             .FirstOrDefaultAsync(ct);
 
     public async Task SetPasswordHashAsync(Guid userId, string passwordHash, CancellationToken ct)
     {
-        var entity = await db.users.FirstOrDefaultAsync(u => u.user_id == userId, ct)
+        var entity = await db.Users.FirstOrDefaultAsync(u => u.UserId == userId, ct)
             ?? throw new NotFoundException("Không tìm thấy người dùng.");
-        entity.password_hash = passwordHash;
-        entity.updated_at = DateTime.UtcNow;
+        entity.PasswordHash = passwordHash;
+        entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 }

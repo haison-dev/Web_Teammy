@@ -8,536 +8,536 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitmentPostReadOnlyQueries
 {
     public Task<Guid?> GetActiveSemesterIdAsync(CancellationToken ct)
-        => db.semesters.Where(s => s.is_active).Select(s => (Guid?)s.semester_id).FirstOrDefaultAsync(ct);
+        => db.Semesters.Where(s => s.IsActive).Select(s => (Guid?)s.SemesterId).FirstOrDefaultAsync(ct);
 
     public Task<RecruitmentPostDetailDto?> GetAsync(Guid id, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => db.recruitment_posts.AsNoTracking()
-            .Where(p => p.post_id == id)
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.groups.AsNoTracking(), ps => ps.p.group_id, g => g.group_id, (ps, grps) => new { ps, grps })
+        => db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.PostId == id)
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Groups.AsNoTracking(), ps => ps.p.GroupId, g => g.GroupId, (ps, grps) => new { ps, grps })
             .SelectMany(x => x.grps.DefaultIfEmpty(), (x, g) => new { x.ps.p, x.ps.s, g })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.p.major_id, m => m.major_id, (t, ms) => new { t.p, t.s, t.g, ms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.p.MajorId, m => m.MajorId, (t, ms) => new { t.p, t.s, t.g, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.p, x.s, x.g, m })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.major_id : null, gm => (Guid?)gm.major_id, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MajorId : null, gm => (Guid?)gm.MajorId, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
-            .GroupJoin(db.topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.topic_id : null, tp => (Guid?)tp.topic_id, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
+            .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.mentor_id : null, u => (Guid?)u.user_id, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostDetailDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.group_id,
-                x.g != null ? x.g.name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.GroupId,
+                x.g != null ? x.g.Name : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Group) != 0 && x.g != null
                     ? new PostGroupDto(
-                        x.g.group_id,
-                        x.g.semester_id,
-                        x.g.mentor_id,
-                        x.g.name,
-                        x.g.description,
-                        x.g.status,
-                        x.g.max_members,
-                        x.g.major_id,
-                        x.g.topic_id,
-                        x.g.created_at,
-                        x.g.updated_at,
-                        x.gm != null ? new PostMajorDto(x.gm.major_id, x.gm.major_name) : null,
+                        x.g.GroupId,
+                        x.g.SemesterId,
+                        x.g.MentorId,
+                        x.g.Name,
+                        x.g.Description,
+                        x.g.Status,
+                        x.g.MaxMembers,
+                        x.g.MajorId,
+                        x.g.TopicId,
+                        x.g.CreatedAt,
+                        x.g.UpdatedAt,
+                        x.gm != null ? new PostMajorDto(x.gm.MajorId, x.gm.MajorName) : null,
                         x.topic != null ? new PostTopicDto(
-                            x.topic.topic_id,
-                            x.topic.semester_id,
-                            x.topic.major_id,
-                            x.topic.title,
-                            x.topic.description,
-                            x.topic.status,
-                            x.topic.created_by,
-                            x.topic.created_at) : null,
+                            x.topic.TopicId,
+                            x.topic.SemesterId,
+                            x.topic.MajorId,
+                            x.topic.Title,
+                            x.topic.Description,
+                            x.topic.Status,
+                            x.topic.CreatedBy,
+                            x.topic.CreatedAt) : null,
                         x.mentor != null ? new PostUserDto(
-                            x.mentor.user_id,
-                            x.mentor.email!,
-                            x.mentor.display_name!,
-                            x.mentor.avatar_url,
-                            x.mentor.email_verified) : null)
+                            x.mentor.UserId,
+                            x.mentor.Email!,
+                            x.mentor.DisplayName!,
+                            x.mentor.AvatarUrl,
+                            x.mentor.EmailVerified) : null)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.description,
-                x.p.position_needed,
-                ParseSkills(x.p.required_skills),
-                x.p.created_at,
-                x.p.group_id != null
-                    ? db.group_members.Count(mb => mb.group_id == x.p.group_id && (mb.status == "member" || mb.status == "leader"))
+                x.p.Description,
+                x.p.PositionNeeded,
+                ParseSkills(x.p.RequiredSkills),
+                x.p.CreatedAt,
+                x.p.GroupId != null
+                    ? db.GroupMembers.Count(mb => mb.GroupId == x.p.GroupId && (mb.Status == "member" || mb.Status == "leader"))
                     : 0,
-                x.p.application_deadline,
-                currentUserId.HasValue && db.candidates.Any(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value),
+                x.p.ApplicationDeadline,
+                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => (Guid?)c.candidate_id)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => c.status)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.candidates.Count(c => c.post_id == x.p.post_id)
+                db.Candidates.Count(c => c.PostId == x.p.PostId)
             ))
             .FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListAsync(string? skills, Guid? majorId, string? status, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.recruitment_posts.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.status == status);
-        if (majorId.HasValue) q = q.Where(p => p.major_id == majorId);
+        var q = db.RecruitmentPosts.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.Status == status);
+        if (majorId.HasValue) q = q.Where(p => p.MajorId == majorId);
         // Lọc kỹ năng đặt ở service để tránh lỗi phân biệt hoa thường khi lưu JSON
 
         return await q
-            .OrderByDescending(p => p.created_at)
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.groups.AsNoTracking(), ps => ps.p.group_id, g => g.group_id, (ps, grps) => new { ps, grps })
+            .OrderByDescending(p => p.CreatedAt)
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Groups.AsNoTracking(), ps => ps.p.GroupId, g => g.GroupId, (ps, grps) => new { ps, grps })
             .SelectMany(x => x.grps.DefaultIfEmpty(), (x, g) => new { x.ps.p, x.ps.s, g })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.p.major_id, m => m.major_id, (t, ms) => new { t.p, t.s, t.g, ms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.p.MajorId, m => m.MajorId, (t, ms) => new { t.p, t.s, t.g, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.p, x.s, x.g, m })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.major_id : null, gm => (Guid?)gm.major_id, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MajorId : null, gm => (Guid?)gm.MajorId, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
-            .GroupJoin(db.topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.topic_id : null, tp => (Guid?)tp.topic_id, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
+            .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.mentor_id : null, u => (Guid?)u.user_id, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.group_id,
-                x.g != null ? x.g.name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.GroupId,
+                x.g != null ? x.g.Name : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Group) != 0 && x.g != null
                     ? new PostGroupDto(
-                        x.g.group_id,
-                        x.g.semester_id,
-                        x.g.mentor_id,
-                        x.g.name,
-                        x.g.description,
-                        x.g.status,
-                        x.g.max_members,
-                        x.g.major_id,
-                        x.g.topic_id,
-                        x.g.created_at,
-                        x.g.updated_at,
-                        x.gm != null ? new PostMajorDto(x.gm.major_id, x.gm.major_name) : null,
+                        x.g.GroupId,
+                        x.g.SemesterId,
+                        x.g.MentorId,
+                        x.g.Name,
+                        x.g.Description,
+                        x.g.Status,
+                        x.g.MaxMembers,
+                        x.g.MajorId,
+                        x.g.TopicId,
+                        x.g.CreatedAt,
+                        x.g.UpdatedAt,
+                        x.gm != null ? new PostMajorDto(x.gm.MajorId, x.gm.MajorName) : null,
                         x.topic != null ? new PostTopicDto(
-                            x.topic.topic_id,
-                            x.topic.semester_id,
-                            x.topic.major_id,
-                            x.topic.title,
-                            x.topic.description,
-                            x.topic.status,
-                            x.topic.created_by,
-                            x.topic.created_at) : null,
+                            x.topic.TopicId,
+                            x.topic.SemesterId,
+                            x.topic.MajorId,
+                            x.topic.Title,
+                            x.topic.Description,
+                            x.topic.Status,
+                            x.topic.CreatedBy,
+                            x.topic.CreatedAt) : null,
                         x.mentor != null ? new PostUserDto(
-                            x.mentor.user_id,
-                            x.mentor.email!,
-                            x.mentor.display_name!,
-                            x.mentor.avatar_url,
-                            x.mentor.email_verified) : null)
+                            x.mentor.UserId,
+                            x.mentor.Email!,
+                            x.mentor.DisplayName!,
+                            x.mentor.AvatarUrl,
+                            x.mentor.EmailVerified) : null)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.position_needed,
-                ParseSkills(x.p.required_skills),
-                x.p.group_id != null
-                    ? db.group_members.Count(mb => mb.group_id == x.p.group_id && (mb.status == "member" || mb.status == "leader"))
+                x.p.PositionNeeded,
+                ParseSkills(x.p.RequiredSkills),
+                x.p.GroupId != null
+                    ? db.GroupMembers.Count(mb => mb.GroupId == x.p.GroupId && (mb.Status == "member" || mb.Status == "leader"))
                     : 0,
-                x.p.description,
-                x.p.created_at,
-                x.p.application_deadline,
-                currentUserId.HasValue && db.candidates.Any(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value),
+                x.p.Description,
+                x.p.CreatedAt,
+                x.p.ApplicationDeadline,
+                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => (Guid?)c.candidate_id)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => c.status)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.candidates.Count(c => c.post_id == x.p.post_id)
+                db.Candidates.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListByGroupAsync(Guid groupId, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.recruitment_posts.AsNoTracking()
-            .Where(p => p.group_id == groupId);
+        var q = db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.GroupId == groupId);
 
         return await q
-            .OrderByDescending(p => p.created_at)
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.groups.AsNoTracking(), ps => ps.p.group_id, g => g.group_id, (ps, grps) => new { ps, grps })
+            .OrderByDescending(p => p.CreatedAt)
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Groups.AsNoTracking(), ps => ps.p.GroupId, g => g.GroupId, (ps, grps) => new { ps, grps })
             .SelectMany(x => x.grps.DefaultIfEmpty(), (x, g) => new { x.ps.p, x.ps.s, g })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.p.major_id, m => m.major_id, (t, ms) => new { t.p, t.s, t.g, ms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.p.MajorId, m => m.MajorId, (t, ms) => new { t.p, t.s, t.g, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.p, x.s, x.g, m })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.major_id : null, gm => (Guid?)gm.major_id, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MajorId : null, gm => (Guid?)gm.MajorId, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
-            .GroupJoin(db.topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.topic_id : null, tp => (Guid?)tp.topic_id, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
+            .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.mentor_id : null, u => (Guid?)u.user_id, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.group_id,
-                x.g != null ? x.g.name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.GroupId,
+                x.g != null ? x.g.Name : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Group) != 0 && x.g != null
                     ? new PostGroupDto(
-                        x.g.group_id,
-                        x.g.semester_id,
-                        x.g.mentor_id,
-                        x.g.name,
-                        x.g.description,
-                        x.g.status,
-                        x.g.max_members,
-                        x.g.major_id,
-                        x.g.topic_id,
-                        x.g.created_at,
-                        x.g.updated_at,
-                        x.gm != null ? new PostMajorDto(x.gm.major_id, x.gm.major_name) : null,
+                        x.g.GroupId,
+                        x.g.SemesterId,
+                        x.g.MentorId,
+                        x.g.Name,
+                        x.g.Description,
+                        x.g.Status,
+                        x.g.MaxMembers,
+                        x.g.MajorId,
+                        x.g.TopicId,
+                        x.g.CreatedAt,
+                        x.g.UpdatedAt,
+                        x.gm != null ? new PostMajorDto(x.gm.MajorId, x.gm.MajorName) : null,
                         x.topic != null ? new PostTopicDto(
-                            x.topic.topic_id,
-                            x.topic.semester_id,
-                            x.topic.major_id,
-                            x.topic.title,
-                            x.topic.description,
-                            x.topic.status,
-                            x.topic.created_by,
-                            x.topic.created_at) : null,
+                            x.topic.TopicId,
+                            x.topic.SemesterId,
+                            x.topic.MajorId,
+                            x.topic.Title,
+                            x.topic.Description,
+                            x.topic.Status,
+                            x.topic.CreatedBy,
+                            x.topic.CreatedAt) : null,
                         x.mentor != null ? new PostUserDto(
-                            x.mentor.user_id,
-                            x.mentor.email!,
-                            x.mentor.display_name!,
-                            x.mentor.avatar_url,
-                            x.mentor.email_verified) : null)
+                            x.mentor.UserId,
+                            x.mentor.Email!,
+                            x.mentor.DisplayName!,
+                            x.mentor.AvatarUrl,
+                            x.mentor.EmailVerified) : null)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.position_needed,
-                ParseSkills(x.p.required_skills),
+                x.p.PositionNeeded,
+                ParseSkills(x.p.RequiredSkills),
                 x.g != null
-                    ? db.group_members.Count(mb => mb.group_id == x.g.group_id && (mb.status == "member" || mb.status == "leader"))
+                    ? db.GroupMembers.Count(mb => mb.GroupId == x.g.GroupId && (mb.Status == "member" || mb.Status == "leader"))
                     : 0,
-                x.p.description,
-                x.p.created_at,
-                x.p.application_deadline,
-                currentUserId.HasValue && db.candidates.Any(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value),
+                x.p.Description,
+                x.p.CreatedAt,
+                x.p.ApplicationDeadline,
+                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => (Guid?)c.candidate_id)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == currentUserId.Value)
-                        .Select(c => c.status)
+                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                        .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.candidates.Count(c => c.post_id == x.p.post_id)
+                db.Candidates.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ApplicationDto>> ListApplicationsAsync(Guid postId, CancellationToken ct)
     {
-        var q = from c in db.candidates.AsNoTracking()
-                where c.post_id == postId
-                join u in db.users.AsNoTracking() on c.applicant_user_id equals u.user_id into uu
+        var q = from c in db.Candidates.AsNoTracking()
+                where c.PostId == postId
+                join u in db.Users.AsNoTracking() on c.ApplicantUserId equals u.UserId into uu
                 from u in uu.DefaultIfEmpty()
-                orderby c.created_at descending
+                orderby c.CreatedAt descending
                 select new ApplicationDto(
-                    c.candidate_id,
-                    c.applicant_user_id,
-                    c.applicant_group_id,
-                    c.status,
-                    c.message,
-                    c.created_at,
-                    u != null ? u.email : null,
-                    u != null ? u.display_name : null
+                    c.CandidateId,
+                    c.ApplicantUserId,
+                    c.ApplicantGroupId,
+                    c.Status,
+                    c.Message,
+                    c.CreatedAt,
+                    u != null ? u.Email : null,
+                    u != null ? u.DisplayName : null
                 );
         return await q.ToListAsync(ct);
     }
 
     public Task<(Guid? GroupId, Guid SemesterId, Guid? OwnerUserId, DateTime? ApplicationDeadline, string Status)> GetPostOwnerAsync(Guid postId, CancellationToken ct)
-        => db.recruitment_posts.AsNoTracking()
-            .Where(p => p.post_id == postId)
-            .Select(p => new ValueTuple<Guid?, Guid, Guid?, DateTime?, string>(p.group_id, p.semester_id, p.user_id, p.application_deadline, p.status))
+        => db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.PostId == postId)
+            .Select(p => new ValueTuple<Guid?, Guid, Guid?, DateTime?, string>(p.GroupId, p.SemesterId, p.UserId, p.ApplicationDeadline, p.Status))
             .FirstOrDefaultAsync(ct);
 
     public Task<(Guid ApplicationId, string Status)?> FindApplicationByPostAndUserAsync(Guid postId, Guid userId, CancellationToken ct)
-        => db.candidates.AsNoTracking()
-            .Where(c => c.post_id == postId && c.applicant_user_id == userId)
-            .OrderByDescending(c => c.created_at)
-            .Select(c => new ValueTuple<Guid, string>(c.candidate_id, c.status))
+        => db.Candidates.AsNoTracking()
+            .Where(c => c.PostId == postId && c.ApplicantUserId == userId)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ValueTuple<Guid, string>(c.CandidateId, c.Status))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string>?)null : t.Result, ct);
     public Task<(Guid ApplicationId, string Status)?> FindApplicationByPostAndGroupAsync(Guid postId, Guid groupId, CancellationToken ct)
-        => db.candidates.AsNoTracking()
-            .Where(c => c.post_id == postId && c.applicant_group_id == groupId)
-            .OrderByDescending(c => c.created_at)
-            .Select(c => new ValueTuple<Guid, string>(c.candidate_id, c.status))
+        => db.Candidates.AsNoTracking()
+            .Where(c => c.PostId == postId && c.ApplicantGroupId == groupId)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ValueTuple<Guid, string>(c.CandidateId, c.Status))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string>?)null : t.Result, ct);
 
     public async Task<IReadOnlyList<ProfilePostInvitationDto>> ListProfileInvitationsAsync(Guid ownerUserId, string? status, CancellationToken ct)
     {
         var q =
-            from c in db.candidates.AsNoTracking()
-            join p in db.recruitment_posts.AsNoTracking() on c.post_id equals p.post_id
-            join g in db.groups.AsNoTracking() on c.applicant_group_id equals g.group_id
-            where p.user_id == ownerUserId && p.post_type == "individual" && c.applicant_group_id != null
+            from c in db.Candidates.AsNoTracking()
+            join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
+            join g in db.Groups.AsNoTracking() on c.ApplicantGroupId equals g.GroupId
+            where p.UserId == ownerUserId && p.PostType == "individual" && c.ApplicantGroupId != null
             select new { c, p, g };
 
         if (!string.IsNullOrWhiteSpace(status))
         {
-            q = q.Where(x => x.c.status == status);
+            q = q.Where(x => x.c.Status == status);
         }
 
         var query =
             from item in q
-            join m in db.majors.AsNoTracking() on item.g.major_id equals m.major_id into mj
+            join m in db.Majors.AsNoTracking() on item.g.MajorId equals m.MajorId into mj
             from m in mj.DefaultIfEmpty()
-            join gm in db.group_members.AsNoTracking().Where(mm => mm.status == "leader") on item.g.group_id equals gm.group_id into gmj
+            join gm in db.GroupMembers.AsNoTracking().Where(mm => mm.Status == "leader") on item.g.GroupId equals gm.GroupId into gmj
             from gm in gmj.DefaultIfEmpty()
-            join leader in db.users.AsNoTracking() on gm.user_id equals leader.user_id into lj
+            join leader in db.Users.AsNoTracking() on gm.UserId equals leader.UserId into lj
             from leader in lj.DefaultIfEmpty()
-            orderby item.c.created_at descending
+            orderby item.c.CreatedAt descending
             select new ProfilePostInvitationDto(
-                item.c.candidate_id,
-                item.p.post_id,
-                item.g.group_id,
-                item.g.name,
-                item.c.status,
-                item.c.created_at,
-                item.p.semester_id,
-                item.g.major_id,
-                m != null ? m.major_name : null,
-                leader != null ? (Guid?)leader.user_id : null,
-                leader != null ? leader.display_name : null,
-                leader != null ? leader.email : null
+                item.c.CandidateId,
+                item.p.PostId,
+                item.g.GroupId,
+                item.g.Name,
+                item.c.Status,
+                item.c.CreatedAt,
+                item.p.SemesterId,
+                item.g.MajorId,
+                m != null ? m.MajorName : null,
+                leader != null ? (Guid?)leader.UserId : null,
+                leader != null ? leader.DisplayName : null,
+                leader != null ? leader.Email : null
             );
 
     return await query.ToListAsync(ct);
     }
 
     public Task<ProfilePostInvitationDetail?> GetProfileInvitationAsync(Guid candidateId, Guid ownerUserId, CancellationToken ct)
-        => (from c in db.candidates.AsNoTracking()
-            join p in db.recruitment_posts.AsNoTracking() on c.post_id equals p.post_id
-            join g in db.groups.AsNoTracking() on c.applicant_group_id equals g.group_id
-            where c.candidate_id == candidateId
-                  && p.post_type == "individual"
-                  && p.user_id == ownerUserId
-                  && c.applicant_group_id != null
+        => (from c in db.Candidates.AsNoTracking()
+            join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
+            join g in db.Groups.AsNoTracking() on c.ApplicantGroupId equals g.GroupId
+            where c.CandidateId == candidateId
+                  && p.PostType == "individual"
+                  && p.UserId == ownerUserId
+                  && c.ApplicantGroupId != null
             select new ProfilePostInvitationDetail(
-                c.candidate_id,
-                p.post_id,
-                g.group_id,
-                p.semester_id,
-                g.major_id,
-                c.status))
+                c.CandidateId,
+                p.PostId,
+                g.GroupId,
+                p.SemesterId,
+                g.MajorId,
+                c.Status))
             .FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListAppliedByUserAsync(Guid userId, Teammy.Application.Posts.Dtos.ExpandOptions expand, CancellationToken ct)
     {
-        var q = db.recruitment_posts.AsNoTracking()
-            .Where(p => db.candidates.Any(c => c.post_id == p.post_id && c.applicant_user_id == userId));
+        var q = db.RecruitmentPosts.AsNoTracking()
+            .Where(p => db.Candidates.Any(c => c.PostId == p.PostId && c.ApplicantUserId == userId));
 
         return await q
-            .OrderByDescending(p => p.created_at)
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.groups.AsNoTracking(), ps => ps.p.group_id, g => g.group_id, (ps, grps) => new { ps, grps })
+            .OrderByDescending(p => p.CreatedAt)
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Groups.AsNoTracking(), ps => ps.p.GroupId, g => g.GroupId, (ps, grps) => new { ps, grps })
             .SelectMany(x => x.grps.DefaultIfEmpty(), (x, g) => new { x.ps.p, x.ps.s, g })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.p.major_id, m => m.major_id, (t, ms) => new { t.p, t.s, t.g, ms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.p.MajorId, m => m.MajorId, (t, ms) => new { t.p, t.s, t.g, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.p, x.s, x.g, m })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.major_id : null, gm => (Guid?)gm.major_id, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MajorId : null, gm => (Guid?)gm.MajorId, (t, gms) => new { t.p, t.s, t.g, t.m, gms })
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
-            .GroupJoin(db.topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.topic_id : null, tp => (Guid?)tp.topic_id, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
+            .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.mentor_id : null, u => (Guid?)u.user_id, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.group_id,
-                x.g != null ? x.g.name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.GroupId,
+                x.g != null ? x.g.Name : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Group) != 0 && x.g != null
                     ? new PostGroupDto(
-                        x.g.group_id,
-                        x.g.semester_id,
-                        x.g.mentor_id,
-                        x.g.name,
-                        x.g.description,
-                        x.g.status,
-                        x.g.max_members,
-                        x.g.major_id,
-                        x.g.topic_id,
-                        x.g.created_at,
-                        x.g.updated_at,
-                        x.gm != null ? new PostMajorDto(x.gm.major_id, x.gm.major_name) : null,
+                        x.g.GroupId,
+                        x.g.SemesterId,
+                        x.g.MentorId,
+                        x.g.Name,
+                        x.g.Description,
+                        x.g.Status,
+                        x.g.MaxMembers,
+                        x.g.MajorId,
+                        x.g.TopicId,
+                        x.g.CreatedAt,
+                        x.g.UpdatedAt,
+                        x.gm != null ? new PostMajorDto(x.gm.MajorId, x.gm.MajorName) : null,
                         x.topic != null ? new PostTopicDto(
-                            x.topic.topic_id,
-                            x.topic.semester_id,
-                            x.topic.major_id,
-                            x.topic.title,
-                            x.topic.description,
-                            x.topic.status,
-                            x.topic.created_by,
-                            x.topic.created_at) : null,
+                            x.topic.TopicId,
+                            x.topic.SemesterId,
+                            x.topic.MajorId,
+                            x.topic.Title,
+                            x.topic.Description,
+                            x.topic.Status,
+                            x.topic.CreatedBy,
+                            x.topic.CreatedAt) : null,
                         x.mentor != null ? new PostUserDto(
-                            x.mentor.user_id,
-                            x.mentor.email!,
-                            x.mentor.display_name!,
-                            x.mentor.avatar_url,
-                            x.mentor.email_verified) : null)
+                            x.mentor.UserId,
+                            x.mentor.Email!,
+                            x.mentor.DisplayName!,
+                            x.mentor.AvatarUrl,
+                            x.mentor.EmailVerified) : null)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.position_needed,
-                ParseSkills(x.p.required_skills),
-                x.p.group_id != null
-                    ? db.group_members.Count(mb => mb.group_id == x.p.group_id && (mb.status == "member" || mb.status == "leader"))
+                x.p.PositionNeeded,
+                ParseSkills(x.p.RequiredSkills),
+                x.p.GroupId != null
+                    ? db.GroupMembers.Count(mb => mb.GroupId == x.p.GroupId && (mb.Status == "member" || mb.Status == "leader"))
                     : 0,
-                x.p.description,
-                x.p.created_at,
-                x.p.application_deadline,
+                x.p.Description,
+                x.p.CreatedAt,
+                x.p.ApplicationDeadline,
                 true, // hasApplied luôn đúng với danh sách này
-                db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == userId)
-                    .Select(c => (Guid?)c.candidate_id).FirstOrDefault(),
-                db.candidates.Where(c => c.post_id == x.p.post_id && c.applicant_user_id == userId)
-                    .Select(c => c.status).FirstOrDefault(),
-                db.candidates.Count(c => c.post_id == x.p.post_id)
+                db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
+                    .Select(c => (Guid?)c.CandidateId).FirstOrDefault(),
+                db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
+                    .Select(c => c.Status).FirstOrDefault(),
+                db.Candidates.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ProfilePostSummaryDto>> ListProfilePostsAsync(string? skills, Guid? majorId, string? status, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.recruitment_posts.AsNoTracking()
-            .Where(p => p.post_type == "individual"
-                        && !db.group_members.Any(m =>
-                            m.user_id == p.user_id
-                            && m.semester_id == p.semester_id
-                            && (m.status == "member" || m.status == "leader")));
-        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.status == status);
-        if (majorId.HasValue) q = q.Where(p => p.major_id == majorId);
+        var q = db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.PostType == "individual"
+                        && !db.GroupMembers.Any(m =>
+                            m.UserId == p.UserId
+                            && m.SemesterId == p.SemesterId
+                            && (m.Status == "member" || m.Status == "leader")));
+        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.Status == status);
+        if (majorId.HasValue) q = q.Where(p => p.MajorId == majorId);
         // Lọc kỹ năng được xử lý ở service
 
         return await q
-            .OrderByDescending(p => p.created_at)
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.majors.AsNoTracking(), ps => ps.p.major_id, m => m.major_id, (ps, ms) => new { ps, ms })
+            .OrderByDescending(p => p.CreatedAt)
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Majors.AsNoTracking(), ps => ps.p.MajorId, m => m.MajorId, (ps, ms) => new { ps, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.ps.p, x.ps.s, m })
-            .GroupJoin(db.users.AsNoTracking(), t => t.p.user_id, u => u.user_id, (t, us) => new { t.p, t.s, t.m, us })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.p.UserId, u => u.UserId, (t, us) => new { t.p, t.s, t.m, us })
             .SelectMany(x => x.us.DefaultIfEmpty(), (x, u) => new { x.p, x.s, x.m, u })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.u != null ? (Guid?)t.u.major_id : null, um => (Guid?)um.major_id, (t, ums) => new { t.p, t.s, t.m, t.u, ums })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.u != null ? (Guid?)t.u.MajorId : null, um => (Guid?)um.MajorId, (t, ums) => new { t.p, t.s, t.m, t.u, ums })
             .SelectMany(x => x.ums.DefaultIfEmpty(), (x, um) => new { x.p, x.s, x.m, x.u, um })
             .Select(x => new ProfilePostSummaryDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.user_id,
-                x.u != null ? x.u.display_name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.UserId,
+                x.u != null ? x.u.DisplayName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.User) != 0 && x.u != null
                     ? new ProfilePostUserDto(
-                        x.u.user_id,
-                        x.u.email,
-                        x.u.display_name,
-                        x.u.avatar_url,
-                        x.u.email_verified,
-                        x.u.phone,
-                        x.u.student_code,
-                        x.u.gender,
-                        x.u.major_id,
-                        x.um != null ? x.um.major_name : null,
-                        x.u.skills,
-                        x.u.skills_completed,
-                        x.u.is_active,
-                        x.u.created_at,
-                        x.u.updated_at)
+                        x.u.UserId,
+                        x.u.Email,
+                        x.u.DisplayName,
+                        x.u.AvatarUrl,
+                        x.u.EmailVerified,
+                        x.u.Phone,
+                        x.u.StudentCode,
+                        x.u.Gender,
+                        x.u.MajorId,
+                        x.um != null ? x.um.MajorName : null,
+                        x.u.Skills,
+                        x.u.SkillsCompleted,
+                        x.u.IsActive,
+                        x.u.CreatedAt,
+                        x.u.UpdatedAt)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.description,
-                x.p.position_needed,
-                x.p.created_at,
+                x.p.Description,
+                x.p.PositionNeeded,
+                x.p.CreatedAt,
                 currentUserId.HasValue &&
-                    db.candidates.Any(c =>
-                        c.post_id == x.p.post_id &&
-                        (c.applied_by_user_id == currentUserId.Value ||
-                         (x.p.user_id == currentUserId.Value && c.applicant_group_id != null))),
+                    db.Candidates.Any(c =>
+                        c.PostId == x.p.PostId &&
+                        (c.AppliedByUserId == currentUserId.Value ||
+                         (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null))),
                 currentUserId.HasValue
-                    ? db.candidates
+                    ? db.Candidates
                         .Where(c =>
-                            c.post_id == x.p.post_id &&
-                            (c.applied_by_user_id == currentUserId.Value ||
-                             (x.p.user_id == currentUserId.Value && c.applicant_group_id != null)))
-                        .OrderByDescending(c => c.created_at)
-                        .Select(c => (Guid?)c.candidate_id)
+                            c.PostId == x.p.PostId &&
+                            (c.AppliedByUserId == currentUserId.Value ||
+                             (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null)))
+                        .OrderByDescending(c => c.CreatedAt)
+                        .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.candidates
+                    ? db.Candidates
                         .Where(c =>
-                            c.post_id == x.p.post_id &&
-                            (c.applied_by_user_id == currentUserId.Value ||
-                             (x.p.user_id == currentUserId.Value && c.applicant_group_id != null)))
-                        .OrderByDescending(c => c.created_at)
-                        .Select(c => c.status)
+                            c.PostId == x.p.PostId &&
+                            (c.AppliedByUserId == currentUserId.Value ||
+                             (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null)))
+                        .OrderByDescending(c => c.CreatedAt)
+                        .Select(c => c.Status)
                         .FirstOrDefault()
                     : null
             ))
@@ -545,94 +545,94 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     }
 
     public Task<ProfilePostDetailDto?> GetProfilePostAsync(Guid id, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => db.recruitment_posts.AsNoTracking()
-            .Where(p => p.post_id == id
-                        && p.post_type == "individual"
-                        && !db.group_members.Any(m =>
-                            m.user_id == p.user_id
-                            && m.semester_id == p.semester_id
-                            && (m.status == "member" || m.status == "leader")))
-            .Join(db.semesters.AsNoTracking(), p => p.semester_id, s => s.semester_id, (p, s) => new { p, s })
-            .GroupJoin(db.majors.AsNoTracking(), ps => ps.p.major_id, m => m.major_id, (ps, ms) => new { ps, ms })
+        => db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.PostId == id
+                        && p.PostType == "individual"
+                        && !db.GroupMembers.Any(m =>
+                            m.UserId == p.UserId
+                            && m.SemesterId == p.SemesterId
+                            && (m.Status == "member" || m.Status == "leader")))
+            .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
+            .GroupJoin(db.Majors.AsNoTracking(), ps => ps.p.MajorId, m => m.MajorId, (ps, ms) => new { ps, ms })
             .SelectMany(x => x.ms.DefaultIfEmpty(), (x, m) => new { x.ps.p, x.ps.s, m })
-            .GroupJoin(db.users.AsNoTracking(), t => t.p.user_id, u => u.user_id, (t, us) => new { t.p, t.s, t.m, us })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.p.UserId, u => u.UserId, (t, us) => new { t.p, t.s, t.m, us })
             .SelectMany(x => x.us.DefaultIfEmpty(), (x, u) => new { x.p, x.s, x.m, u })
-            .GroupJoin(db.position_lists.AsNoTracking(),
-                t => t.u != null ? t.u.desired_position_id : null,
-                pos => (Guid?)pos.position_id,
+            .GroupJoin(db.PositionLists.AsNoTracking(),
+                t => t.u != null ? t.u.DesiredPositionId : null,
+                pos => (Guid?)pos.PositionId,
                 (t, poss) => new { t.p, t.s, t.m, t.u, poss })
             .SelectMany(x => x.poss.DefaultIfEmpty(), (x, pos) => new { x.p, x.s, x.m, x.u, pos })
-            .GroupJoin(db.vw_students_pools.AsNoTracking(),
-                t => new { user_id = t.u != null ? (Guid?)t.u.user_id : null, semester_id = (Guid?)t.p.semester_id },
-                sp => new { user_id = sp.user_id, semester_id = sp.semester_id },
+            .GroupJoin(db.VwStudentsPools.AsNoTracking(),
+                t => new { user_id = t.u != null ? (Guid?)t.u.UserId : null, semester_id = (Guid?)t.p.SemesterId },
+                sp => new { user_id = sp.UserId, semester_id = sp.SemesterId },
                 (t, sps) => new { t.p, t.s, t.m, t.u, t.pos, sps })
-            .SelectMany(x => x.sps.DefaultIfEmpty(), (x, sp) => new { x.p, x.s, x.m, x.u, x.pos, SpDesiredPositionName = sp != null ? sp.desired_position_name : null })
-            .GroupJoin(db.majors.AsNoTracking(), t => t.u != null ? (Guid?)t.u.major_id : null, um => (Guid?)um.major_id, (t, ums) => new { t.p, t.s, t.m, t.u, t.pos, t.SpDesiredPositionName, ums })
+            .SelectMany(x => x.sps.DefaultIfEmpty(), (x, sp) => new { x.p, x.s, x.m, x.u, x.pos, SpDesiredPositionName = sp != null ? sp.DesiredPositionName : null })
+            .GroupJoin(db.Majors.AsNoTracking(), t => t.u != null ? (Guid?)t.u.MajorId : null, um => (Guid?)um.MajorId, (t, ums) => new { t.p, t.s, t.m, t.u, t.pos, t.SpDesiredPositionName, ums })
             .SelectMany(x => x.ums.DefaultIfEmpty(), (x, um) => new { x.p, x.s, x.m, x.u, x.pos, x.SpDesiredPositionName, um })
             .Select(x => new ProfilePostDetailDto(
-                x.p.post_id,
-                x.p.semester_id,
-                string.Concat(x.s.season ?? "", " ", (x.s.year.HasValue ? x.s.year.Value.ToString() : "")),
+                x.p.PostId,
+                x.p.SemesterId,
+                string.Concat(x.s.Season ?? "", " ", (x.s.Year.HasValue ? x.s.Year.Value.ToString() : "")),
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Semester) != 0
-                    ? new PostSemesterDto(x.s.semester_id, x.s.season, x.s.year, x.s.start_date, x.s.end_date, x.s.is_active)
+                    ? new PostSemesterDto(x.s.SemesterId, x.s.Season, x.s.Year, x.s.StartDate, x.s.EndDate, x.s.IsActive)
                     : null,
-                x.p.title,
-                x.p.status,
-                x.p.post_type,
-                x.p.user_id,
-                x.u != null ? x.u.display_name : null,
+                x.p.Title,
+                x.p.Status,
+                x.p.PostType,
+                x.p.UserId,
+                x.u != null ? x.u.DisplayName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.User) != 0 && x.u != null
                     ? new ProfilePostUserDto(
-                        x.u.user_id,
-                        x.u.email,
-                        x.u.display_name,
-                        x.u.avatar_url,
-                        x.u.email_verified,
-                        x.u.phone,
-                        x.u.student_code,
-                        x.u.gender,
-                        x.u.major_id,
-                        x.um != null ? x.um.major_name : null,
-                        x.u.skills,
-                        x.u.skills_completed,
-                        x.u.is_active,
-                        x.u.created_at,
-                        x.u.updated_at)
+                        x.u.UserId,
+                        x.u.Email,
+                        x.u.DisplayName,
+                        x.u.AvatarUrl,
+                        x.u.EmailVerified,
+                        x.u.Phone,
+                        x.u.StudentCode,
+                        x.u.Gender,
+                        x.u.MajorId,
+                        x.um != null ? x.um.MajorName : null,
+                        x.u.Skills,
+                        x.u.SkillsCompleted,
+                        x.u.IsActive,
+                        x.u.CreatedAt,
+                        x.u.UpdatedAt)
                     : null,
-                x.p.major_id,
-                x.m != null ? x.m.major_name : null,
+                x.p.MajorId,
+                x.m != null ? x.m.MajorName : null,
                 (expand & Teammy.Application.Posts.Dtos.ExpandOptions.Major) != 0 && x.m != null
-                    ? new PostMajorDto(x.m.major_id, x.m.major_name)
+                    ? new PostMajorDto(x.m.MajorId, x.m.MajorName)
                     : null,
-                x.p.description,
-                x.p.created_at,
-                x.p.position_needed,
+                x.p.Description,
+                x.p.CreatedAt,
+                x.p.PositionNeeded,
                 currentUserId.HasValue &&
-                    db.candidates.Any(c =>
-                        c.post_id == x.p.post_id &&
-                        (c.applied_by_user_id == currentUserId.Value ||
-                         (x.p.user_id == currentUserId.Value && c.applicant_group_id != null))),
+                    db.Candidates.Any(c =>
+                        c.PostId == x.p.PostId &&
+                        (c.AppliedByUserId == currentUserId.Value ||
+                         (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null))),
                 currentUserId.HasValue
-                    ? db.candidates
+                    ? db.Candidates
                         .Where(c =>
-                            c.post_id == x.p.post_id &&
-                            (c.applied_by_user_id == currentUserId.Value ||
-                             (x.p.user_id == currentUserId.Value && c.applicant_group_id != null)))
-                        .OrderByDescending(c => c.created_at)
-                        .Select(c => (Guid?)c.candidate_id)
+                            c.PostId == x.p.PostId &&
+                            (c.AppliedByUserId == currentUserId.Value ||
+                             (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null)))
+                        .OrderByDescending(c => c.CreatedAt)
+                        .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.candidates
+                    ? db.Candidates
                         .Where(c =>
-                            c.post_id == x.p.post_id &&
-                            (c.applied_by_user_id == currentUserId.Value ||
-                             (x.p.user_id == currentUserId.Value && c.applicant_group_id != null)))
-                        .OrderByDescending(c => c.created_at)
-                        .Select(c => c.status)
+                            c.PostId == x.p.PostId &&
+                            (c.AppliedByUserId == currentUserId.Value ||
+                             (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null)))
+                        .OrderByDescending(c => c.CreatedAt)
+                        .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                x.pos != null ? x.pos.position_name : x.SpDesiredPositionName
+                x.pos != null ? x.pos.PositionName : x.SpDesiredPositionName
             ))
             .FirstOrDefaultAsync(ct);
     private static IReadOnlyList<string>? ParseSkills(string? json)

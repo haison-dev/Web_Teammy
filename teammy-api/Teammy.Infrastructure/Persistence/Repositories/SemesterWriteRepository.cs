@@ -11,28 +11,28 @@ public sealed class SemesterWriteRepository(AppDbContext db) : ISemesterWriteRep
     {
         var (season, year) = SemesterCode.Parse(anySemesterText);
 
-        var exist = await db.semesters.AsNoTracking()
-            .Where(s => s.season!.ToLower() == season.ToLower() && s.year == year)
-            .Select(s => (Guid?)s.semester_id)
+        var exist = await db.Semesters.AsNoTracking()
+            .Where(s => s.Season!.ToLower() == season.ToLower() && s.Year == year)
+            .Select(s => (Guid?)s.SemesterId)
             .FirstOrDefaultAsync(ct);
 
         if (exist is not null) return exist.Value;
 
         var (start, end) = DefaultWindow(season, year);
 
-        var e = new semester
+        var e = new Semester
         {
-            semester_id = Guid.NewGuid(),
-            season      = season,              
-            year        = year,                
-            start_date  = start,               
-            end_date    = end,                 
-            is_active   = false,              
+            SemesterId = Guid.NewGuid(),
+            Season      = season,              
+            Year        = year,                
+            StartDate  = start,               
+            EndDate    = end,                 
+            IsActive   = false,              
         };
 
-        db.semesters.Add(e);
+        db.Semesters.Add(e);
         await db.SaveChangesAsync(ct);
-        return e.semester_id;
+        return e.SemesterId;
     }
     private static (DateOnly start, DateOnly end) DefaultWindow(string season, int year)
         => season switch

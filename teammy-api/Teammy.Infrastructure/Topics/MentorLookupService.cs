@@ -22,12 +22,12 @@ public sealed class MentorLookupService : IMentorLookupService
         var normalized = email.Trim().ToLowerInvariant();
 
         var mentor =
-            await (from u in _db.users
-                   join ur in _db.user_roles on u.user_id equals ur.user_id
-                   join r in _db.roles on ur.role_id equals r.role_id
-                   where u.is_active
-                         && u.email.ToLower() == normalized
-                         && r.name == "mentor"
+            await (from u in _db.Users
+                   join ur in _db.UserRoles on u.UserId equals ur.UserId
+                   join r in _db.Roles on ur.RoleId equals r.RoleId
+                   where u.IsActive
+                         && u.Email.ToLower() == normalized
+                         && r.Name == "mentor"
                    select u)
             .FirstOrDefaultAsync(ct);
 
@@ -35,6 +35,6 @@ public sealed class MentorLookupService : IMentorLookupService
             throw new BadRequestException(
                 $"Không tìm thấy mentor có email '{email}'.");
 
-        return mentor.user_id;
+        return mentor.UserId;
     }
 }

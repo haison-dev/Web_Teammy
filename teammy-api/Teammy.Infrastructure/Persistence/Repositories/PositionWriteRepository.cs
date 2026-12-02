@@ -15,22 +15,22 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
             throw new BadRequestException("Vui lòng nhập positionName.");
 
         var normalized = positionName.Trim();
-        var exists = await db.position_lists
-            .AnyAsync(p => p.major_id == majorId && p.position_name.ToLower() == normalized.ToLower(), ct);
+        var exists = await db.PositionLists
+            .AnyAsync(p => p.MajorId == majorId && p.PositionName.ToLower() == normalized.ToLower(), ct);
         if (exists)
             throw new ConflictException("Vị trí đã tồn tại trong chuyên ngành này.");
 
-        var entity = new position_list
+        var entity = new PositionList
         {
-            position_id = Guid.NewGuid(),
-            major_id = majorId,
-            position_name = normalized,
-            created_at = DateTime.UtcNow
+            PositionId = Guid.NewGuid(),
+            MajorId = majorId,
+            PositionName = normalized,
+            CreatedAt = DateTime.UtcNow
         };
 
-        db.position_lists.Add(entity);
+        db.PositionLists.Add(entity);
         await db.SaveChangesAsync(ct);
-        return entity.position_id;
+        return entity.PositionId;
     }
 
     public async Task UpdateAsync(Guid positionId, Guid majorId, string positionName, CancellationToken ct)
@@ -42,35 +42,35 @@ public sealed class PositionWriteRepository(AppDbContext db) : IPositionWriteRep
         if (string.IsNullOrWhiteSpace(positionName))
             throw new BadRequestException("Vui lòng nhập positionName.");
 
-        var entity = await db.position_lists
-            .FirstOrDefaultAsync(p => p.position_id == positionId, ct)
+        var entity = await db.PositionLists
+            .FirstOrDefaultAsync(p => p.PositionId == positionId, ct)
             ?? throw new NotFoundException("Không tìm thấy vị trí.");
 
         var normalized = positionName.Trim();
-        var exists = await db.position_lists
-            .AnyAsync(p => p.position_id != positionId
-                           && p.major_id == majorId
-                           && p.position_name.ToLower() == normalized.ToLower(), ct);
+        var exists = await db.PositionLists
+            .AnyAsync(p => p.PositionId != positionId
+                           && p.MajorId == majorId
+                           && p.PositionName.ToLower() == normalized.ToLower(), ct);
         if (exists)
             throw new ConflictException("Vị trí đã tồn tại trong chuyên ngành này.");
 
-        entity.major_id = majorId;
-        entity.position_name = normalized;
+        entity.MajorId = majorId;
+        entity.PositionName = normalized;
         await db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAsync(Guid positionId, CancellationToken ct)
     {
-        var entity = await db.position_lists
-            .FirstOrDefaultAsync(p => p.position_id == positionId, ct);
+        var entity = await db.PositionLists
+            .FirstOrDefaultAsync(p => p.PositionId == positionId, ct);
         if (entity is null)
             return;
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
-        await db.users.Where(u => u.desired_position_id == positionId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.desired_position_id, (Guid?)null), ct);
+        await db.Users.Where(u => u.DesiredPositionId == positionId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.DesiredPositionId, (Guid?)null), ct);
 
-        db.position_lists.Remove(entity);
+        db.PositionLists.Remove(entity);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

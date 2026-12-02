@@ -60,9 +60,9 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var affected = await db.topics
-            .Where(t => t.status == "open" && t.semester.end_date.HasValue && t.semester.end_date.Value < today)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.status, t => "closed"), ct);
+        var affected = await db.Topics
+            .Where(t => t.Status == "open" && t.Semester.EndDate.HasValue && t.Semester.EndDate.Value < today)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, t => "closed"), ct);
 
         if (affected > 0)
             _logger.LogInformation("Đã đóng {Count} đề tài của các học kỳ đã kết thúc.", affected);
@@ -73,10 +73,10 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var nextEndDate = await db.semesters.AsNoTracking()
-            .Where(s => s.end_date.HasValue && s.end_date.Value >= today)
-            .OrderBy(s => s.end_date)
-            .Select(s => s.end_date)
+        var nextEndDate = await db.Semesters.AsNoTracking()
+            .Where(s => s.EndDate.HasValue && s.EndDate.Value >= today)
+            .OrderBy(s => s.EndDate)
+            .Select(s => s.EndDate)
             .FirstOrDefaultAsync(ct);
 
         if (nextEndDate is null)
