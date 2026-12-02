@@ -30,3 +30,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Tài liệu nội bộ, chỉ giữ trên máy (không đưa lên git)
+docs/
