@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { dashboardApi } from "@/features/dashboard/api/dashboardApi";
 import { userApi } from "@/features/users/api/userApi";
 import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
@@ -7,15 +6,15 @@ import { notify } from "@/shared/feedback/feedbackStore";
 
 /** Các ô thống kê: { key (khóa dịch), fallback, field trong dữ liệu dashboard }. */
 export const ADMIN_STAT_CARDS = [
-  { key: "totalUsers", fallback: "Total Users", field: "totalUsers" },
-  { key: "activeUsers7d", fallback: "Active Users (7d)", field: "activeUsers" },
-  { key: "totalGroups", fallback: "Total Groups", field: "totalGroups" },
-  { key: "groupsWithMentor", fallback: "Groups with Mentor", field: "recruitingGroups" },
-  { key: "totalTopics", fallback: "Total Topics", field: "totalTopics" },
-  { key: "openTopics", fallback: "Open Topics", field: "openTopics" },
-  { key: "totalPosts", fallback: "Total Posts", field: "totalPosts" },
-  { key: "groupPosts", fallback: "Group Posts", field: "groupPosts" },
-  { key: "profilePosts", fallback: "Profile Posts", field: "profilePosts" },
+  { key: "totalUsers", title: "Tổng Người Dùng", field: "totalUsers" },
+  { key: "activeUsers7d", title: "Người Dùng Hoạt Động (7 ngày)", field: "activeUsers" },
+  { key: "totalGroups", title: "Tổng Nhóm", field: "totalGroups" },
+  { key: "groupsWithMentor", title: "Nhóm Có Giáo Viên Hướng Dẫn", field: "recruitingGroups" },
+  { key: "totalTopics", title: "Tổng Số Chủ Đề", field: "totalTopics" },
+  { key: "openTopics", title: "Chủ Đề Mở", field: "openTopics" },
+  { key: "totalPosts", title: "Tổng Số Bài Đăng", field: "totalPosts" },
+  { key: "groupPosts", title: "Bài Đăng Nhóm", field: "groupPosts" },
+  { key: "profilePosts", title: "Bài Đăng Cá Nhân", field: "profilePosts" },
 ];
 
 /**
@@ -23,12 +22,11 @@ export const ADMIN_STAT_CARDS = [
  * cards: [{ key, title, value }]; majorsData: [{ name, studentCount, studentsWithoutGroup, groupCount }].
  */
 export const useAdminDashboard = () => {
-  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState(null);
   const [majorsData, setMajorsData] = useState([]);
   const { semesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
-    onError: () => notify.error(t("error") || "Error", t("failedToFetchSemesters") || "Failed to fetch semesters"),
+    onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
 
   useEffect(() => {
@@ -39,7 +37,7 @@ export const useAdminDashboard = () => {
         const response = await dashboardApi.getAdminStats({ semesterId: selectedSemesterId });
         if (response?.data) setDashboardData(response.data);
       } catch {
-        notify.error(t("error") || "Error", "Failed to load dashboard statistics");
+        notify.error("Lỗi", "Failed to load dashboard statistics");
       } finally {
         setLoading(false);
       }
@@ -72,7 +70,7 @@ export const useAdminDashboard = () => {
     setSelectedSemesterId,
     cards: ADMIN_STAT_CARDS.map((card) => ({
       key: card.key,
-      title: t(card.key) || card.fallback,
+      title: card.title,
       value: dashboardData?.[card.field] || 0,
     })),
     majorsData,

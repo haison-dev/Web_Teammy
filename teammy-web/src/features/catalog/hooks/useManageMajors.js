@@ -1,5 +1,4 @@
 ﻿import { useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { majorApi } from "@/features/catalog/api/majorApi";
 import { moveNewItemsFirst } from "@/shared/utils/collection";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -16,18 +15,17 @@ const getMajorId = (major) => String(major?.majorId ?? major?.id);
  * Hàng hiển thị: { key, majorId, majorName, raw }.
  */
 export const useManageMajors = () => {
-  const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMajor, setEditingMajor] = useState(null);
   const form = useFormState({
     initialValues: { name: "" },
-    rules: { name: [{ required: true, message: t("required") || "Required" }] },
+    rules: { name: [{ required: true, message: "Bắt buộc" }] },
   });
 
   const { majors: majorList, setMajors: setMajorList, isLoading: loading, refetch: fetchMajors } = useMajors({
-    onError: () => notify.error(t("failedLoadMajors") || "Failed to load majors"),
+    onError: () => notify.error("Không thể tải chuyên ngành"),
   });
 
   const rows = useMemo(
@@ -67,7 +65,7 @@ export const useManageMajors = () => {
         const res = await majorApi.update(editingMajor.majorId, { name: values.name });
         const payload = res.data;
         const updated = (Array.isArray(payload) ? payload[0] : payload) || { ...editingMajor, majorName: values.name };
-        notify.success(t("updated") || "Updated successfully");
+        notify.success("Backlog đã cập nhật");
         setMajorList((prev) =>
           prev.map((m) =>
             (m.majorId ?? m.id) === (editingMajor.majorId ?? editingMajor.id)
@@ -79,7 +77,7 @@ export const useManageMajors = () => {
         const res = await majorApi.create({ name: values.name });
         const payload = res.data;
         const created = (Array.isArray(payload) ? payload[0] : payload) || { majorId: Date.now(), majorName: values.name };
-        notify.success(t("created") || "Created successfully");
+        notify.success("Tạo lúc");
         setMajorList((prev) => [{ ...created, majorName: created.majorName ?? created.name ?? values.name }, ...prev]);
       }
       setIsModalOpen(false);
@@ -88,7 +86,7 @@ export const useManageMajors = () => {
       // Lỗi từ backend (ví dụ trùng tên) hiện ngay tại ô nhập.
       const apiMessage = getErrorMessage(error);
       if (apiMessage) form.setErrors({ name: apiMessage });
-      else notify.error(t("saveFailed") || "Failed to save major");
+      else notify.error("Lưu thất bại");
     } finally {
       setSaving(false);
     }
@@ -96,19 +94,19 @@ export const useManageMajors = () => {
 
   const remove = async (major) => {
     const ok = await confirm({
-      title: t("confirmDelete")?.replace("{name}", major.majorName) || `Delete ${major.majorName}?`,
-      content: t("confirmDeleteContent") || "This action cannot be undone. Do you want to continue?",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác nhận xóa"?.replace("{name}", major.majorName) || `Delete ${major.majorName}?`,
+      content: "Hành động này không thể hoàn tác. Bạn có muốn tiếp tục?",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await majorApi.remove(major.majorId);
-      notify.success(t("deleted") || "Deleted successfully");
+      notify.success("Đã xóa thành công");
       await fetchMajors();
     } catch {
-      notify.error(t("deleteFailed") || "Failed to delete major");
+      notify.error("Xóa thất bại");
     }
   };
 
@@ -116,7 +114,7 @@ export const useManageMajors = () => {
 
   const excelImport = useExcelImport({
     importFile: majorApi.importFile,
-    failedMessage: t("importFailed") || "Failed to import majors",
+    failedMessage: "Nhập thất bại",
     onImported: async () => {
       const knownIds = new Set(majorList.map(getMajorId));
       await fetchMajors();

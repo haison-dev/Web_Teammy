@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { dashboardApi } from "@/features/dashboard/api/dashboardApi";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { topicApi } from "@/features/topics/api/topicApi";
@@ -8,10 +7,10 @@ import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
 
 export const MODERATOR_STAT_CARDS = [
-  { key: "totalGroups", fallback: "Total Groups", field: "totalGroups" },
-  { key: "groupsMissingTopic", fallback: "Groups Missing Topic", field: "groupsWithoutTopic" },
-  { key: "groupsMissingMember", fallback: "Groups Missing Member", field: "groupsWithoutMember" },
-  { key: "studentsWithoutGroup", fallback: "Students Without Group", field: "studentsWithoutGroup" },
+  { key: "totalGroups", title: "Tổng Nhóm", field: "totalGroups" },
+  { key: "groupsMissingTopic", title: "Nhóm Thiếu Chủ Đề", field: "groupsWithoutTopic" },
+  { key: "groupsMissingMember", title: "Nhóm Thiếu Thành Viên", field: "groupsWithoutMember" },
+  { key: "studentsWithoutGroup", title: "Sinh Viên Không Có Nhóm", field: "studentsWithoutGroup" },
 ];
 
 /** Trạng thái nhóm/đề tài → loại hiển thị ("success" | "warning" | "error" | "default"). */
@@ -24,7 +23,6 @@ export const TOPIC_STATUS_TONE = { open: "success", closed: "error" };
  * Đề tài: { title, majorName, mentors: [{ mentorName }], status }.
  */
 export const useModeratorDashboard = () => {
-  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState(null);
   const [groups, setGroups] = useState([]);
@@ -32,7 +30,7 @@ export const useModeratorDashboard = () => {
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [loadingTopics, setLoadingTopics] = useState(false);
   const { semesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
-    onError: () => notify.error(t("error") || "Error", t("failedToFetchSemesters") || "Failed to fetch semesters"),
+    onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
 
   useEffect(() => {
@@ -63,7 +61,7 @@ export const useModeratorDashboard = () => {
         const response = await dashboardApi.getModeratorStats({ semesterId: selectedSemesterId });
         if (response?.data) setDashboardData(response.data);
       } catch {
-        notify.error(t("error"), "Failed to load dashboard statistics");
+        notify.error("Lỗi", "Failed to load dashboard statistics");
       } finally {
         setLoading(false);
       }
@@ -79,7 +77,7 @@ export const useModeratorDashboard = () => {
     setSelectedSemesterId,
     cards: MODERATOR_STAT_CARDS.map((card) => ({
       key: card.key,
-      title: t(card.key) || card.fallback,
+      title: card.title,
       value: dashboardData?.[card.field] ?? 0,
     })),
     groups,

@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { reportApi } from "@/features/reports/api/reportApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -36,7 +35,6 @@ const toLogRow = (item, index) => ({
  * filters.dateRange: ["YYYY-MM-DD", "YYYY-MM-DD"] hoặc null.
  */
 export const useAuditLogs = () => {
-  const { t } = useTranslation();
   const [filters, setFilters] = useState({ search: "", action: ALL_ACTION, dateRange: null });
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,8 +47,8 @@ export const useAuditLogs = () => {
         setLogs((Array.isArray(res?.data) ? res.data : []).map(toLogRow));
       } catch (error) {
         notify.error(
-          t("failedToFetchLogs") || "Failed to fetch logs",
-          getErrorMessage(error) || t("pleaseTryAgain") || "Please try again",
+          "Không tải được nhật ký",
+          getErrorMessage(error) || "Vui lòng thử lại.",
         );
         setLogs([]);
       } finally {

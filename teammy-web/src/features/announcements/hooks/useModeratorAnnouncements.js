@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { announcementApi } from "@/features/announcements/api/announcementApi";
 import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
@@ -25,7 +24,6 @@ const toGroupItem = (g) => ({
  * Tiêu đề/nội dung tự điền theo mẫu cho tới khi người dùng sửa (isDirty); resetTemplate để điền lại.
  */
 export const useModeratorAnnouncements = () => {
-  const { t } = useTranslation();
   const savedUser = useAuthStore((state) => state.userInfo);
   const [filterType, setFilterType] = useState("withoutTopic");
   const [selectedIds, setSelectedIds] = useState([]);
@@ -36,7 +34,7 @@ export const useModeratorAnnouncements = () => {
   const [sending, setSending] = useState(false);
   const [overview, setOverview] = useState(null);
   const { semesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
-    onError: () => notify.error(t("error") || "Error", t("failedToFetchSemesters") || "Failed to fetch semesters"),
+    onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
 
   useEffect(() => {
@@ -50,7 +48,7 @@ export const useModeratorAnnouncements = () => {
       .getPlanningOverview({ majorId: savedUser?.majorId, semesterId: selectedSemesterId })
       .then((res) => setOverview(res?.data || null))
       .catch((error) =>
-        notify.error(t("error") || "Error", getErrorMessage(error) || t("failedToFetchData") || "Failed to fetch data"),
+        notify.error("Lỗi", getErrorMessage(error) || "Lấy dữ liệu thất bại"),
       )
       .finally(() => setLoading(false));
     // Tải lại khi đổi học kỳ hoặc chuyên ngành.
@@ -121,9 +119,9 @@ export const useModeratorAnnouncements = () => {
   };
 
   const send = async () => {
-    if (!selectedIds.length) return notify.info(t("pleaseSelectAtLeastOne") || "Please select at least one recipient.");
-    if (!title.trim()) return notify.info(t("titleRequired") || "Please enter a title.");
-    if (!msg.trim()) return notify.info(t("messageRequired") || "Please enter a message.");
+    if (!selectedIds.length) return notify.info("Vui lòng chọn ít nhất một sinh viên hoặc nhóm để thông báo");
+    if (!title.trim()) return notify.info("Vui lòng nhập tiêu đề backlog.");
+    if (!msg.trim()) return notify.info("Nội dung là bắt buộc");
 
     setSending(true);
     try {
@@ -137,11 +135,11 @@ export const useModeratorAnnouncements = () => {
         pinned: false,
         ...(scope === "students_without_group" ? { targetUserIds: selectedIds } : { targetGroupIds: selectedIds }),
       });
-      notify.success(t("sentSuccessfully") || "Sent successfully.");
+      notify.success("Gửi thành công");
       setSelectedIds([]);
       setIsDirty(false);
     } catch (error) {
-      notify.error(t("error") || "Error", getErrorMessage(error) || t("failedToSendNotification") || "Failed to send notification");
+      notify.error("Lỗi", getErrorMessage(error) || "Gửi thông báo thất bại");
     } finally {
       setSending(false);
     }

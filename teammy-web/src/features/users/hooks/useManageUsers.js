@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { userApi } from "@/features/users/api/userApi";
 import { toList } from "@/shared/utils/collection";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
@@ -35,7 +34,6 @@ export const toUserRow = (u, idx = 0) => ({
  */
 export const useManageUsers = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const [filters, setFilters] = useState({ role: "All Roles", status: "All Status", major: ALL_MAJOR, search: "" });
   const [selectedUser, setSelectedUser] = useState(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -44,7 +42,7 @@ export const useManageUsers = () => {
   const [userList, setUserList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const { majors } = useMajors({ onError: () => notify.error(t("failedLoadMajors") || "Failed to load majors") });
+  const { majors } = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
 
   useEffect(() => {
     let mounted = true;
@@ -54,7 +52,7 @@ export const useManageUsers = () => {
         const list = toList((await userApi.adminList()).data);
         if (mounted) setUserList(list.map(toUserRow));
       } catch {
-        notify.error(t("failedLoadUsers") || "Failed to load users");
+        notify.error("Không tải được danh sách người dùng");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -86,7 +84,7 @@ export const useManageUsers = () => {
         avatarUrl: fullUser?.avatarUrl || user.avatarUrl,
       });
     } catch {
-      notify.error(t("failedLoadUserDetails") || "Failed to load user details");
+      notify.error("Không tải được chi tiết người dùng");
     } finally {
       setDetailLoading(false);
     }
@@ -100,21 +98,21 @@ export const useManageUsers = () => {
   const ban = async (user) => {
     const name = user.displayName || user.name;
     const ok = await confirm({
-      title: t("confirmBanTitle")?.replace("{name}", user.displayName) || `Ban ${user.displayName}?`,
+      title: "Cấm {name}?"?.replace("{name}", user.displayName) || `Ban ${user.displayName}?`,
       content:
-        t("confirmBanContent")?.replace("{name}", user.displayName) ||
+        "Bạn có chắc chắn muốn cấm {name} khỏi nền tảng? Hành động này không thể hoàn tác."?.replace("{name}", user.displayName) ||
         `Are you sure you want to ban ${user.displayName}? This action can be undone later.`,
-      okText: t("confirmBanOk") || "Confirm Ban",
-      cancelText: t("confirmBanCancel") || "Cancel",
+      okText: "Cấm Người Dùng",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await userApi.adminBan(user.raw?.userId || user.key);
       setUserList((prev) => prev.map((u) => (u.key === user.key ? { ...u, isActive: false } : u)));
-      notify.success(t("userBannedSuccess")?.replace("{name}", name) || `${name} has been banned.`);
+      notify.success("Người dùng đã bị cấm thành công."?.replace("{name}", name) || `${name} has been banned.`);
     } catch {
-      notify.error(t("userBanFailed")?.replace("{name}", name) || `Failed to ban ${name}`);
+      notify.error("Cấm người dùng thất bại."?.replace("{name}", name) || `Failed to ban ${name}`);
     }
   };
 

@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { userApi } from "@/features/users/api/userApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -69,7 +68,6 @@ const buildPreview = (validationResult, uploadedUsers) =>
  * step: 0 | 1 | 2 (xem IMPORT_STEPS).
  */
 export const useUserImport = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState([]);
@@ -87,12 +85,12 @@ export const useUserImport = () => {
       const result = (await userApi.validateImport(uploadedUsers)).data;
       setPreview(buildPreview(result, uploadedUsers));
       notify.success(
-        t("fileValidated") || "File validated successfully",
+        "Tệp đã được xác thực thành công.",
         `${result.summary?.validRows || 0}/${result.summary?.totalRows || 0} valid rows`,
       );
       setStep(1);
     } catch (error) {
-      notify.error(t("fileUploadFailed") || "Failed to upload file", getErrorMessage(error) || "Please try again");
+      notify.error("Tải file lên thất bại", getErrorMessage(error) || "Please try again");
     } finally {
       setValidating(false);
     }
@@ -101,17 +99,17 @@ export const useUserImport = () => {
   const downloadTemplate = async () => {
     try {
       downloadBlob(await userApi.downloadTemplate(), "UserImportTemplate.xlsx");
-      notify.success(t("templateDownloaded") || "Template downloaded");
+      notify.success("Đã tải mẫu xuống");
     } catch {
       writeSheet(TEMPLATE_FALLBACK, "UserImportTemplate.xlsx");
-      notify.info(t("templateGeneratedLocally") || "Template generated locally (API error)");
+      notify.info("Mẫu được tạo cục bộ (lỗi API)");
     }
   };
 
   /** Bước 2: gửi tệp gốc để import. */
   const confirmImport = async () => {
     if (!originalFile) {
-      notify.error(t("error") || "Error", t("noFileFound") || "No file found. Please start over.");
+      notify.error("Lỗi", "Không tìm thấy file. Vui lòng bắt đầu lại.");
       return;
     }
     setImporting(true);
@@ -119,13 +117,13 @@ export const useUserImport = () => {
       const res = await userApi.importFile(originalFile);
       if (res?.data) {
         notify.success(
-          t("importSuccess") || "Import Successful",
+          "Nhập thành công",
           `${res.data.createdCount || preview.length} users imported successfully`,
         );
         setStep(2);
       }
     } catch (error) {
-      notify.error(t("importFailed") || "Import Failed", getErrorMessage(error) || t("pleaseTryAgain"));
+      notify.error("Nhập thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setImporting(false);
     }
