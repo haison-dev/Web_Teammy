@@ -1,968 +1,271 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { Tabs, Breadcrumb, Skeleton, Card, DatePicker } from "antd";
-import dayjs from "dayjs";
-import GroupInfoCard from "@/features/groups/components/GroupInfoCard";
-import OverviewSection from "@/features/groups/components/OverviewSection";
-import MembersPanel from "@/features/groups/components/MembersPanel";
-import FeedbackTab from "@/features/feedback/components/FeedbackTab";
-import CloseGroupModal from "@/features/groups/components/CloseGroupModal";
-import { message } from "antd";
-import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
-import KanbanTab from "@/features/workspace/components/KanbanTab";
+﻿import { ArrowLeft, BookOpen, CalendarClock, Check, Crown, GraduationCap, KanbanSquare, LayoutGrid, Lock, MessageSquareText, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useMentorGroupDetail } from "@/features/groups/hooks/useMentorGroupDetail";
+import KanbanBoardView from "@/features/workspace/components/KanbanBoardView";
 import BacklogTab from "@/features/workspace/components/BacklogTab";
 import MilestonesTab from "@/features/workspace/components/MilestonesTab";
-import ReportsTab from "@/features/workspace/components/ReportsTab";
-import TaskModal from "@/features/workspace/components/kanban/TaskModal";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
-import { getErrorMessage } from "@/shared/api/apiError";
-import { useAuthStore } from "@/features/auth/store/authStore";
-import { realtimeClient } from "@/shared/realtime/realtimeClient";
-import { ChartColumnIcon, HouseIcon, FileTextIcon, UsersIcon, LayoutGridIcon } from "lucide-react";
+import ReportTab from "@/features/workspace/components/ReportTab";
+import TaskDetailModal from "@/features/workspace/components/TaskDetailModal";
+import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
+import Avatar from "@/shared/components/Avatar";
+import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
+import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
-export default function MentorGroupDetailPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const userInfo = useAuthStore((state) => state.userInfo);
-  const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState("overview");
-  const [groupDetail, setGroupDetail] = useState(null);
-  const [groupMembersList, setGroupMembersList] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("kanban");
-  const lastHydratedIdRef = useRef(null);
-  const lastCloseActionRef = useRef({ action: null, groupId: null, at: 0 });
-  const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
-  const [closeGroupModalOpen, setCloseGroupModalOpen] = useState(false);
-  const [closeGroupLoading, setCloseGroupLoading] = useState(false);
-  const [contributionScores, setContributionScores] = useState([]);
-  const [scoreFrom, setScoreFrom] = useState(dayjs());
-  const [scoreTo, setScoreTo] = useState(dayjs());
-  const [scoreHigh] = useState(5);
-  const [scoreMedium] = useState(3);
-  const [scoreLow] = useState(1);
-  const readOnlyWorkspace = true;
+// Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), phản hồi; duyệt yêu cầu đóng nhóm.
+// Logic: useMentorGroupDetail. Tái dùng các thành phần workspace ở chế độ chỉ xem.
 
-  // Get group status - only check if groupDetail is loaded
-  const groupStatus = groupDetail?.status || "";
-  const isGroupClosed = groupDetail?.status ? (groupDetail.status.toLowerCase().includes("closed")) : false;
+const TABS = [
+  { key: "overview", label: "Tổng quan", icon: LayoutGrid },
+  { key: "contributions", label: "Đóng góp", icon: Trophy },
+  { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
+  { key: "feedback", label: "Phản hồi", icon: MessageSquareText },
+];
 
-  const {
-    filteredColumns,
-    columnMeta,
-    groupMembers,
-    selectedTask,
-    setSelectedTask,
-    handleDragOver,
-    handleDragEnd,
-    createColumn,
-    createTask,
-    updateTaskFields,
-    updateTaskAssignees,
-    deleteTask,
-    deleteColumn,
-    loading: kanbanLoading,
-    error: kanbanError,
-    refetchBoard,
-    loadTaskComments,
-    addTaskComment,
-    updateTaskComment,
-    deleteTaskComment,
-  } = useKanbanBoard(id, {
-    skipApiCalls: isGroupClosed,
-    groupStatus: groupStatus,
-  });
+const WORKSPACE_TABS = { kanban: "Bảng", backlog: "Backlog", milestones: "Cột mốc", reports: "Báo cáo" };
 
-  const fetchGroupDetail = useCallback(async () => {
-    if (!id) return;
-    try {
-      setLoading(true);
-      const response = await groupApi.getById(id);
-      const data = response?.data || null;
-      setGroupDetail(data);
-    } catch (error) {
-      console.error("Failed to fetch group detail:", error);
-      setGroupDetail(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+const STATUS_TONE = { recruiting: "amber", active: "emerald", closed: "rose", pending_close: "violet" };
+const STATUS_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng", pending_close: "Chờ đóng" };
 
-  const fetchContributionScores = useCallback(async (range = {}) => {
-    if (!id) return;
-    try {
-      const res = await projectReportApi.getContributionScores(id, range);
-      const payload = res.data;
-      const members = Array.isArray(payload?.members) ? payload.members : [];
-      setContributionScores(members);
-    } catch (error) {
-      console.error("Failed to fetch contribution scores:", error);
-      setContributionScores([]);
-    }
-  }, [id]);
+const progressTone = (v) => (v >= 60 ? "emerald" : v >= 30 ? "blue" : "amber");
 
-  useEffect(() => {
-    fetchGroupDetail();
-  }, [fetchGroupDetail]);
-
-  useEffect(() => {
-    fetchContributionScores({
-      From: dayjs().format("YYYY-MM-DD"),
-      To: dayjs().format("YYYY-MM-DD"),
-      High: 5,
-      Medium: 3,
-      Low: 1,
-    });
-  }, [fetchContributionScores]);
-
-  const updateScoreFilter = (nextFrom, nextTo) => {
-    const params = {};
-    if (nextFrom) params.From = nextFrom.format("YYYY-MM-DD");
-    if (nextTo) params.To = nextTo.format("YYYY-MM-DD");
-    params.High = 5;
-    params.Medium = 3;
-    params.Low = 1;
-    fetchContributionScores(params);
-  };
-
-  useEffect(() => {
-    if (!id || loading) return;
-    if (lastHydratedIdRef.current === id) return;
-    lastHydratedIdRef.current = id;
-    if (typeof window === "undefined") return;
-    const storedTab = window.localStorage.getItem(`mentor-group:tab:${id}`);
-    const storedWorkspaceTab = window.localStorage.getItem(
-      `mentor-group:workspaceTab:${id}`,
-    );
-    const allowedTabs = new Set([
-      "overview",
-      "contributions",
-      "workspace",
-      "feedback",
-    ]);
-    const workspaceTabs = new Set([
-      "kanban",
-      "backlog",
-      "milestones",
-      "reports",
-    ]);
-    const nextTab =
-      storedTab && allowedTabs.has(storedTab) ? storedTab : "overview";
-    const nextWorkspaceTab =
-      storedWorkspaceTab && workspaceTabs.has(storedWorkspaceTab)
-        ? storedWorkspaceTab
-        : "kanban";
-    setActiveTab(nextTab);
-    setActiveWorkspaceTab(nextWorkspaceTab);
-  }, [id, loading]);
-
-  useEffect(() => {
-    if (!id || typeof window === "undefined") return;
-    window.localStorage.setItem(`mentor-group:tab:${id}`, activeTab);
-  }, [activeTab, id]);
-
-  useEffect(() => {
-    if (!id || typeof window === "undefined") return;
-    window.localStorage.setItem(
-      `mentor-group:workspaceTab:${id}`,
-      activeWorkspaceTab,
-    );
-  }, [activeWorkspaceTab, id]);
-
-  // Realtime: listen GroupStatusChanged và refetch nếu payload groupId trùng
-  useEffect(() => {
-    const handler = (payload) => {
-      if (!payload || !payload.groupId) return;
-      if (String(payload.groupId) !== String(id)) return;
-
-      console.log("[GroupStatusChanged][mentor-view]", payload);
-      const { action } = payload;
-      if (
-        action === "close_requested" ||
-        action === "close_confirmed" ||
-        action === "close_rejected"
-      ) {
-        fetchGroupDetail();
-        const lastAction = lastCloseActionRef.current;
-        const shouldSuppress =
-          lastAction?.action === action &&
-          String(lastAction?.groupId) === String(payload.groupId) &&
-          Date.now() - (lastAction?.at || 0) < 5000;
-        if (shouldSuppress) return;
-        lastCloseActionRef.current = {
-          action,
-          groupId: payload.groupId,
-          at: Date.now(),
-        };
-
-        message.info(
-          action === "close_requested"
-            ? t("closeGroupRequested") || "Close group requested"
-            : action === "close_confirmed"
-            ? t("closeGroupConfirmed") || "Close group confirmed"
-            : t("closeGroupRejected") || "Close group rejected"
-        );
-      }
-    };
-
-    const unsubscribe = realtimeClient.on("GroupStatusChanged", handler);
-    return () => {
-      unsubscribe();
-    };
-  }, [id, fetchGroupDetail]);
-
-  // Fetch group members (independent of workspace / board status)
-  const fetchGroupMembers = useCallback(async () => {
-    if (!id) return;
-    try {
-      const res = await groupApi.listMembers(id);
-      const membersRaw = Array.isArray(res?.data) ? res.data : [];
-
-      const normalizedMembers = membersRaw.map((m) => {
-        const email = m.email || "";
-        const avatarFromApi =
-          m.avatarUrl ||
-          m.avatarURL ||
-          m.avatar_url ||
-          m.avatar ||
-          m.imageUrl ||
-          m.imageURL ||
-          m.image_url ||
-          m.photoURL ||
-          m.photoUrl ||
-          m.photo_url ||
-          m.profileImage ||
-          m.user?.avatarUrl ||
-          m.user?.avatar ||
-          m.user?.photoURL ||
-          m.user?.photoUrl ||
-          m.user?.imageUrl ||
-          m.user?.profileImage ||
-          "";
-
-        const memberId =
-          m.id || m.memberId || m.userId || m.userID || m.accountId || "";
-
-        return {
-          id: memberId,
-          name: m.displayName || m.name || "",
-          email,
-          role: m.role || m.status || "",
-          joinedAt: m.joinedAt,
-          avatarUrl: avatarFromApi,
-          assignedRoles: m.assignedRoles || [],
-        };
-      });
-
-      setGroupMembersList(normalizedMembers);
-    } catch (error) {
-      console.error("Failed to fetch group members:", error);
-      setGroupMembersList([]);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchGroupMembers();
-  }, [fetchGroupMembers]);
-
-  // Check mentor assignment after groupDetail is loaded
-  useEffect(() => {
-    if (groupDetail && userInfo?.email) {
-      const mentors = Array.isArray(groupDetail?.mentors) ? groupDetail.mentors : [];
-      if (mentors.length > 0) {
-        const currentUserEmail = userInfo.email.toLowerCase();
-        // Kiểm tra xem user hiện tại có trong danh sách mentors không
-        const isAssignedMentor = mentors.some((mentor) => {
-          const mentorEmail = (mentor.email || mentor.userEmail || "").toLowerCase();
-          return mentorEmail === currentUserEmail;
-        });
-        
-        if (!isAssignedMentor) {
-          // Not the assigned mentor, redirect to my-groups
-          navigate("/mentor/my-groups");
-        }
-      }
-    }
-  }, [groupDetail, userInfo, navigate]);
-
-  const descriptionText = (groupDetail?.description || "").trim();
-  const mentors = Array.isArray(groupDetail?.mentors) ? groupDetail.mentors : [];
-  const mentor = mentors.length > 0 ? mentors[0] : null;
-
-  const contributionStats = useMemo(() => {
-    const memberMap = new Map();
-    (groupMembersList || []).forEach((member) => {
-      const key =
-        member.id ||
-        member.userId ||
-        member.memberId ||
-        member.accountId ||
-        member.email;
-      if (key) memberMap.set(String(key), member);
-    });
-
-    return (contributionScores || []).map((score) => {
-      const member = memberMap.get(String(score.memberId)) || {};
-      return {
-        ...member,
-        ...score,
-        name:
-          score.memberName ||
-          member.displayName ||
-          member.name ||
-          "Unknown",
-        avatarUrl: member.avatarUrl,
-        email: member.email,
-        role: member.role,
-      };
-    });
-  }, [contributionScores, groupMembersList]);
-
-  const isMentor = React.useMemo(() => {
-    if (!userInfo?.email || mentors.length === 0) return false;
-    const currentEmail = userInfo.email.toLowerCase();
-    // Kiểm tra xem user hiện tại có trong danh sách mentors không
-    return mentors.some((m) => {
-      const mentorEmail = (m.email || m.userEmail || "").toLowerCase();
-      return mentorEmail === currentEmail;
-    });
-  }, [mentors, userInfo]);
-
-  const isPendingClose = () => {
-    if (!groupStatus) return false;
-    const statusLower = groupStatus.toLowerCase();
-    return statusLower.includes("pending_close") || statusLower.includes("pending-close");
-  };
-
-  const handleCloseGroupClick = () => {
-    setCloseGroupModalOpen(true);
-  };
-
-  const handleConfirmClose = async () => {
-    if (!id) return;
-    try {
-      setCloseGroupLoading(true);
-      lastCloseActionRef.current = {
-        action: "close_confirmed",
-        groupId: id,
-        at: Date.now(),
-      };
-      await groupApi.confirmClose(id);
-      message.success(t("closeGroupConfirmed") || "Group close request confirmed successfully");
-      setCloseGroupModalOpen(false);
-      await fetchGroupDetail();
-    } catch (error) {
-      console.error("Failed to confirm close group:", error);
-      message.warning(
-        getErrorMessage(error) ||
-          t("failedToConfirmClose") ||
-          "Failed to confirm close group"
-      );
-    } finally {
-      setCloseGroupLoading(false);
-    }
-  };
-
-  const handleRejectClose = async () => {
-    if (!id) return;
-    try {
-      setCloseGroupLoading(true);
-      lastCloseActionRef.current = {
-        action: "close_rejected",
-        groupId: id,
-        at: Date.now(),
-      };
-      await groupApi.rejectClose(id);
-      message.success(t("closeGroupRejected") || "Group close request rejected successfully");
-      setCloseGroupModalOpen(false);
-      await fetchGroupDetail();
-    } catch (error) {
-      console.error("Failed to reject close group:", error);
-      message.warning(
-        getErrorMessage(error) ||
-          t("failedToRejectClose") ||
-          "Failed to reject close group"
-      );
-    } finally {
-      setCloseGroupLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen space-y-6 animate-fadeIn">
-        {/* Breadcrumb Skeleton */}
-        <Breadcrumb
-          items={[
-            {
-              title: <Skeleton.Input active size="small" style={{ width: 100, height: 16 }} />,
-            },
-            {
-              title: <Skeleton.Input active size="small" style={{ width: 150, height: 16 }} />,
-            },
-          ]}
-        />
-
-        {/* Tabs Skeleton */}
-        <Card className="!bg-white !rounded-2xl !shadow-sm !p-6 !mt-4">
-          {/* Tab Headers Skeleton */}
-          <div className="flex gap-4 mb-6 border-b border-gray-200">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton.Input key={i} active size="small" style={{ width: 100, height: 40 }} />
-            ))}
-          </div>
-
-          {/* Content Skeleton */}
-          <div className="space-y-6">
-            {/* InfoCard Skeleton */}
-            <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <Skeleton.Input active size="large" style={{ width: "40%", height: 32, marginBottom: 12 }} />
-                    <Skeleton.Input active size="small" style={{ width: "60%", height: 20, marginBottom: 16 }} />
-                  </div>
-                  <Skeleton.Button active size="small" style={{ width: 100, height: 36 }} />
-                </div>
-                <div className="flex flex-wrap items-center gap-4">
-                  <Skeleton.Input active size="small" style={{ width: 120, height: 16 }} />
-                  <Skeleton.Input active size="small" style={{ width: 150, height: 16 }} />
-                  <Skeleton.Input active size="small" style={{ width: 100, height: 16 }} />
-                  <Skeleton.Input active size="small" style={{ width: 130, height: 16 }} />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <Skeleton.Input active size="small" style={{ width: 80, height: 14 }} />
-                    <Skeleton.Input active size="small" style={{ width: 40, height: 14 }} />
-                  </div>
-                  <Skeleton.Input active style={{ width: "100%", height: 8, borderRadius: 4 }} />
-                </div>
-              </div>
-            </Card>
-
-            {/* Grid Layout Skeleton */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Column - OverviewSection Skeleton */}
-              <div className="lg:col-span-2 space-y-4">
-                {/* Description Card */}
-                <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Skeleton.Avatar active size={20} shape="square" />
-                      <Skeleton.Input active size="small" style={{ width: 120, height: 20 }} />
-                    </div>
-                    <Skeleton paragraph={{ rows: 3, width: ["100%", "90%", "80%"] }} />
-                  </div>
-                </Card>
-
-                {/* Recent Activity Card */}
-                <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Skeleton.Avatar active size={20} shape="square" />
-                        <Skeleton.Input active size="small" style={{ width: 140, height: 20 }} />
-                      </div>
-                      <Skeleton.Input active size="small" style={{ width: 60, height: 16 }} />
-                    </div>
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="flex items-start gap-3">
-                          <Skeleton.Avatar active size={10} shape="circle" />
-                          <div className="flex-1 space-y-2">
-                            <Skeleton.Input active style={{ width: "70%", height: 16 }} />
-                            <Skeleton.Input active style={{ width: "50%", height: 14 }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </Card>
-
-                {/* Technologies Card */}
-                <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                      <Skeleton.Avatar active size={20} shape="square" />
-                      <Skeleton.Input active size="small" style={{ width: 120, height: 20 }} />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <Skeleton.Input key={i} active size="small" style={{ width: 60 + i * 5, height: 28, borderRadius: 12 }} />
-                      ))}
-                    </div>
-                  </div>
-                </Card>
-              </div>
-
-              {/* Right Column - MembersPanel Skeleton */}
-              <div className="space-y-4">
-                {/* Team Members Card */}
-                <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Skeleton.Avatar active size={20} shape="square" />
-                        <Skeleton.Input active size="small" style={{ width: 130, height: 20 }} />
-                      </div>
-                      <Skeleton.Input active size="small" style={{ width: 60, height: 16 }} />
-                    </div>
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="flex items-center justify-between border border-gray-200 rounded-xl p-3">
-                          <div className="flex items-center gap-3">
-                            <Skeleton.Avatar active size={40} shape="circle" />
-                            <div className="space-y-2">
-                              <Skeleton.Input active size="small" style={{ width: 100, height: 16 }} />
-                              <Skeleton.Input active size="small" style={{ width: 60, height: 14 }} />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </Card>
-
-                {/* Mentor Card */}
-                <Card className="!rounded-2xl !shadow-sm !border !border-gray-200">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                      <Skeleton.Avatar active size={20} shape="square" />
-                      <Skeleton.Input active size="small" style={{ width: 80, height: 20 }} />
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Skeleton.Avatar active size={48} shape="circle" />
-                      <div className="space-y-2">
-                        <Skeleton.Input active size="small" style={{ width: 120, height: 18 }} />
-                        <Skeleton.Input active size="small" style={{ width: 180, height: 14 }} />
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  const groupName = groupDetail?.name || `Group #${id}`;
-
-  const hasKanbanData =
-    filteredColumns && Object.keys(filteredColumns || {}).length > 0;
-
-  const normalizeTitle = (value = "") =>
-    value.toLowerCase().replace(/\s+/g, "_");
-
-  // Build recent activity directly from kanban columns
-  const tasks =
-    filteredColumns && typeof filteredColumns === "object"
-      ? Object.values(filteredColumns)
-          .flatMap((col) => col || [])
-          .filter(Boolean)
-      : [];
-
-  const recentActivity = tasks
-    .slice()
-    .sort(
-      (a, b) =>
-        new Date(b.updatedAt || b.createdAt || 0) -
-        new Date(a.updatedAt || a.createdAt || 0)
-    )
-    .slice(0, 4);
-
-  const statusMeta = {
-    todo: { label: "To Do", dot: "bg-gray-300" },
-    to_do: { label: "To Do", dot: "bg-gray-300" },
-    inprogress: { label: "In Progress", dot: "bg-amber-400" },
-    in_progress: { label: "In Progress", dot: "bg-amber-400" },
-    doing: { label: "Doing", dot: "bg-amber-400" },
-    done: { label: "Done", dot: "bg-green-500" },
-    completed: { label: "Done", dot: "bg-green-500" },
-    review: { label: "Review", dot: "bg-blue-400" },
-  };
-
-  const findAssignees = (task) => {
-    const list = task?.assignees || task?.assignee || [];
-    if (Array.isArray(list)) return list;
-    if (typeof list === "string" || typeof list === "object") return [list];
-    return [];
-  };
-
-  const renderAssignee = (assignee) => {
-    const name =
-      (assignee?.displayName ||
-        assignee?.name ||
-        assignee?.email ||
-        assignee) ?? "";
-    const initials = String(name || "U")
-      .trim()
-      .split(" ")
-      .filter(Boolean)
-      .map((n) => n[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
-
-    return { name, initials };
-  };
-
-  const overviewGroup = groupDetail
-    ? {
-        title: groupDetail.name || groupName,
-        statusText: groupDetail.status,
-        topicName:
-          groupDetail.topic?.title ||
-          groupDetail.topicTitle ||
-          groupDetail.topicName,
-        field: groupDetail.major?.majorName,
-        maxMembers: groupDetail.maxMembers || 5,
-        progress:
-          typeof groupDetail.projectProgress === "number"
-            ? groupDetail.projectProgress
-            : 0,
-        semester:
-          groupDetail.semester &&
-          `${groupDetail.semester.season || ""} ${
-            groupDetail.semester.year || ""
-          }`.trim(),
-        end: groupDetail.semester?.endDate,
-      }
-    : null;
-
-  const groupSkills = Array.isArray(groupDetail?.skills)
-    ? groupDetail.skills
-    : [];
-
-  const boardForStats =
-    filteredColumns && typeof filteredColumns === "object"
-      ? {
-          columns: Object.entries(filteredColumns).map(
-            ([columnId, colTasks]) => ({
-              id: columnId,
-              tasks: colTasks || [],
-            })
-          ),
-        }
-      : null;
-
-  const items = [
-    {
-      key: "overview",
-      label: (
-        <span>
-          <ChartColumnIcon size="1em" /> {t("overview") || "Overview"}
-        </span>
-      ),
-      children: (
-        <div className="space-y-6">
-          {overviewGroup && (
-            <GroupInfoCard
-              group={overviewGroup}
-              memberCount={
-                groupDetail?.currentMembers || groupMembersList.length
-              }
-              onBack={undefined}
-              onEdit={null}
-              onSelectTopic={null}
-              onActivate={null}
-              onCloseGroup={isMentor && isPendingClose() ? handleCloseGroupClick : null}
-              isLeader={false}
-              isMentor={isMentor}
-            />
-          )}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <OverviewSection
-              descriptionText={descriptionText}
-              recentActivity={recentActivity}
-              statusMeta={statusMeta}
-              findAssignees={findAssignees}
-              renderAssignee={renderAssignee}
-              groupSkills={groupSkills}
-              t={t}
-            />
-            <MembersPanel
-              groupMembers={groupMembersList}
-              mentor={mentor}
-              mentors={mentors}
-              group={groupDetail}
-              onInvite={null}
-              onKickMember={null}
-              onTransferLeader={null}
-              currentUserEmail={userInfo?.email}
-              t={t}
-              showStats={false}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "contributions",
-      label: (
-        <span>
-          <UsersIcon size="1em" /> {t("contributions") || "Contributions"}
-        </span>
-      ),
-      children: (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-3">
-              <MembersPanel
-                groupMembers={groupMembersList}
-                mentor={mentor}
-                mentors={mentors}
-                group={groupDetail}
-                onInvite={null}
-                onKickMember={null}
-                onTransferLeader={null}
-                currentUserEmail={userInfo?.email}
-                t={t}
-                showStats
-                board={boardForStats}
-                contributionStats={contributionStats}
-                filtersContent={
-                  <div className="!bg-white !rounded-2xl !border !border-gray-200 !p-4 !mb-6">
-                    <div className="!flex !items-center !justify-between !mb-3">
-                      <p className="!text-sm !font-semibold !text-gray-900">
-                        {t("filters") || "Filters"}
-                      </p>
-                    </div>
-                    <div className="!grid !grid-cols-1 lg:!grid-cols-[1.2fr_0.9fr_auto] !items-end !gap-3">
-                      <div className="!grid !grid-cols-1 sm:!grid-cols-2 !gap-3">
-                        <div className="!flex !flex-col">
-                          <label className="!text-[11px] !font-semibold !text-gray-500 !uppercase !mb-1">
-                            {t("from") || "From"}
-                          </label>
-                          <DatePicker
-                            value={scoreFrom}
-                            inputReadOnly
-                            onChange={(value) => {
-                              setScoreFrom(value);
-                              updateScoreFilter(value, scoreTo);
-                            }}
-                            disabledDate={(current) =>
-                              scoreTo &&
-                              current &&
-                              current > scoreTo.endOf("day")
-                            }
-                            className="!w-full"
-                          />
-                        </div>
-                        <div className="!flex !flex-col">
-                          <label className="!text-[11px] !font-semibold !text-gray-500 !uppercase !mb-1">
-                            {t("to") || "To"}
-                          </label>
-                          <DatePicker
-                            value={scoreTo}
-                            inputReadOnly
-                            onChange={(value) => {
-                              setScoreTo(value);
-                              updateScoreFilter(scoreFrom, value);
-                            }}
-                            disabledDate={(current) =>
-                              scoreFrom &&
-                              current &&
-                              current < scoreFrom.startOf("day")
-                            }
-                            className="!w-full"
-                          />
-                        </div>
-                      </div>
-                      <div className="!flex !flex-col !gap-2">
-                        <p className="!text-[11px] !font-semibold !text-gray-500 !uppercase">
-                          {t("priority") || "Priority"}
-                        </p>
-                        <div className="!flex !flex-wrap !gap-2">
-                          <span className="inline-flex items-center gap-2 rounded-full bg-red-50 text-red-700 text-xs font-semibold px-3 py-1">
-                            {t("high") || "High"} {scoreHigh}
-                          </span>
-                          <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold px-3 py-1">
-                            {t("medium") || "Medium"} {scoreMedium}
-                          </span>
-                          <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold px-3 py-1">
-                            {t("low") || "Low"} {scoreLow}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="!flex !items-center !gap-2 !justify-end">
-                        <span className="text-xs text-gray-400">
-                          {t("autoApply") || "Auto apply"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                }
-              />
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "workspace",
-      label: (
-        <span>
-          <LayoutGridIcon size="1em" /> {t("workspace") || "Workspace"}
-        </span>
-      ),
-      children: (
-        <div className="space-y-4 px-2 sm:px-4 lg:px-6">
-          <div className="flex gap-2 border-b border-gray-200">
-            {[
-              { key: "kanban", label: "Kanban" },
-              { key: "backlog", label: "Backlog" },
-              { key: "milestones", label: "Milestones" },
-              { key: "reports", label: "Reports" },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveWorkspaceTab(tab.key)}
-                className={`px-4 py-2 text-sm font-medium transition-colors ${
-                  activeWorkspaceTab === tab.key
-                    ? "text-blue-600 border-b-2 border-blue-600"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {activeWorkspaceTab === "kanban" && (
-            <KanbanTab
-              kanbanLoading={kanbanLoading}
-              kanbanError={kanbanError}
-              hasKanbanData={hasKanbanData}
-              filteredColumns={filteredColumns}
-              columnMeta={columnMeta}
-              setSelectedTask={setSelectedTask}
-              createTask={readOnlyWorkspace ? undefined : createTask}
-              deleteColumn={readOnlyWorkspace ? undefined : deleteColumn}
-              handleDragOver={readOnlyWorkspace ? () => {} : handleDragOver}
-              handleDragEnd={readOnlyWorkspace ? () => {} : handleDragEnd}
-              isColumnModalOpen={isColumnModalOpen}
-              setIsColumnModalOpen={setIsColumnModalOpen}
-              handleCreateColumn={(payload) =>
-                readOnlyWorkspace ? null : createColumn(payload)
-              }
-              t={(key) => key}
-              normalizeTitle={normalizeTitle}
-              readOnly={readOnlyWorkspace}
-            />
-          )}
-
-          {activeWorkspaceTab === "backlog" && (
-            <BacklogTab
-              groupId={id}
-              columnMeta={columnMeta}
-              groupMembers={groupMembers}
-              onPromoteSuccess={() => refetchBoard({ showLoading: false })}
-              readOnly={readOnlyWorkspace}
-              groupStatus={groupStatus}
-            />
-          )}
-
-          {activeWorkspaceTab === "milestones" && (
-            <MilestonesTab groupId={id} readOnly={readOnlyWorkspace} groupStatus={groupStatus} />
-          )}
-
-          {activeWorkspaceTab === "reports" && (
-            <ReportsTab groupId={id} groupStatus={groupStatus} />
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "feedback",
-      label: (
-        <span>
-          <FileTextIcon size="1em" /> {t("feedback") || "Feedback"}
-        </span>
-      ),
-      children: (
-        <div className="space-y-4">
-          <FeedbackTab
-            groupId={id}
-            isMentor={true}
-            isLeader={false}
-            groupName={groupName}
-            groupDetail={groupDetail}
-          />
-        </div>
-      ),
-    },
-  ];
-
+function Overview({ p }) {
+  const o = p.overview;
   return (
-    <div className=" min-h-screen space-y-6 animate-fadeIn">
-      {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          {
-            title: (
-              <span
-                className="cursor-pointer text-gray-500 hover:text-blue-600"
-                onClick={() => navigate("/mentor/my-groups")}
-              >
-                <HouseIcon size="1em" /> My Groups
-              </span>
-            ),
-          },
-          {
-            title: (
-              <span className="font-semibold text-gray-700">{groupName}</span>
-            ),
-          },
-        ]}
-      />
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="space-y-6">
+        <Panel tone="blue" title="Giới thiệu nhóm" icon={<LayoutGrid size={16} />}>
+          <p className={`whitespace-pre-line leading-7 ${p.descriptionText ? "text-ink-soft dark:text-ink-faint" : "text-ink-faint"}`}>{p.descriptionText || "Nhóm chưa có mô tả."}</p>
+          {p.groupSkills.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {p.groupSkills.map((s) => (
+                <Badge key={s.token || s} tone="emerald">
+                  {s.token || s}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </Panel>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Panel tone="violet" title="Đề tài" icon={<BookOpen size={16} />}>
+            <p className="font-display text-lg font-bold text-ink">{o.topicName || "Chưa có đề tài"}</p>
+            {o.field && <p className="mt-1 text-sm text-ink-faint">{o.field}</p>}
+          </Panel>
+          <Panel tone="amber" title="Học kỳ" icon={<CalendarClock size={16} />}>
+            <p className="font-display text-lg font-bold text-ink">{o.semester || "—"}</p>
+            {o.end && <p className="mt-1 text-sm text-ink-faint">Kết thúc {new Date(o.end).toLocaleDateString("vi-VN")}</p>}
+          </Panel>
+        </div>
+        <Panel tone="amber" title="Hoạt động gần đây" icon={<TrendingUp size={16} />}>
+          {p.recentActivity.length === 0 ? (
+            <p className="text-sm text-ink-faint">Chưa có công việc nào.</p>
+          ) : (
+            <ul className="divide-y divide-line dark:divide-line">
+              {p.recentActivity.map((t) => (
+                <li key={t.id} className="flex items-center gap-2.5 py-2.5 text-sm">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                  <span className="truncate text-ink">{t.title}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
-      {/* Tabs */}
-      <Tabs
-        activeKey={activeTab}
-        onChange={setActiveTab}
-        items={items}
-        type="line"
-        className="!bg-white !rounded-2xl !shadow-sm !p-6 !mt-4 !mb-0 custom-tabs"
-        tabBarStyle={{ marginBottom: 24, paddingInline: 16 }}
-      />
-
-      <TaskModal
-        task={selectedTask}
-        groupId={id}
-        members={groupMembers}
-        groupDetail={groupDetail}
-        columnMeta={columnMeta}
-        onClose={() => setSelectedTask(null)}
-        onUpdateTask={readOnlyWorkspace ? () => {} : updateTaskFields}
-        onUpdateAssignees={
-          readOnlyWorkspace
-            ? () => {}
-            : (taskId, assignees) => updateTaskAssignees(taskId, assignees)
-        }
-        onDeleteTask={readOnlyWorkspace ? undefined : deleteTask}
-        onFetchComments={loadTaskComments}
-        onAddComment={addTaskComment}
-        onUpdateComment={updateTaskComment}
-        onDeleteComment={deleteTaskComment}
-        readOnly={readOnlyWorkspace}
-      />
-
-      {isMentor && isPendingClose() && (
-        <CloseGroupModal
-          open={closeGroupModalOpen}
-          onClose={() => setCloseGroupModalOpen(false)}
-          onConfirm={handleConfirmClose}
-          onReject={handleRejectClose}
-          role="mentor"
-          status={groupStatus}
-          loading={closeGroupLoading}
-        />
-      )}
+      <div className="space-y-6">
+        <Panel tone="blue" title="Tiến độ" icon={<TrendingUp size={16} />} aside={<span className="font-display text-2xl font-extrabold text-brand-700 dark:text-brand-300">{Math.round(o.progress)}%</span>}>
+          <ProgressBar value={o.progress} tone={progressTone(o.progress)} className="h-3" />
+        </Panel>
+        <Panel tone="emerald" title="Mentor" icon={<GraduationCap size={16} />}>
+          {p.mentors.length === 0 ? (
+            <p className="text-sm text-ink-faint">Chưa có mentor.</p>
+          ) : (
+            <ul className="space-y-3">
+              {p.mentors.map((m, i) => (
+                <li key={m.email || i} className="flex items-center gap-3">
+                  <Avatar name={m.displayName || m.name} url={m.avatarUrl} size="sm" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-ink">{m.displayName || m.name}</span>
+                    <span className="block truncate text-xs text-ink-faint">{m.email}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel tone="amber" title="Thành viên" icon={<Users size={16} />} aside={<Badge tone="amber">{o.memberCount}/{o.maxMembers}</Badge>}>
+          <ul className="space-y-3">
+            {p.members.map((m) => (
+              <li key={m.id || m.email} className="flex items-center gap-3">
+                <Avatar name={m.name} url={m.avatarUrl} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
+                    {m.name || m.email}
+                    {String(m.role).toLowerCase() === "leader" && <Crown size={13} className="shrink-0 text-amber-500" />}
+                  </span>
+                  <span className="block truncate text-xs text-ink-faint">{m.email}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
     </div>
   );
 }
 
+function Contributions({ p }) {
+  const columns = [
+    {
+      key: "name",
+      header: "Thành viên",
+      render: (m) => (
+        <span className="flex items-center gap-3">
+          <Avatar name={m.name} url={m.avatarUrl} size="sm" />
+          <span className="font-semibold text-ink">{m.name}</span>
+        </span>
+      ),
+    },
+    { key: "tasks", header: "Công việc", render: (m) => `${m.tasks?.done ?? 0}/${m.tasks?.assigned ?? 0}` },
+    { key: "deliveryScore", header: "Hoàn thành", render: (m) => m.deliveryScore ?? 0 },
+    { key: "qualityScore", header: "Chất lượng", render: (m) => m.qualityScore ?? 0 },
+    { key: "collabScore", header: "Phối hợp", render: (m) => m.collabScore ?? 0 },
+    { key: "scoreTotal", header: "Tổng điểm", render: (m) => <Badge tone="blue">{m.scoreTotal ?? 0}</Badge> },
+  ];
+  return (
+    <Panel
+      tone="amber"
+      title="Điểm đóng góp"
+      icon={<Trophy size={16} />}
+      padded={false}
+      aside={
+        <span className="flex items-center gap-2">
+          <input type="date" aria-label="Từ ngày" className={`${FIELD_CLASS} w-40`} value={p.scoreRange.from} onChange={(e) => p.setScoreRange(e.target.value, null)} />
+          <input type="date" aria-label="Đến ngày" className={`${FIELD_CLASS} w-40`} value={p.scoreRange.to} onChange={(e) => p.setScoreRange(null, e.target.value)} />
+        </span>
+      }
+    >
+      <DataTable columns={columns} rows={p.contributionStats} rowKey="memberId" empty={<EmptyBlock icon={<Trophy size={22} />} title="Chưa có điểm đóng góp trong khoảng này" />} />
+    </Panel>
+  );
+}
+
+function Workspace({ p }) {
+  // Mentor chỉ xem: đóng gói dữ liệu theo dạng mà các thành phần workspace của sinh viên đang dùng.
+  const page = {
+    groupId: p.groupId,
+    group: p.groupDetail,
+    groupStatus: p.groupStatus,
+    board: p.board,
+    isReadOnly: true,
+    isLeader: false,
+    canManageStructure: false,
+    canEditWork: false,
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {Object.entries(WORKSPACE_TABS).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={p.activeWorkspaceTab === key}
+            onClick={() => p.setActiveWorkspaceTab(key)}
+            className={`rounded-xl border px-4 py-2 text-sm font-semibold ${
+              p.activeWorkspaceTab === key ? "border-brand-400 bg-brand-500 text-white dark:border-brand-400 dark:bg-brand-500" : "border-line-strong bg-surface text-ink-soft hover:bg-sunken dark:text-ink-faint"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="ml-auto flex items-center gap-1.5 text-sm text-ink-faint dark:text-ink-faint">
+          <Lock size={14} /> Chỉ xem
+        </span>
+      </div>
+      {p.activeWorkspaceTab === "kanban" && <KanbanBoardView page={page} />}
+      {p.activeWorkspaceTab === "backlog" && <BacklogTab page={page} readOnly />}
+      {p.activeWorkspaceTab === "milestones" && <MilestonesTab page={page} />}
+      {p.activeWorkspaceTab === "reports" && <ReportTab page={page} />}
+      <TaskDetailModal page={page} readOnly />
+    </div>
+  );
+}
+
+export default function MentorGroupDetailPage() {
+  const p = useMentorGroupDetail();
+
+  if (p.loading && !p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Đang tải nhóm...</p>;
+  if (!p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Không tìm thấy nhóm.</p>;
+
+  const status = String(p.groupStatus || "").toLowerCase();
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-white to-white p-6 dark:from-amber-950/20">
+        <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+          <ArrowLeft size={15} /> Nhóm của tôi
+        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <span className="icon-tile h-14 w-14 bg-amber-500 text-white dark:bg-amber-600">
+            <UserRound size={24} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl font-bold text-ink">{p.groupName}</h1>
+              <Badge tone={STATUS_TONE[status] || "slate"}>{STATUS_LABEL[status] || p.groupStatus}</Badge>
+            </div>
+            <p className="mt-2 flex flex-wrap gap-2 text-sm font-medium">
+              {p.overview.field && (
+                <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <GraduationCap size={14} /> {p.overview.field}
+                </span>
+              )}
+              <span className="flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                <Users size={14} /> {p.overview.memberCount}/{p.overview.maxMembers} thành viên
+              </span>
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {p.canResolveClose && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-violet-300 bg-violet-50 px-5 py-4 dark:border-violet-900 dark:bg-violet-950/30">
+          <p className="text-sm font-medium text-violet-900 dark:text-violet-200">Nhóm đã gửi yêu cầu đóng nhóm. Hãy xác nhận hoặc từ chối.</p>
+          <span className="flex gap-2">
+            <button type="button" onClick={p.rejectClose} disabled={p.closeGroupLoading} className="btn-danger px-4 py-2 text-sm">
+              <X size={15} /> Từ chối
+            </button>
+            <button type="button" onClick={p.confirmClose} disabled={p.closeGroupLoading} className="btn-primary px-4 py-2 text-sm">
+              <Check size={15} /> Xác nhận đóng
+            </button>
+          </span>
+        </section>
+      )}
+
+      <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5" aria-label="Các mụcủa nhóm">
+        {TABS.map(({ key, label, icon }) => {
+          const Icon = icon;
+          const active = p.activeTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => p.setActiveTab(key)}
+              aria-current={active ? "page" : undefined}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[15px] font-semibold ${
+                active ? "bg-brand-500 text-white dark:bg-brand-500" : "text-ink-soft hover:bg-sunken dark:text-ink-faint"
+              }`}
+            >
+              <Icon size={16} /> {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {p.activeTab === "overview" && <Overview p={p} />}
+      {p.activeTab === "contributions" && <Contributions p={p} />}
+      {p.activeTab === "workspace" && <Workspace p={p} />}
+      {p.activeTab === "feedback" && <FeedbackPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
+    </div>
+  );
+}

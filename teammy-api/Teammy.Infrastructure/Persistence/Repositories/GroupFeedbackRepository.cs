@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Feedback.Dtos;
@@ -10,62 +10,62 @@ public sealed class GroupFeedbackRepository(AppDbContext db) : IGroupFeedbackRep
 {
     public async Task<Guid> CreateAsync(GroupFeedbackCreateModel model, CancellationToken ct)
     {
-        var entity = new group_feedback
+        var entity = new GroupFeedback
         {
-            group_id = model.GroupId,
-            semester_id = model.SemesterId,
-            mentor_id = model.MentorId,
-            category = model.Category,
-            summary = model.Summary,
-            details = model.Details,
-            rating = model.Rating,
-            blockers = model.Blockers,
-            next_steps = model.NextSteps,
-            status = "submitted",
-            created_at = DateTime.UtcNow,
-            updated_at = DateTime.UtcNow
+            GroupId = model.GroupId,
+            SemesterId = model.SemesterId,
+            MentorId = model.MentorId,
+            Category = model.Category,
+            Summary = model.Summary,
+            Details = model.Details,
+            Rating = model.Rating,
+            Blockers = model.Blockers,
+            NextSteps = model.NextSteps,
+            Status = "submitted",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
 
-        db.group_feedbacks.Add(entity);
+        db.GroupFeedbacks.Add(entity);
         await db.SaveChangesAsync(ct);
-        return entity.feedback_id;
+        return entity.FeedbackId;
     }
 
     public async Task UpdateAsync(Guid feedbackId, GroupFeedbackUpdateModel model, CancellationToken ct)
     {
-        var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
+        var entity = await db.GroupFeedbacks.FirstOrDefaultAsync(f => f.FeedbackId == feedbackId, ct)
             ?? throw new NotFoundException("Không tìm thấy phản hồi.");
 
-        if (model.Category is not null) entity.category = NormalizeOptional(model.Category);
-        if (model.Summary is not null) entity.summary = model.Summary;
-        if (model.Details is not null) entity.details = NormalizeOptional(model.Details);
-        if (model.Rating.HasValue) entity.rating = model.Rating;
-        if (model.Blockers is not null) entity.blockers = NormalizeOptional(model.Blockers);
-        if (model.NextSteps is not null) entity.next_steps = NormalizeOptional(model.NextSteps);
+        if (model.Category is not null) entity.Category = NormalizeOptional(model.Category);
+        if (model.Summary is not null) entity.Summary = model.Summary;
+        if (model.Details is not null) entity.Details = NormalizeOptional(model.Details);
+        if (model.Rating.HasValue) entity.Rating = model.Rating;
+        if (model.Blockers is not null) entity.Blockers = NormalizeOptional(model.Blockers);
+        if (model.NextSteps is not null) entity.NextSteps = NormalizeOptional(model.NextSteps);
 
-        entity.updated_at = DateTime.UtcNow;
+        entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
     public async Task UpdateStatusAsync(Guid feedbackId, string status, Guid? acknowledgedByUserId, string? note, CancellationToken ct)
     {
-        var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
+        var entity = await db.GroupFeedbacks.FirstOrDefaultAsync(f => f.FeedbackId == feedbackId, ct)
             ?? throw new NotFoundException("Không tìm thấy phản hồi.");
 
-        entity.status = status;
-        entity.acknowledged_by = acknowledgedByUserId;
-        entity.acknowledged_note = note;
-        entity.acknowledged_at = acknowledgedByUserId.HasValue ? DateTime.UtcNow : null;
-        entity.updated_at = DateTime.UtcNow;
+        entity.Status = status;
+        entity.AcknowledgedBy = acknowledgedByUserId;
+        entity.AcknowledgedNote = note;
+        entity.AcknowledgedAt = acknowledgedByUserId.HasValue ? DateTime.UtcNow : null;
+        entity.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAsync(Guid feedbackId, CancellationToken ct)
     {
-        var entity = await db.group_feedbacks.FirstOrDefaultAsync(f => f.feedback_id == feedbackId, ct)
+        var entity = await db.GroupFeedbacks.FirstOrDefaultAsync(f => f.FeedbackId == feedbackId, ct)
             ?? throw new NotFoundException("Không tìm thấy phản hồi.");
-        db.group_feedbacks.Remove(entity);
+        db.GroupFeedbacks.Remove(entity);
         await db.SaveChangesAsync(ct);
     }
 

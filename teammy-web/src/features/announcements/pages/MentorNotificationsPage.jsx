@@ -1,224 +1,62 @@
-import React, { useState } from "react";
-import { Card, Switch, Button } from "antd";
+﻿import { useState } from "react";
+import { Bell, CalendarClock, ClipboardList, FileText, Mail, Smartphone } from "lucide-react";
+import { AdminPage, Panel } from "@/shared/components/admin/AdminUi";
 
-const MentorNotificationsPage = () => {
+// Cài đặt thông báo của mentor: chưa nối API (route đang ẩn khỏi menu), thay đổi chỉ lưu trên trang này.
+const SECTIONS = [
+  { key: "application", icon: <ClipboardList size={18} />, tone: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300", title: "Yêu cầu hướng dẫn", text: "Khi nhóm gửi lời mời hoặc yêu cầu bạn làm mentor." },
+  { key: "tasks", icon: <FileText size={18} />, tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300", title: "Công việcủa nhóm", text: "Khi nhóm tạo hoặc hoàn thành công việc quan trọng." },
+  { key: "deadlines", icon: <CalendarClock size={18} />, tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", title: "Hạn chót", text: "Nhắc khi cột mốcủa nhóm sắp đến hạn hoặc quá hạn." },
+  { key: "digest", icon: <Bell size={18} />, tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300", title: "Tổng hợp hằng tuần", text: "Bản tóm tắt tiến độ các nhóm bạn hướng dẫn." },
+];
+
+function Switch({ checked, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-brand-500" : "bg-line-strong"}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface transition-all ${checked ? "left-[1.375rem]" : "left-0.5"}`} />
+    </button>
+  );
+}
+
+export default function MentorNotificationsPage() {
   const [settings, setSettings] = useState({
     application: { inApp: true, email: true },
     tasks: { inApp: true, email: false },
     deadlines: { inApp: true, email: false },
     digest: { inApp: true, email: false },
   });
-
-  const handleToggle = (section, key) => {
-    setSettings((prev) => ({
-      ...prev,
-      [section]: { ...prev[section], [key]: !prev[section][key] },
-    }));
-  };
-
-  const handleSave = () => {};
+  const toggle = (section, key) => setSettings((prev) => ({ ...prev, [section]: { ...prev[section], [key]: !prev[section][key] } }));
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1
-            className="inline-block text-4xl font-extrabold"
-            style={{
-              backgroundImage: "linear-gradient(90deg,#3182ED 0%,#43D08A 100%)",
-              WebkitBackgroundClip: "text",
-              backgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              color: "transparent",
-            }}
-          >
-            Notification & Digest
-          </h1>
-          <p className="text-gray-500 text-sm">
-            Manage your notification preferences and digest settings
-          </p>
-        </div>
-        <Button
-          type="default"
-          className="!text-white !bg-gradient-to-r from-[#3182ED] to-[#43D08A]
-             hover:!opacity-90 !shadow-sm !border-none !rounded-lg
-             !px-6 !py-2 transition-all duration-200 font-medium"
-          onClick={handleSave}
-        >
-          Save Settings
-        </Button>
-      </div>
-
-      {/* Content layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Quick Overview */}
-        <Card
-          className="shadow-sm border-gray-100 lg:col-span-1"
-          style={{ padding: "20px" }}
-        >
-          <h3 className="font-semibold text-gray-800 mb-4">Quick Overview</h3>
-
-          <div className="space-y-2 text-sm text-gray-600">
-            <p>
-              In-App Notifications:{" "}
-              <span className="font-semibold text-gray-800">
-                {Object.values(settings).filter((s) => s.inApp).length}
-                /4
-              </span>
-            </p>
-            <p>
-              Email Notifications:{" "}
-              <span className="font-semibold text-gray-800">
-                {Object.values(settings).filter((s) => s.email).length}
-                /4
-              </span>
-            </p>
-          </div>
-
-          <div className="mt-6 border-t pt-3 text-sm">
-            <p className="text-gray-500 mb-1">Next digest:</p>
-            <p className="font-medium text-gray-800">Monday, Sep 22, 9:00 AM</p>
-          </div>
-        </Card>
-
-        {/* Right: Notifications sections */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          {/* 1. Application & Assignment */}
-          <Card
-            className="shadow-sm border-gray-100"
-            style={{ padding: "20px" }}
-          >
-            <h3 className="font-semibold text-gray-800">
-              Application & Assignment Notifications
-            </h3>
-            <p className="text-sm text-gray-500 mb-3">
-              Get notified when groups apply for mentorship or when you’re
-              assigned to new groups
-            </p>
-            <div className="flex items-center justify-between border-t pt-3">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-gray-700">
-                  In-App Notifications
-                </span>
-                <span className="text-sm font-medium text-gray-700">
-                  Email Notifications
-                </span>
+    <AdminPage tone="amber" icon={<Bell size={22} />} title="Cài đặt thông báo" description="Chọn cách bạn muốn nhận thông báo.">
+      <Panel tone="amber" padded={false}>
+        <ul className="divide-y divide-line dark:divide-line">
+          {SECTIONS.map((s) => (
+            <li key={s.key} className="flex flex-wrap items-center gap-4 px-5 py-4">
+              <span className={`icon-tile h-10 w-10 ${s.tone}`}>{s.icon}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink">{s.title}</p>
+                <p className="text-sm text-ink-faint dark:text-ink-faint">{s.text}</p>
               </div>
-              <div className="flex flex-col gap-2">
-                <Switch
-                  checked={settings.application.inApp}
-                  onChange={() => handleToggle("application", "inApp")}
-                />
-                <Switch
-                  checked={settings.application.email}
-                  onChange={() => handleToggle("application", "email")}
-                />
-              </div>
-            </div>
-          </Card>
-
-          {/* 2. Task Events */}
-          <Card
-            className="shadow-sm border-gray-100"
-            style={{ padding: "20px" }}
-          >
-            <h3 className="font-semibold text-gray-800">Task Events</h3>
-            <p className="text-sm text-gray-500 mb-3">
-              Notifications for task creation, completion, and status changes
-              within your groups
-            </p>
-            <div className="flex items-center justify-between border-t pt-3">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-gray-700">
-                  In-App Notifications
-                </span>
-                <span className="text-sm font-medium text-gray-700">
-                  Email Notifications
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Switch
-                  checked={settings.tasks.inApp}
-                  onChange={() => handleToggle("tasks", "inApp")}
-                />
-                <Switch
-                  checked={settings.tasks.email}
-                  onChange={() => handleToggle("tasks", "email")}
-                />
-              </div>
-            </div>
-          </Card>
-
-          {/* 3. Deadlines & Reminders */}
-          <Card
-            className="shadow-sm border-gray-100"
-            style={{ padding: "20px" }}
-          >
-            <h3 className="font-semibold text-gray-800">
-              Deadlines & Reminders
-            </h3>
-            <p className="text-sm text-gray-500 mb-3">
-              Important deadline reminders for milestones and project
-              deliverables
-            </p>
-            <div className="flex items-center justify-between border-t pt-3">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-gray-700">
-                  In-App Notifications
-                </span>
-                <span className="text-sm font-medium text-gray-700">
-                  Email Notifications
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Switch
-                  checked={settings.deadlines.inApp}
-                  onChange={() => handleToggle("deadlines", "inApp")}
-                />
-                <Switch
-                  checked={settings.deadlines.email}
-                  onChange={() => handleToggle("deadlines", "email")}
-                />
-              </div>
-            </div>
-          </Card>
-
-          {/* 4. Weekly Digest */}
-          <Card
-            className="shadow-sm border-gray-100"
-            style={{ padding: "20px" }}
-          >
-            <h3 className="font-semibold text-gray-800">Weekly Digest</h3>
-            <p className="text-sm text-gray-500 mb-3">
-              Weekly summary of group activities, progress updates, and upcoming
-              events
-            </p>
-            <div className="flex items-center justify-between border-t pt-3">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-gray-700">
-                  In-App Digest
-                </span>
-                <span className="text-sm font-medium text-gray-700">
-                  Email Digest
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Switch
-                  checked={settings.digest.inApp}
-                  onChange={() => handleToggle("digest", "inApp")}
-                />
-                <Switch
-                  checked={settings.digest.email}
-                  onChange={() => handleToggle("digest", "email")}
-                />
-              </div>
-            </div>
-          </Card>
-        </div>
-      </div>
-    </div>
+              <label className="flex items-center gap-2 text-sm text-ink-soft dark:text-ink-faint">
+                <Smartphone size={15} /> Trong ứng dụng
+                <Switch checked={settings[s.key].inApp} onChange={() => toggle(s.key, "inApp")} label={`${s.title}: trong ứng dụng`} />
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink-soft dark:text-ink-faint">
+                <Mail size={15} /> Email
+                <Switch checked={settings[s.key].email} onChange={() => toggle(s.key, "email")} label={`${s.title}: email`} />
+              </label>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </AdminPage>
   );
-};
-
-export default MentorNotificationsPage;
+}

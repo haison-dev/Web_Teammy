@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Dtos;
 using Teammy.Application.Common.Interfaces;
@@ -67,26 +67,26 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         var normalizedScope = scope?.Trim().ToLowerInvariant() ?? string.Empty;
         if (normalizedScope == AnnouncementScopes.GroupsWithoutTopic)
         {
-            return await db.groups.AsNoTracking()
-                .Where(g => g.semester_id == semesterId
-                            && g.topic_id == null
-                            && g.status != null
-                            && g.status.ToLower() != "closed")
-                .Select(g => g.group_id)
+            return await db.Groups.AsNoTracking()
+                .Where(g => g.SemesterId == semesterId
+                            && g.TopicId == null
+                            && g.Status != null
+                            && g.Status.ToLower() != "closed")
+                .Select(g => g.GroupId)
                 .ToListAsync(ct);
         }
 
         if (normalizedScope == AnnouncementScopes.GroupsUnderstaffed)
         {
-            return await db.groups.AsNoTracking()
-                .Where(g => g.semester_id == semesterId
-                            && g.status != null
-                            && g.status.ToLower() != "closed"
-                            && db.group_members.Count(x =>
-                                x.group_id == g.group_id
-                                && x.status != null
-                                && ActiveStatuses.Contains(x.status.ToLower())) < g.max_members)
-                .Select(g => g.group_id)
+            return await db.Groups.AsNoTracking()
+                .Where(g => g.SemesterId == semesterId
+                            && g.Status != null
+                            && g.Status.ToLower() != "closed"
+                            && db.GroupMembers.Count(x =>
+                                x.GroupId == g.GroupId
+                                && x.Status != null
+                                && ActiveStatuses.Contains(x.Status.ToLower())) < g.MaxMembers)
+                .Select(g => g.GroupId)
                 .ToListAsync(ct);
         }
 
@@ -107,34 +107,34 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         {
             var filter = targetUserIds.Distinct().ToList();
             return await (
-                    from ur in db.user_roles.AsNoTracking()
-                    join r in db.roles.AsNoTracking() on ur.role_id equals r.role_id
-                    join u in db.users.AsNoTracking() on ur.user_id equals u.user_id
-                    where filter.Contains(u.user_id)
-                          && r.name.ToLower() == "student"
-                          && u.is_active
-                          && !string.IsNullOrWhiteSpace(u.email)
-                          && !db.group_members.Any(gm => gm.user_id == u.user_id
-                              && gm.semester_id == semesterId
-                              && gm.status != null
-                              && ActiveStatuses.Contains(gm.status.ToLower()))
-                    select u.user_id)
+                    from ur in db.UserRoles.AsNoTracking()
+                    join r in db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+                    join u in db.Users.AsNoTracking() on ur.UserId equals u.UserId
+                    where filter.Contains(u.UserId)
+                          && r.Name.ToLower() == "student"
+                          && u.IsActive
+                          && !string.IsNullOrWhiteSpace(u.Email)
+                          && !db.GroupMembers.Any(gm => gm.UserId == u.UserId
+                              && gm.SemesterId == semesterId
+                              && gm.Status != null
+                              && ActiveStatuses.Contains(gm.Status.ToLower()))
+                    select u.UserId)
                 .Distinct()
                 .ToListAsync(ct);
         }
 
         return await (
-                from ur in db.user_roles.AsNoTracking()
-                join r in db.roles.AsNoTracking() on ur.role_id equals r.role_id
-                join u in db.users.AsNoTracking() on ur.user_id equals u.user_id
-                where r.name.ToLower() == "student"
-                      && u.is_active
-                      && !string.IsNullOrWhiteSpace(u.email)
-                      && !db.group_members.Any(gm => gm.user_id == u.user_id
-                          && gm.semester_id == semesterId
-                          && gm.status != null
-                          && ActiveStatuses.Contains(gm.status.ToLower()))
-                select u.user_id)
+                from ur in db.UserRoles.AsNoTracking()
+                join r in db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+                join u in db.Users.AsNoTracking() on ur.UserId equals u.UserId
+                where r.Name.ToLower() == "student"
+                      && u.IsActive
+                      && !string.IsNullOrWhiteSpace(u.Email)
+                      && !db.GroupMembers.Any(gm => gm.UserId == u.UserId
+                          && gm.SemesterId == semesterId
+                          && gm.Status != null
+                          && ActiveStatuses.Contains(gm.Status.ToLower()))
+                select u.UserId)
             .Distinct()
             .ToListAsync(ct);
     }
@@ -181,63 +181,63 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             ));
 
     private IQueryable<RecipientProjection> QueryAllActiveUsers()
-        => db.users.AsNoTracking()
-            .Where(u => u.is_active && !string.IsNullOrWhiteSpace(u.email))
-            .Select(u => new RecipientProjection(u.user_id, u.email!, u.display_name));
+        => db.Users.AsNoTracking()
+            .Where(u => u.IsActive && !string.IsNullOrWhiteSpace(u.Email))
+            .Select(u => new RecipientProjection(u.UserId, u.Email!, u.DisplayName));
 
     private IQueryable<RecipientProjection> QuerySemesterUsers(Guid semesterId)
     {
         var members =
-            from gm in db.group_members.AsNoTracking()
-            join u in db.users.AsNoTracking() on gm.user_id equals u.user_id
-            where gm.semester_id == semesterId
-                  && ActiveStatuses.Contains(gm.status)
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from gm in db.GroupMembers.AsNoTracking()
+            join u in db.Users.AsNoTracking() on gm.UserId equals u.UserId
+            where gm.SemesterId == semesterId
+                  && ActiveStatuses.Contains(gm.Status)
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         var mentors =
-            from g in db.groups.AsNoTracking()
-            from u in db.users.AsNoTracking()
-            where g.semester_id == semesterId
-                  && (g.mentor_id == u.user_id
-                      || (g.mentor_ids != null && g.mentor_ids.Contains(u.user_id)))
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from g in db.Groups.AsNoTracking()
+            from u in db.Users.AsNoTracking()
+            where g.SemesterId == semesterId
+                  && (g.MentorId == u.UserId
+                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         return members.Union(mentors);
     }
 
     private IQueryable<RecipientProjection> QueryRoleUsers(string targetRole)
-        => from ur in db.user_roles.AsNoTracking()
-           join r in db.roles.AsNoTracking() on ur.role_id equals r.role_id
-           join u in db.users.AsNoTracking() on ur.user_id equals u.user_id
-           where r.name.ToLower() == targetRole
-                 && u.is_active
-                 && !string.IsNullOrWhiteSpace(u.email)
-           select new RecipientProjection(u.user_id, u.email!, u.display_name);
+        => from ur in db.UserRoles.AsNoTracking()
+           join r in db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+           join u in db.Users.AsNoTracking() on ur.UserId equals u.UserId
+           where r.Name.ToLower() == targetRole
+                 && u.IsActive
+                 && !string.IsNullOrWhiteSpace(u.Email)
+           select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
     private IQueryable<RecipientProjection> QueryGroupUsers(Guid groupId)
     {
         var members =
-            from gm in db.group_members.AsNoTracking()
-            join u in db.users.AsNoTracking() on gm.user_id equals u.user_id
-            where gm.group_id == groupId
-                  && ActiveStatuses.Contains(gm.status)
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from gm in db.GroupMembers.AsNoTracking()
+            join u in db.Users.AsNoTracking() on gm.UserId equals u.UserId
+            where gm.GroupId == groupId
+                  && ActiveStatuses.Contains(gm.Status)
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         var mentors =
-            from g in db.groups.AsNoTracking()
-            from u in db.users.AsNoTracking()
-            where g.group_id == groupId
-                  && (g.mentor_id == u.user_id
-                      || (g.mentor_ids != null && g.mentor_ids.Contains(u.user_id)))
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from g in db.Groups.AsNoTracking()
+            from u in db.Users.AsNoTracking()
+            where g.GroupId == groupId
+                  && (g.MentorId == u.UserId
+                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         return members.Union(mentors);
     }
@@ -245,23 +245,23 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
     private IQueryable<RecipientProjection> QueryGroupUsers(IReadOnlySet<Guid> groupIds)
     {
         var members =
-            from gm in db.group_members.AsNoTracking()
-            join u in db.users.AsNoTracking() on gm.user_id equals u.user_id
-            where groupIds.Contains(gm.group_id)
-                  && ActiveStatuses.Contains(gm.status)
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from gm in db.GroupMembers.AsNoTracking()
+            join u in db.Users.AsNoTracking() on gm.UserId equals u.UserId
+            where groupIds.Contains(gm.GroupId)
+                  && ActiveStatuses.Contains(gm.Status)
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         var mentors =
-            from g in db.groups.AsNoTracking()
-            from u in db.users.AsNoTracking()
-            where groupIds.Contains(g.group_id)
-                  && (g.mentor_id == u.user_id
-                      || (g.mentor_ids != null && g.mentor_ids.Contains(u.user_id)))
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new RecipientProjection(u.user_id, u.email!, u.display_name);
+            from g in db.Groups.AsNoTracking()
+            from u in db.Users.AsNoTracking()
+            where groupIds.Contains(g.GroupId)
+                  && (g.MentorId == u.UserId
+                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
 
         return members.Union(mentors);
     }
@@ -269,69 +269,69 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
     private IQueryable<RecipientProjection> QueryGroupsWithoutTopic(Guid semesterId, IReadOnlySet<Guid>? groupIds)
     {
         var query =
-            from gm in db.group_members.AsNoTracking()
-            join g in db.groups.AsNoTracking() on gm.group_id equals g.group_id
-            join u in db.users.AsNoTracking() on gm.user_id equals u.user_id
-            where g.semester_id == semesterId
-                  && g.topic_id == null
-                  && g.status != null
-                  && g.status.ToLower() != "closed"
-                  && gm.status != null
-                  && gm.status.ToLower() == "leader"
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-            select new { g.group_id, u.user_id, u.email, u.display_name };
+            from gm in db.GroupMembers.AsNoTracking()
+            join g in db.Groups.AsNoTracking() on gm.GroupId equals g.GroupId
+            join u in db.Users.AsNoTracking() on gm.UserId equals u.UserId
+            where g.SemesterId == semesterId
+                  && g.TopicId == null
+                  && g.Status != null
+                  && g.Status.ToLower() != "closed"
+                  && gm.Status != null
+                  && gm.Status.ToLower() == "leader"
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+            select new { g.GroupId, u.UserId, u.Email, u.DisplayName };
 
         if (groupIds is { Count: > 0 })
-            query = query.Where(x => groupIds.Contains(x.group_id));
+            query = query.Where(x => groupIds.Contains(x.GroupId));
 
-        return query.Select(x => new RecipientProjection(x.user_id, x.email!, x.display_name));
+        return query.Select(x => new RecipientProjection(x.UserId, x.Email!, x.DisplayName));
     }
 
     private IQueryable<RecipientProjection> QueryUnderstaffedGroups(Guid semesterId, IReadOnlySet<Guid>? groupIds)
     {
         var query =
-            from gm in db.group_members.AsNoTracking()
-            join g in db.groups.AsNoTracking() on gm.group_id equals g.group_id
-            join u in db.users.AsNoTracking() on gm.user_id equals u.user_id
-            where g.semester_id == semesterId
-                  && g.status != null
-                  && g.status.ToLower() != "closed"
-                  && gm.status != null
-                  && gm.status.ToLower() == "leader"
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-                  && db.group_members.Count(x =>
-                      x.group_id == g.group_id
-                      && x.status != null
-                      && ActiveStatuses.Contains(x.status.ToLower())) < g.max_members
-            select new { g.group_id, u.user_id, u.email, u.display_name };
+            from gm in db.GroupMembers.AsNoTracking()
+            join g in db.Groups.AsNoTracking() on gm.GroupId equals g.GroupId
+            join u in db.Users.AsNoTracking() on gm.UserId equals u.UserId
+            where g.SemesterId == semesterId
+                  && g.Status != null
+                  && g.Status.ToLower() != "closed"
+                  && gm.Status != null
+                  && gm.Status.ToLower() == "leader"
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+                  && db.GroupMembers.Count(x =>
+                      x.GroupId == g.GroupId
+                      && x.Status != null
+                      && ActiveStatuses.Contains(x.Status.ToLower())) < g.MaxMembers
+            select new { g.GroupId, u.UserId, u.Email, u.DisplayName };
 
         if (groupIds is { Count: > 0 })
-            query = query.Where(x => groupIds.Contains(x.group_id));
+            query = query.Where(x => groupIds.Contains(x.GroupId));
 
-        return query.Select(x => new RecipientProjection(x.user_id, x.email!, x.display_name));
+        return query.Select(x => new RecipientProjection(x.UserId, x.Email!, x.DisplayName));
     }
 
     private IQueryable<RecipientProjection> QueryStudentsWithoutGroup(Guid semesterId, IReadOnlySet<Guid>? userIds)
     {
         var query =
-            from ur in db.user_roles.AsNoTracking()
-            join r in db.roles.AsNoTracking() on ur.role_id equals r.role_id
-            join u in db.users.AsNoTracking() on ur.user_id equals u.user_id
-            where r.name.ToLower() == "student"
-                  && u.is_active
-                  && !string.IsNullOrWhiteSpace(u.email)
-                  && !db.group_members.Any(gm => gm.user_id == u.user_id
-                      && gm.semester_id == semesterId
-                      && gm.status != null
-                      && ActiveStatuses.Contains(gm.status.ToLower()))
-            select new { u.user_id, u.email, u.display_name };
+            from ur in db.UserRoles.AsNoTracking()
+            join r in db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+            join u in db.Users.AsNoTracking() on ur.UserId equals u.UserId
+            where r.Name.ToLower() == "student"
+                  && u.IsActive
+                  && !string.IsNullOrWhiteSpace(u.Email)
+                  && !db.GroupMembers.Any(gm => gm.UserId == u.UserId
+                      && gm.SemesterId == semesterId
+                      && gm.Status != null
+                      && ActiveStatuses.Contains(gm.Status.ToLower()))
+            select new { u.UserId, u.Email, u.DisplayName };
 
         if (userIds is { Count: > 0 })
-            query = query.Where(x => userIds.Contains(x.user_id));
+            query = query.Where(x => userIds.Contains(x.UserId));
 
-        return query.Select(x => new RecipientProjection(x.user_id, x.email!, x.display_name));
+        return query.Select(x => new RecipientProjection(x.UserId, x.Email!, x.DisplayName));
     }
 
     private sealed record RecipientProjection(Guid UserId, string Email, string? DisplayName);

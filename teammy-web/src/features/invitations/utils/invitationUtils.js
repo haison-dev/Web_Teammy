@@ -1,4 +1,4 @@
-/** Khóa dùng để nhận ra hai bản ghi của cùng một lời mời. */
+﻿/** Khóa dùng để nhận ra hai bản ghi của cùng một lời mời. */
 export const getInvitationKey = (invitation = {}) => {
   const { postId, groupId, candidateId, invitationId, id } = invitation;
   if (postId && candidateId) return `${postId}-${candidateId}`;
@@ -53,4 +53,6 @@ export const toApplication = (groupId, candidate) => ({
   appliedAt: candidate.appliedAt || new Date().toISOString(),
   skills: candidate.skills || [],
   major: candidate.major,
+  message: candidate.message || "",
+  groupName: candidate.groupName || "",
 });

@@ -1,24 +1,22 @@
+/** Thời gian tương đối bằng tiếng Việt: "vừa xong", "5 phút trước", "3 ngày trước"... */
 export function timeAgoFrom(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
- 
-  if (diffSec < 0) return "just now";
-  
+  if (diffSec < 60) return "vừa xong";
+
   const m = Math.floor(diffSec / 60);
   const h = Math.floor(m / 60);
   const day = Math.floor(h / 24);
   const mon = Math.floor(day / 30);
   const yr = Math.floor(day / 365);
 
-  if (yr)  return `${yr} year${yr > 1 ? "s" : ""} ago`;
-  if (mon) return `${mon} month${mon > 1 ? "s" : ""} ago`;
-  if (day) return `${day} day${day > 1 ? "s" : ""} ago`;
-  if (h)   return `${h} hour${h > 1 ? "s" : ""} ago`;
-  if (m)   return `${m} minute${m > 1 ? "s" : ""} ago`;
-  return `${diffSec} second${diffSec !== 1 ? "s" : ""} ago`;
+  if (yr) return `${yr} năm trước`;
+  if (mon) return `${mon} tháng trước`;
+  if (day) return `${day} ngày trước`;
+  if (h) return `${h} giờ trước`;
+  return `${m} phút trước`;
 }
-
 
 export function toArrayPositions(obj) {
   const raw = obj?.position_needed ?? obj?.positionNeeded ?? "";

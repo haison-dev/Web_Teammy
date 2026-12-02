@@ -1,412 +1,289 @@
-import React, { useState, useEffect } from "react";
-import {
-  Table,
-  Input,
-  Select,
-  Button,
-  Tag,
-  Space,
-  Card,
-  Modal,
-  notification,
-  Tooltip,
-} from "antd";
-import UserDetailModal from "@/features/users/components/UserDetailModal";
-import UserAddModal from "@/features/users/components/UserAddModal";
-import UserEditModal from "@/features/users/components/UserEditModal";
-import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { userApi } from "@/features/users/api/userApi";
-import { toList } from "@/shared/utils/collection";
-import { UploadIcon, PlusIcon, SearchIcon, EyeIcon, SquarePenIcon, BanIcon } from "lucide-react";
-import { useMajors } from "@/features/catalog/hooks/useMajors";
-const { Option } = Select;
-const ManageUsersPage = () => {
-  const [filters, setFilters] = useState({
-    role: "All Roles",
-    status: "All Status",
-    major: "All Major",
-    search: "",
-  });
+﻿import { Ban, Eye, Pencil, Plus, Upload, Users } from "lucide-react";
+import { ALL_MAJOR, ROLE_FILTERS, STATUS_FILTERS, useManageUsers } from "@/features/users/hooks/useManageUsers";
+import { useUserAddForm, useUserEditForm } from "@/features/users/hooks/useUserForms";
+import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
+import Avatar from "@/shared/components/Avatar";
+import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isAddOpen, setIsAddOpen] = useState(false);
-  const [userList, setUserList] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const navigate = useNavigate();
-  const { t } = useTranslation();
-  const { majors: majorList } = useMajors({
-    onError: () =>
-      notification.error({
-        message: t("failedLoadMajors") || "Failed to load majors",
-      }),
-  });
+// Quản lý người dùng (admin): bảng có lọc, xem chi tiết, thêm, sửa, khóa tài khoản. Logic: useManageUsers, useUserAddForm, useUserEditForm.
 
-  const handleView = async (user) => {
-    setSelectedUser(user);
-    setIsModalOpen(true);
-    setDetailLoading(true);
-    try {
-      const id = user.raw?.userId || user.key;
-      const res = await userApi.adminGetById(id);
-      const payload = res.data;
-      const fullUser = Array.isArray(payload) ? payload[0] : payload;
-      const enriched = {
-        ...user,
-        displayName: fullUser?.displayName || user.name,
-        phone: fullUser?.phone || user.phone,
-        major: fullUser?.majorName || user.major,
-        studentCode: fullUser?.studentCode || user.studentCode,
-        gender: fullUser?.gender || null,
-        createdAt: fullUser?.createdAt || null,
-        emailVerified: fullUser?.emailVerified || false,
-        raw: fullUser,
-        avatarUrl: fullUser?.avatarUrl || user.avatarUrl,
-      };
-      setSelectedUser(enriched);
-    } catch {
-      notification.error({
-        message: t("failedLoadUserDetails") || "Failed to load user details",
-      });
-    } finally {
-      setDetailLoading(false);
-    }
-  };
+const ROLE_TONE = { Admin: "rose", Moderator: "violet", Mentor: "amber", Student: "blue" };
+const ROLE_LABEL = { Admin: "Quản trị viên", Moderator: "Điều phối viên", Mentor: "Mentor", Student: "Sinh viên" };
+const ROLE_OPTIONS = ["Student", "Mentor", "Moderator", "Admin"];
 
-  const handleEdit = (user) => {
-    setSelectedUser(user);
-    setIsEditOpen(true);
-  };
+const FORM_ROLE_OPTIONS = ROLE_OPTIONS.map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
-  const handleSaveEdit = (updatedUser) => {
-    setUserList((prev) =>
-      prev.map((u) => (u.key === updatedUser.key ? updatedUser : u))
-    );
-  };
+function RoleBadge({ role }) {
+  return <Badge tone={ROLE_TONE[role] || "slate"}>{ROLE_LABEL[role] || role}</Badge>;
+}
 
-  const handleAddUser = (newUser) => {
-    setUserList((prev) => [newUser, ...prev]);
-  };
+function StatusBadge({ active }) {
+  return <Badge tone={active ? "emerald" : "rose"}>{active ? "Hoạt động" : "Bị khóa"}</Badge>;
+}
 
-  const handleBan = (user) => {
-    Modal.confirm({
-      title:
-        t("confirmBanTitle").replace("{name}", user.displayName) ||
-        `Ban ${user.displayName}?`,
-      content:
-        t("confirmBanContent").replace("{name}", user.displayName) ||
-        `Are you sure you want to ban ${user.displayName}? This action can be undone later.`,
-      centered: true,
-      okText: t("confirmBanOk") || "Confirm Ban",
-      cancelText: t("confirmBanCancel") || "Cancel",
-      okButtonProps: {
-        className:
-          "!bg-red-500 !text-white !border-none !rounded-md !px-4 !py-2 hover:!opacity-90",
-      },
-      cancelButtonProps: {
-        className:
-          "!border-gray-300 hover:!border-orange-400 hover:!text-orange-400 transition-all !py-2",
-      },
-      onOk: async () => {
-        const id = user.raw?.userId || user.key;
-        try {
-          await userApi.adminBan(id);
-          setUserList((prev) =>
-            prev.map((u) =>
-              u.key === user.key ? { ...u, isActive: false } : u
-            )
-          );
-          notification.success({
-            message:
-              (t("userBannedSuccess") &&
-                t("userBannedSuccess").replace(
-                  "{name}",
-                  user.displayName || user.name
-                )) ||
-              `${user.displayName || user.name} has been banned.`,
-          });
-        } catch {
-          notification.error({
-            message:
-              (t("userBanFailed") &&
-                t("userBanFailed").replace(
-                  "{name}",
-                  user.displayName || user.name
-                )) ||
-              `Failed to ban ${user.displayName || user.name}`,
-          });
-        }
-      },
-    });
-  };
+function SemesterOptions({ semesters }) {
+  return (
+    <>
+      <option value="">Chọn học kỳ</option>
+      {semesters.map((s) => (
+        <option key={s.semesterId} value={s.semesterId}>
+          {s.name || `${s.season} ${s.year}`}
+          {s.isActive ? " (đang hoạt động)" : ""}
+        </option>
+      ))}
+    </>
+  );
+}
 
-  useEffect(() => {
-    let mounted = true;
-    const fetchUsers = async () => {
-      setLoading(true);
-      try {
-        const res = await userApi.adminList();
-        const payload = res.data;
-        const list = toList(payload);
-
-        const mapped = (list || []).map((u, idx) => ({
-          key: u.userId || u.id || idx,
-          name: u.displayName || u.name || "",
-          email: u.email || "",
-          role:
-            (u.role &&
-              String(u.role).charAt(0).toUpperCase() +
-                String(u.role).slice(1)) ||
-            "",
-          phone: u.phone || "",
-          major: u.majorName || "",
-          studentCode: u.studentCode || null,
-          avatarUrl: u.avatarUrl || null,
-          displayName: u.displayName || u.name || "",
-          majorId: u.majorId || null,
-          isActive: Boolean(u.isActive),
-          status: u.isActive ? "Active" : "Suspended",
-          raw: u,
-        }));
-
-        if (mounted) setUserList(mapped);
-      } catch {
-        notification.error({
-          message: t("failedLoadUsers") || "Failed to load users",
-        });
-      } finally {
-        if (mounted) setLoading(false);
+function AddUserModal({ p }) {
+  const a = useUserAddForm({ open: p.isAddOpen, onClose: p.closeAdd, onAdd: p.applyAdd, majorList: p.majors, existingUsers: p.allUsers });
+  const { form } = a;
+  return (
+    <Modal
+      open={p.isAddOpen}
+      onClose={p.closeAdd}
+      title="Thêm người dùng"
+      footer={
+        <>
+          <button type="button" onClick={p.closeAdd} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={a.submit} disabled={a.submitting} className={BUTTON_PRIMARY}>
+            {a.submitting ? "Đang tạo..." : "Tạo người dùng"}
+          </button>
+        </>
       }
-    };
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Họ và tên" error={form.errors.name}>
+          <input autoFocus className={FIELD_CLASS} {...form.bind("name")} />
+        </Field>
+        <Field label="Email" error={form.errors.email}>
+          <input type="email" className={FIELD_CLASS} {...form.bind("email")} />
+        </Field>
+        <Field label="Vai trò" error={form.errors.role}>
+          <select className={FIELD_CLASS} value={form.values.role ?? ""} onChange={(e) => a.setRole(e.target.value)}>
+            {FORM_ROLE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {a.showMajor && (
+          <Field label="Chuyên ngành" error={form.errors.majorId}>
+            <select className={FIELD_CLASS} value={form.values.majorId ?? ""} onChange={(e) => form.setFieldValue("majorId", e.target.value || undefined)}>
+              <option value="">Chọn chuyên ngành</option>
+              {p.majors.map((m) => (
+                <option key={m.majorId} value={m.majorId}>
+                  {m.majorName}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {a.isStudent && (
+          <>
+            <Field label="Mã sinh viên" error={form.errors.studentCode}>
+              <input className={FIELD_CLASS} {...form.bind("studentCode")} />
+            </Field>
+            <Field label="Điểm trung bình (GPA)" error={form.errors.gpa}>
+              <input className={FIELD_CLASS} inputMode="decimal" placeholder="0.0 - 4.0" {...form.bind("gpa")} />
+            </Field>
+            <Field label="Học kỳ" error={form.errors.semesterId}>
+              <select className={FIELD_CLASS} disabled={a.semestersLoading} value={form.values.semesterId ?? ""} onChange={(e) => form.setFieldValue("semesterId", e.target.value || undefined)}>
+                <SemesterOptions semesters={a.semesters} />
+              </select>
+            </Field>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
 
-    fetchUsers();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+function EditUserModal({ p }) {
+  const e = useUserEditForm({ open: p.isEditOpen, onClose: p.closeEdit, user: p.selectedUser, onSave: p.applyEdit });
+  const { form } = e;
+  const isStudent = form.values.role === "Student";
+  return (
+    <Modal
+      open={p.isEditOpen}
+      onClose={p.closeEdit}
+      title="Sửa người dùng"
+      footer={
+        <>
+          <button type="button" onClick={p.closeEdit} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={e.submit} disabled={e.submitting} className={BUTTON_PRIMARY}>
+            {e.submitting ? "Đang lưu..." : "Lưu"}
+          </button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Tên hiển thị" error={form.errors.displayName}>
+          <input autoFocus className={FIELD_CLASS} {...form.bind("displayName")} />
+        </Field>
+        <Field label="Email" error={form.errors.email}>
+          <input type="email" className={FIELD_CLASS} {...form.bind("email")} />
+        </Field>
+        <Field label="Vai trò" error={form.errors.role}>
+          <select className={FIELD_CLASS} value={form.values.role ?? ""} onChange={(ev) => form.setFieldValue("role", ev.target.value)}>
+            {FORM_ROLE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Trạng thái">
+          <select className={FIELD_CLASS} value={form.values.isActive ? "1" : "0"} onChange={(ev) => form.setFieldValue("isActive", ev.target.value === "1")}>
+            <option value="1">Hoạt động</option>
+            <option value="0">Bị khóa</option>
+          </select>
+        </Field>
+        <Field label="Chuyên ngành" error={form.errors.majorId}>
+          <select className={FIELD_CLASS} disabled={e.majorsLoading} value={form.values.majorId ?? ""} onChange={(ev) => form.setFieldValue("majorId", ev.target.value || undefined)}>
+            <option value="">Chọn chuyên ngành</option>
+            {e.majors.map((m) => (
+              <option key={m.majorId ?? m.id} value={m.majorId ?? m.id}>
+                {m.majorName ?? m.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {isStudent && (
+          <>
+            <Field label="Mã sinh viên" error={form.errors.studentCode}>
+              <input className={FIELD_CLASS} {...form.bind("studentCode")} />
+            </Field>
+            <Field label="Điểm trung bình (GPA)" error={form.errors.gpa}>
+              <input className={FIELD_CLASS} inputMode="decimal" {...form.bind("gpa")} />
+            </Field>
+            <Field label="Học kỳ" error={form.errors.semesterId}>
+              <select className={FIELD_CLASS} disabled={e.semestersLoading} value={form.values.semesterId ?? ""} onChange={(ev) => form.setFieldValue("semesterId", ev.target.value || undefined)}>
+                <SemesterOptions semesters={e.semesters} />
+              </select>
+            </Field>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function DetailRow({ label, children }) {
+  if (!children) return null;
+  return (
+    <div className="flex justify-between gap-4 py-2.5 text-sm">
+      <dt className="text-ink-faint dark:text-ink-faint">{label}</dt>
+      <dd className="min-w-0 break-words text-right font-medium text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function DetailModal({ p }) {
+  const u = p.selectedUser;
+  return (
+    <Modal open={p.isDetailOpen} onClose={p.closeDetail} title="Chi tiết người dùng" size="max-w-md">
+      {p.detailLoading && <p className="mb-3 text-sm text-ink-faint">Đang tải chi tiết...</p>}
+      {u && (
+        <>
+          <div className="flex items-center gap-4">
+            <Avatar name={u.displayName || u.name} url={u.avatarUrl} size="lg" />
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg font-bold text-ink">{u.displayName || u.name}</p>
+              <span className="mt-1 flex gap-2">
+                <RoleBadge role={u.role} />
+                <StatusBadge active={u.isActive} />
+              </span>
+            </div>
+          </div>
+          <dl className="mt-4 divide-y divide-line dark:divide-line">
+            <DetailRow label="Email">{u.email}</DetailRow>
+            <DetailRow label="Điện thoại">{u.phone}</DetailRow>
+            <DetailRow label="Mã sinh viên">{u.studentCode}</DetailRow>
+            <DetailRow label="Chuyên ngành">{u.major}</DetailRow>
+            <DetailRow label="Giới tính">{u.gender}</DetailRow>
+            <DetailRow label="Email đã xác minh">{u.emailVerified ? "Đã xác minh" : "Chưa xác minh"}</DetailRow>
+            <DetailRow label="Ngày tạo">{u.createdAt ? new Date(u.createdAt).toLocaleDateString("vi-VN") : ""}</DetailRow>
+          </dl>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+export default function ManageUsersPage() {
+  const p = useManageUsers();
+  const majorOptions = p.majors.map((m) => ({ value: m.majorName, label: m.majorName }));
+
   const columns = [
     {
-      title: t("name") || "Name",
-      dataIndex: "name",
       key: "name",
-      render: (text) => (
-        <span className="font-medium text-gray-800">{text}</span>
+      header: "Người dùng",
+      render: (u) => (
+        <span className="flex items-center gap-3">
+          <Avatar name={u.name} url={u.avatarUrl} size="sm" />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-ink">{u.name}</span>
+            <span className="block truncate text-xs text-ink-faint dark:text-ink-faint">{u.email}</span>
+          </span>
+        </span>
       ),
     },
+    { key: "role", header: "Vai trò", render: (u) => <RoleBadge role={u.role} /> },
+    { key: "major", header: "Chuyên ngành", render: (u) => u.major || <span className="text-ink-faint">—</span> },
+    { key: "studentCode", header: "Mã SV", render: (u) => u.studentCode || <span className="text-ink-faint">—</span> },
+    { key: "status", header: "Trạng thái", render: (u) => <StatusBadge active={u.isActive} /> },
     {
-      title: t("email") || "Email",
-      dataIndex: "email",
-      key: "email",
-      render: (text) => <span className="text-gray-500">{text}</span>,
-    },
-    {
-      title: t("role") || "Role",
-      dataIndex: "role",
-      key: "role",
-      render: (role) => {
-        const key = String(role).toLowerCase();
-        const map = {
-          admin: { color: "red", label: t("admin") || "Admin" },
-          mentor: { color: "green", label: t("mentor") || "Mentor" },
-          moderator: { color: "purple", label: t("moderator") || "Moderator" },
-          student: { color: "blue", label: t("student") || "Student" },
-        };
-        const info = map[key] || { color: "default", label: role };
-        return <Tag color={info.color}>{info.label}</Tag>;
-      },
-    },
-    {
-      title: t("major") || "Major",
-      dataIndex: "major",
-      key: "major",
-    },
-    {
-      title: t("status") || "Status",
-      dataIndex: "isActive",
-      key: "status",
-      render: (isActive) => {
-        const label = isActive
-          ? t("active") || "Active"
-          : t("suspended") || "Suspended";
-        const color = isActive ? "green" : "red";
-        return (
-          <Tag color={color} className="px-3 py-0.5 rounded-full text-xs">
-            {label}
-          </Tag>
-        );
-      },
-    },
-    {
-      title: t("actions") || "Actions",
       key: "actions",
-      render: (_, record) => (
-        <Space>
-          <Tooltip title={t("viewDetails") || "View Details"}>
-            <Button
-              icon={<EyeIcon size="1em" />}
-              shape="circle"
-              onClick={() => handleView(record)}
-            />
-          </Tooltip>
-          <Tooltip title={t("edit") || "Edit"}>
-            <Button
-              icon={<SquarePenIcon size="1em" />}
-              shape="circle"
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
-          <Tooltip title={t("banUser") || "Ban User"}>
-            <Button
-              icon={<BanIcon size="1em" />}
-              shape="circle"
-              danger
-              onClick={() => handleBan(record)}
-            />
-          </Tooltip>
-        </Space>
+      header: "",
+      className: "w-36 text-right",
+      render: (u) => (
+        <span className="flex justify-end gap-1">
+          <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(u)} />
+          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(u)} />
+          <RowAction icon={<Ban size={16} />} label="Khóa tài khoản" tone="rose" disabled={!u.isActive} onClick={() => p.ban(u)} />
+        </span>
       ),
     },
   ];
 
-  const filteredUsers = userList.filter((user) => {
-    const roleMatch =
-      filters.role === "All Roles" || user.role === filters.role;
-    const statusMatch =
-      filters.status === "All Status" ||
-      (filters.status === "Active" && user.isActive) ||
-      (filters.status === "Suspended" && !user.isActive);
-    const majorMatch =
-      filters.major === "All Major" || user.major === filters.major;
-    const searchText = filters.search.toLowerCase();
-    const searchMatch =
-      user.name.toLowerCase().includes(searchText) ||
-      user.email.toLowerCase().includes(searchText);
-
-    return roleMatch && statusMatch && majorMatch && searchMatch;
-  });
-
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-            {t("usersAndRoles") || "Mangage Users and Roles"}
-          </h1>
-        </div>
-        <Space className="flex-wrap">
-          <Button
-            icon={<UploadIcon size="1em" />}
-            onClick={() => navigate("/admin/import-users")}
-            className="!border-gray-300 hover:!border-orange-400 hover:!text-orange-400 transition-all !py-5"
-          >
-            <span className="hidden sm:inline">
-              {t("importUsers") || "Import Users"}
-            </span>
-          </Button>
-          <Button
-            icon={<PlusIcon size="1em" />}
-            onClick={() => setIsAddOpen(true)}
-            className="!bg-[#FF7A00] !text-white !border-none !rounded-md !px-6 !py-5 hover:!opacity-90"
-          >
-            <span className="hidden sm:inline">
-              {t("addUser") || "Add User"}
-            </span>
-          </Button>
-        </Space>
-      </div>
+    <AdminPage
+      tone="blue"
+      icon={<Users size={22} />}
+      title="Quản lý người dùng"
+      description="Tài khoản sinh viên, mentor, điều phối viên và quản trị viên."
+      actions={
+        <>
+          <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
+            <Upload size={15} /> Import Excel
+          </button>
+          <button type="button" onClick={p.openAdd} className="btn-primary px-4 py-2 text-sm">
+            <Plus size={16} /> Thêm người dùng
+          </button>
+        </>
+      }
+    >
+      <Toolbar>
+        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên hoặc email..." />
+        <SelectFilter value={p.filters.role} onChange={(v) => p.setFilter("role", v)} options={ROLE_FILTERS.map((r) => ({ value: r, label: r === "All Roles" ? "Mọi vai trò" : ROLE_LABEL[r] }))} />
+        <SelectFilter value={p.filters.status} onChange={(v) => p.setFilter("status", v)} options={STATUS_FILTERS.map((s) => ({ value: s, label: s === "All Status" ? "Mọi trạng thái" : s === "Active" ? "Hoạt động" : "Bị khóa" }))} />
+        <SelectFilter value={p.filters.major === ALL_MAJOR ? "" : p.filters.major} onChange={(v) => p.setFilter("major", v || ALL_MAJOR)} options={majorOptions} placeholder="Mọi chuyên ngành" />
+      </Toolbar>
 
-      <div className="flex flex-col gap-6">
-        {/* Filters & Table */}
-        <Card
-          className="shadow-sm border-gray-100"
-          styles={{ body: { padding: "20px 24px" } }}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <Input
-              prefix={<SearchIcon size="1em" className="text-gray-400" />}
-              placeholder="Search by name or email..."
-              value={filters.search}
-              onChange={(e) =>
-                setFilters({ ...filters, search: e.target.value })
-              }
-            />
-            <Select
-              value={filters.role}
-              onChange={(v) => setFilters({ ...filters, role: v })}
-              className="w-full"
-            >
-              <Option value="All Roles">{t("allRoles") || "All Roles"}</Option>
-              <Option value="Admin">{t("admin") || "Admin"}</Option>
-              <Option value="Mentor">{t("mentor") || "Mentor"}</Option>
-              <Option value="Moderator">{t("moderator") || "Moderator"}</Option>
-              <Option value="Student">{t("student") || "Student"}</Option>
-            </Select>
-            <Select
-              value={filters.status}
-              onChange={(v) => setFilters({ ...filters, status: v })}
-              className="w-full"
-            >
-              <Option value="All Status">
-                {t("allStatus") || "All Status"}
-              </Option>
-              <Option value="Active">{t("active") || "Active"}</Option>
-              <Option value="Suspended">{t("suspended") || "Suspended"}</Option>
-            </Select>
-            <Select
-              value={filters.major}
-              onChange={(v) => setFilters({ ...filters, major: v })}
-              className="w-full"
-            >
-              <Option value="All Major">{t("allMajor") || "All Major"}</Option>
+      <Panel tone="blue" padded={false}>
+        <DataTable columns={columns} rows={p.users} loading={p.loading} onRowClick={p.openDetail} empty={<EmptyBlock icon={<Users size={22} />} title="Không có người dùng phù hợp" />} />
+      </Panel>
 
-              {majorList.map((m) => (
-                <Option key={m.majorId} value={m.majorName}>
-                  {m.majorName}
-                </Option>
-              ))}
-            </Select>
-          </div>
-
-          <Table
-            columns={columns}
-            dataSource={filteredUsers}
-            loading={loading}
-            pagination={{ pageSize: 8 }}
-            bordered
-            scroll={{ x: "max-content" }}
-            className="rounded-lg mt-5"
-          />
-        </Card>
-      </div>
-
-      {/* Modals */}
-      <UserDetailModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        user={selectedUser}
-        loading={detailLoading}
-      />
-      <UserEditModal
-        open={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
-        user={selectedUser}
-        onSave={handleSaveEdit}
-        destroyOnClose
-      />
-      <UserAddModal
-        open={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
-        onAdd={handleAddUser}
-        majorList={majorList}
-        existingUsers={userList}
-        destroyOnClose
-      />
-    </div>
+      <AddUserModal p={p} />
+      <EditUserModal p={p} />
+      <DetailModal p={p} />
+    </AdminPage>
   );
-};
-
-export default ManageUsersPage;
+}

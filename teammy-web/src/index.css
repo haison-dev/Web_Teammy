@@ -1,102 +1,175 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
-/* Icon cỡ 1em đứng cùng dòng với chữ. Đặt ở layer base để class của Tailwind vẫn ghi đè được. */
+/* Theme tối bật bằng class "dark" trên <html> (xem shared/stores/themeStore.js), không theo media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Hệ màu "ấm": nền kem, chữ nâu đậm, màu nhấn cam san hô.
+ * Token ngữ nghĩa (canvas, surface, line, ink...) tự đổi theo theme tối ở khối html.dark bên dưới,
+ * nên component chỉ cần viết bg-surface / text-ink, không phải lặp lại dark:... cho từng màu.
+ */
+@theme {
+  --font-sans: "Be Vietnam Pro", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Be Vietnam Pro", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #faf6f0;
+  --color-surface: #ffffff;
+  --color-sunken: #f4eee5;
+  --color-line: #ebe3d7;
+  --color-line-strong: #d8ccbc;
+  --color-ink: #2a231c;
+  --color-ink-soft: #5e554b;
+  --color-ink-faint: #978c7f;
+
+  --color-brand-50: #fff4ee;
+  --color-brand-100: #ffe4d4;
+  --color-brand-200: #ffc5a6;
+  --color-brand-300: #ff9f72;
+  --color-brand-400: #f97d48;
+  --color-brand-500: #ec612b;
+  --color-brand-600: #cf4b1c;
+  --color-brand-700: #a83b18;
+  --color-brand-800: #853017;
+  --color-brand-900: #6a2915;
+
+  --shadow-soft: 0 1px 2px rgb(42 35 28 / 0.04), 0 6px 20px -6px rgb(42 35 28 / 0.08);
+  --shadow-pop: 0 2px 6px rgb(42 35 28 / 0.06), 0 18px 40px -12px rgb(42 35 28 / 0.22);
+
+  /* Dải chữ chạy: nội dung được lặp 2 lần nên dịch -50% là vừa một vòng. */
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-reverse: marquee-reverse 40s linear infinite;
+  --animate-spin-slow: spin 24s linear infinite;
+  --animate-pop-in: pop-in 160ms ease-out;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes marquee-reverse {
+    from { transform: translateX(-50%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
 @layer base {
+  html.dark {
+    color-scheme: dark;
+    --color-canvas: #16130f;
+    --color-surface: #201c17;
+    --color-sunken: #1a1713;
+    --color-line: #332d26;
+    --color-line-strong: #4a4137;
+    --color-ink: #f5efe7;
+    --color-ink-soft: #c9beb0;
+    --color-ink-faint: #8d8275;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / 0.6);
+  }
+
+  /* Icon cỡ 1em đứng cùng dòng với chữ. Đặt ở layer base để class của Tailwind vẫn ghi đè được. */
   svg.lucide[width="1em"] {
     display: inline-block;
     vertical-align: -0.125em;
   }
-}
 
-/* Inter Font Family */
-* {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-}
-
-body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-}
-
-/* Login Page Animations */
-@keyframes blob {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1);
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
   }
-  33% {
-    transform: translate(30px, -50px) scale(1.1);
-  }
-  66% {
-    transform: translate(-20px, 20px) scale(0.9);
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-ink);
   }
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes shine {
-  to {
-    transform: translateX(200%) skewX(-12deg);
-  }
-}
-
-.animate-blob {
-  animation: blob 7s infinite;
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.8s ease-out forwards;
-}
-
-.animate-slideUp {
-  animation: slideUp 0.8s ease-out forwards;
-}
-
-.animate-shine {
-  animation: shine 3s ease-in-out infinite;
-}
-
-.animation-delay-2000 {
-  animation-delay: 2s;
-}
-
-.animation-delay-4000 {
-  animation-delay: 4s;
-}
-
-.animation-delay-200 {
-  animation-delay: 0.2s;
-}
-
-.ant-menu-light .ant-menu-item-selected {
-  background-color: #fff5eb !important;
-  color: #ea580c !important;
+/* Nút: dạng viên thuốc. Padding và cỡ chữ do nơi dùng quyết định. */
+@utility btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: --spacing(1.5);
+  border-radius: 9999px;
+  cursor: pointer;
   font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms, color 120ms, transform 80ms;
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+  & > svg.lucide {
+    flex-shrink: 0;
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
 }
 
-.ant-menu-light .ant-menu-item-selected svg {
-  color: #ea580c !important;
+/* Hành động chính của màn hình: nền cam. */
+@utility btn-primary {
+  @apply btn-base bg-brand-500 text-white hover:bg-brand-600;
 }
 
-.ant-menu-light .ant-menu-item:hover {
-  color: #ea580c !important;
-  background-color: #fff7ed !important;
+/* Hành động mạnh nhưng trung tính (vd. "Mở"): nền chữ đậm. */
+@utility btn-ink {
+  @apply btn-base bg-ink text-canvas hover:opacity-90;
+}
+
+@utility btn-outline {
+  @apply btn-base border border-line-strong bg-surface text-ink hover:bg-sunken;
+}
+
+/* Nút phụ nổi nhẹ trên nền cam nhạt. */
+@utility btn-soft {
+  @apply btn-base bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-500/25;
+}
+
+@utility btn-ghost {
+  @apply btn-base text-ink-soft hover:bg-sunken hover:text-ink;
+}
+
+@utility btn-danger {
+  @apply btn-base bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25;
+}
+
+/* Nút tròn chỉ có icon (chuông, đóng...). Kích thước do nơi dùng quyết định. */
+@utility btn-icon {
+  @apply btn-base text-ink-soft hover:bg-sunken hover:text-ink;
+}
+
+/* Thẻ: bo lớn, viền mảnh, bóng mềm. */
+@utility card-raised {
+  @apply rounded-3xl border border-line bg-surface;
+  box-shadow: var(--shadow-soft);
+}
+
+/* Ô nhập liệu dùng chung (input, select, textarea). */
+@utility field-input {
+  @apply w-full rounded-2xl border border-line-strong bg-surface px-4 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand-400 focus:ring-4 focus:ring-brand-100 dark:focus:ring-brand-500/20;
+}
+
+/* Ô icon bo góc, màu nền và màu chữ do nơi dùng quyết định. */
+@utility icon-tile {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-2xl);
 }

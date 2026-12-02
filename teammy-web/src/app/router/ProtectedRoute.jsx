@@ -1,11 +1,11 @@
-// ProtectedRoute.jsx
+﻿// ProtectedRoute.jsx
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import { isStaffRole, normalizeRole, toRoleList } from "@/features/auth/utils/roleUtils";
+import { normalizeRole, toRoleList } from "@/features/auth/utils/roleUtils";
 
-const ProtectedRoute = ({ allowedRoles = [], requiresProfile = false }) => {
+// Hoàn thiện hồ sơ của sinh viên được kiểm tra trong MainLayout (useProfileGate), không chuyển hướng ở đây.
+const ProtectedRoute = ({ allowedRoles = [] }) => {
   const role = useAuthStore((state) => state.role);
-  const userInfo = useAuthStore((state) => state.userInfo);
 
   const userRoles = toRoleList(role);
 
@@ -16,16 +16,6 @@ const ProtectedRoute = ({ allowedRoles = [], requiresProfile = false }) => {
 
   const ok = userRoles.some((r) => allowed.includes(r));
   if (!ok) return <Navigate to="/unauthorize" replace />;
-
-  // Check profile completion if required
-  const needsProfileComplete =
-    requiresProfile && !isStaffRole(role) && !userInfo?.skillsCompleted;
-
-  // If student needs to complete profile, redirect to home
-  // (Home component will show the modal)
-  if (needsProfileComplete) {
-    return <Navigate to="/" replace />;
-  }
 
   return <Outlet />;
 };

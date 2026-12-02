@@ -1,4 +1,4 @@
-// Địa chỉ backend, gồm cả "/api/". Đặt VITE_API_URL trong .env.development hoặc .env.production để ghi đè.
+﻿// Địa chỉ backend, gồm cả "/api/". Đặt VITE_API_URL trong .env.development hoặc .env.production để ghi đè.
 // Chạy dev mặc định trỏ vào API local; bản build giữ server đang chạy cho tới khi được cấu hình.
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||

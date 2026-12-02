@@ -1,286 +1,159 @@
-import React, { useEffect, useState } from "react";
-import {
-  Card,
-  Table,
-  Input,
-  Select,
-  Button,
-  Tag,
-  Space,
-  Tooltip,
-  notification,
-} from "antd";
-import ModeratorGroupDetailModal from "@/features/groups/components/ModeratorGroupDetailModal";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { SearchIcon, EyeIcon, BellIcon } from "lucide-react";
-import { useMajors } from "@/features/catalog/hooks/useMajors";
-const { Option } = Select;
+﻿import { BookOpen, Crown, Eye, GraduationCap, UserRound, UsersRound } from "lucide-react";
+import { useGroupManagement } from "@/features/groups/hooks/useGroupManagement";
+import Modal from "@/shared/components/Modal";
+import Avatar from "@/shared/components/Avatar";
+import { AdminPage, Badge, DataTable, EmptyBlock, Panel, ProgressBar, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+
+// Quản lý nhóm (điều phối viên): danh sách có lọc, xem chi tiết nhóm. Logic: useGroupManagement.
+
+const STATUS_TONE = { Recruiting: "amber", Active: "emerald", Closed: "rose", Pending_close: "violet" };
+const STATUS_LABEL = { Recruiting: "Đang tuyển", Active: "Đang hoạt động", Closed: "Đã đóng", Pending_close: "Chờ đóng" };
+const STATUS_OPTIONS = Object.keys(STATUS_LABEL).map((value) => ({ value, label: STATUS_LABEL[value] }));
+const NOT_ASSIGNED = "Not Assigned";
+
+const personName = (p) => p?.displayName || p?.fullName || p?.name || p?.mentorName || p?.email || "";
+
+function Person({ person, crown }) {
+  const name = personName(person);
+  return (
+    <li className="flex items-center gap-3">
+      <Avatar name={name} url={person.avatarUrl ? person.avatarUrl.replace(/^"+|"+$/g, "").trim() : undefined} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
+          {name}
+          {crown && <Crown size={13} className="shrink-0 text-amber-500" />}
+        </p>
+        {person.email && <p className="truncate text-xs text-ink-faint dark:text-ink-faint">{person.email}</p>}
+      </div>
+    </li>
+  );
+}
+
+function GroupDetailModal({ p }) {
+  const d = p.detail;
+  return (
+    <Modal open={Boolean(d)} onClose={p.closeDetail} title="Chi tiết nhóm" size="max-w-2xl">
+      {d && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-xl font-bold text-ink">{d.name}</h3>
+            <Badge tone={STATUS_TONE[d.status.charAt(0) + d.status.slice(1).toLowerCase()] || "slate"}>{STATUS_LABEL[d.status.charAt(0) + d.status.slice(1).toLowerCase()] || d.status}</Badge>
+            {d.majorName && <Badge tone="emerald">{d.majorName}</Badge>}
+          </div>
+          <p className="whitespace-pre-line text-sm leading-6 text-ink-soft dark:text-ink-faint">{d.description}</p>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-line p-4">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                <BookOpen size={13} /> Đề tài
+              </p>
+              <p className="mt-2 font-semibold text-ink">{d.topic === NOT_ASSIGNED ? "Chưa có đề tài" : d.topic}</p>
+            </div>
+            <div className="rounded-xl border border-line p-4">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                <GraduationCap size={13} /> Mentor
+              </p>
+              {d.mentors.length ? (
+                <ul className="mt-2 space-y-2">
+                  {d.mentors.map((m, i) => (
+                    <Person key={m.email || m.userId || i} person={m} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-ink-faint">Chưa có mentor</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <UsersRound size={13} /> Thành viên
+              </p>
+              <span className="text-sm font-semibold text-ink-soft dark:text-ink-faint">
+                {d.currentMembers}/{d.maxMembers}
+              </span>
+            </div>
+            <ProgressBar value={(d.currentMembers / d.maxMembers) * 100} tone="amber" className="mb-3 h-2" />
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {d.leader && <Person person={d.leader} crown />}
+              {d.members
+                .filter((m) => !d.leader || (m.email || m.userId) !== (d.leader.email || d.leader.userId))
+                .map((m, i) => (
+                  <Person key={m.email || m.userId || i} person={m} />
+                ))}
+            </ul>
+          </div>
+
+          {d.semester && (
+            <p className="text-sm text-ink-faint dark:text-ink-faint">
+              Học kỳ {d.semester.season} {d.semester.year}
+              {d.daysLeft !== null && (d.daysLeft >= 0 ? ` · còn ${d.daysLeft} ngày` : " · đã kết thúc")}
+            </p>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
 
 export default function GroupManagementPage() {
-  const { t } = useTranslation();
-  const [filters, setFilters] = useState({
-    status: "All Status",
-    major: "All Major",
-    search: "",
-  });
-
-  const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState(null);
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  const { majors: majorList } = useMajors({
-    onError: () =>
-      notification.error({
-        message: t("failedLoadMajors") || "Failed to load majors",
-      }),
-  });
-  useEffect(() => {
-    let mounted = true;
-
-    const fetchGroups = async () => {
-      setLoading(true);
-      try {
-        const res = await groupApi.list();
-        const arr = Array.isArray(res?.data) ? res.data : [];
-        const mapped = arr.map((g, idx) => {
-          const mentorObj =
-            g?.mentor ??
-            (Array.isArray(g?.mentors) && g.mentors.length > 0
-              ? g.mentors[0]
-              : null);
-
-          const mentorName =
-            (typeof mentorObj === "string" ? mentorObj : null) ||
-            mentorObj?.displayName ||
-            mentorObj?.fullName ||
-            mentorObj?.name ||
-            mentorObj?.mentorName ||
-            mentorObj?.email ||
-            g?.mentorName ||
-            "Not Assigned";
-          const membersCount = Number.isFinite(Number(g?.currentMembers))
-            ? g.currentMembers
-            : 0;
-          const capacity = Number.isFinite(Number(g?.maxMembers))
-            ? g.maxMembers
-            : 5;
-          const status =
-            g?.status && typeof g.status === "string"
-              ? g.status.charAt(0).toUpperCase() + g.status.slice(1)
-              : "Active";
-          return {
-            key: String(g?.groupId || g?.id || `G-${idx + 1}`),
-            groupName: g?.name || g?.title || `Group ${idx + 1}`,
-            topic: g?.topic?.title || g?.topicTitle || "Not Assigned",
-            mentor: mentorName || "Not Assigned",
-            members: membersCount,
-            capacity,
-            isFull: membersCount >= capacity,
-            major:
-              g?.field ||
-              g?.major?.majorName ||
-              g?.major?.name ||
-              (typeof g?.major === "string" ? g.major : "") ||
-              "",
-            status,
-            membersDetail: Array.isArray(g?.memberPreview)
-              ? g.memberPreview
-              : [],
-            raw: g,
-          };
-        });
-        if (mounted) setRows(mapped);
-      } catch {
-        notification.error({
-          message: t("failedLoadGroups") || "Failed to load groups",
-        });
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-
-    fetchGroups();
-
-    return () => {
-      mounted = false;
-    };
-  }, [t]);
+  const p = useGroupManagement();
 
   const columns = [
     {
-      title: t("groupName") || "Group Name",
-      dataIndex: "groupName",
       key: "groupName",
-      render: (text) => (
-        <span className="font-medium text-gray-800 hover:text-blue-600 transition">
-          {text}
+      header: "Nhóm",
+      render: (g) => (
+        <span className="flex items-center gap-3">
+          <span className="icon-tile h-9 w-9 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+            <UsersRound size={17} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-ink">{g.groupName}</span>
+            <span className="block truncate text-xs text-ink-faint dark:text-ink-faint">{g.major || "—"}</span>
+          </span>
         </span>
       ),
     },
+    { key: "topic", header: "Đề tài", render: (g) => (g.topic === NOT_ASSIGNED ? <span className="text-ink-faint">Chưa có</span> : g.topic) },
+    { key: "mentor", header: "Mentor", render: (g) => (g.mentor === NOT_ASSIGNED ? <span className="text-ink-faint">Chưa có</span> : <span className="flex items-center gap-1.5"><UserRound size={14} className="text-emerald-600" />{g.mentor}</span>) },
     {
-      title: t("topics") || "Topic",
-      dataIndex: "topic",
-      key: "topic",
-      render: (text) =>
-        text === "Not Assigned" ? (
-          <Tag color="orange">{t("notAssigned") || "Not Assigned"}</Tag>
-        ) : (
-          <span>{text}</span>
-        ),
-    },
-    {
-      title: t("mentor") || "Mentor",
-      dataIndex: "mentor",
-      key: "mentor",
-      render: (text) =>
-        text === "Not Assigned" ? (
-          <Tag color="orange">{t("notAssigned") || "Not Assigned"}</Tag>
-        ) : (
-          <span>{text}</span>
-        ),
-    },
-    {
-      title: t("Members") || "Members",
       key: "members",
-      align: "center",
-      render: (_, r) => {
-        const full = r.isFull || (r.capacity ? r.members >= r.capacity : false);
-        const text = r.capacity ? `${r.members}/${r.capacity}` : r.members;
-        return <Tag color={full ? "green" : "blue"}>{text}</Tag>;
-      },
+      header: "Thành viên",
+      render: (g) => (
+        <span className={`font-semibold ${g.isFull ? "text-emerald-700 dark:text-emerald-400" : "text-ink-soft"}`}>
+          {g.members}/{g.capacity}
+        </span>
+      ),
     },
-    { title: t("major") || "Major", dataIndex: "major", key: "major" },
-    {
-      title: t("status") || "Status",
-      dataIndex: "status",
-      key: "status",
-      render: (status) => {
-        const colorMap = {
-          Recruiting: "orange",
-          Pending: "yellow",
-          Active: "green",
-        };
-        return (
-          <Tag
-            color={colorMap[status]}
-            className="px-3 py-1 rounded-full font-medium"
-          >
-            {status}
-          </Tag>
-        );
-      },
-    },
-    {
-      title: t("actions") || "Actions",
-      key: "actions",
-      render: (_, record) => {
-        return (
-          <Space size="small">
-            <Tooltip title={t("viewDetails") || "View details"}>
-              <Button
-                type="text"
-                icon={<EyeIcon size="1em" />}
-                onClick={async () => {
-                  try {
-                    const res = await groupApi.getById(record.key);
-                    if (res?.data) {
-                      setCurrent(res.data);
-                      setOpen(true);
-                    }
-                  } catch {
-                    notification.error({
-                      message:
-                        t("failedLoadGroupDetail") ||
-                        "Failed to load group detail",
-                    });
-                  }
-                }}
-              />
-            </Tooltip>
-          </Space>
-        );
-      },
-    },
+    { key: "status", header: "Trạng thái", render: (g) => <Badge tone={STATUS_TONE[g.status] || "slate"}>{STATUS_LABEL[g.status] || g.status}</Badge> },
+    { key: "actions", header: "", className: "w-16 text-right", render: (g) => <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(g)} /> },
   ];
 
-  const filteredRows = rows.filter((item) => {
-    const s = filters.search.toLowerCase();
-    const searchMatch =
-      item.groupName.toLowerCase().includes(s) ||
-      item.mentor.toLowerCase().includes(s);
-    const majorMatch =
-      filters.major === "All Major" || item.major === filters.major;
-    const statusMatch =
-      filters.status === "All Status" || item.status === filters.status;
-    return searchMatch && majorMatch && statusMatch;
-  });
-
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-          {t("groupManagement") || "Group Management"}
-        </h1>
-      </div>
-      <Card className="shadow-sm border-gray-100 rounded-lg">
-        <div className="flex flex-col sm:flex-row gap-3 justify-between">
-          <Input
-            prefix={<SearchIcon size="1em" className="text-gray-400" />}
-            placeholder={
-              t("searchByGroupOrMentor") || "Search by group name or mentor..."
-            }
-            value={filters.search}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="sm:w-1/2"
-          />
-          <div className="flex gap-2">
-            <Select
-              value={filters.major}
-              onChange={(v) => setFilters({ ...filters, major: v })}
-              className="w-60"
-            >
-              <Option value="All Major">{t("allMajor") || "All Major"}</Option>
-              {majorList.map((m) => (
-                <Option key={m.majorId} value={m.majorName}>
-                  {m.majorName}
-                </Option>
-              ))}
-            </Select>
-
-            <Select
-              value={filters.status}
-              onChange={(v) => setFilters({ ...filters, status: v })}
-              className="w-50"
-            >
-              <Option value="All Status">
-                {t("allStatus") || "All Status"}
-              </Option>
-              <Option value="Active">{t("active") || "Active"}</Option>
-              <Option value="Recruiting">
-                {t("recruiting") || "Recruiting"}
-              </Option>
-              <Option value="Closed">{t("closed") || "Closed"}</Option>
-            </Select>
-          </div>
-        </div>
-        <Table
-          columns={columns}
-          dataSource={filteredRows}
-          pagination={{ pageSize: 5 }}
-          bordered
-          loading={loading}
-          scroll={{ x: "max-content" }}
-          className="rounded-lg mt-5"
+    <AdminPage tone="violet" icon={<UsersRound size={22} />} title="Quản lý nhóm" description="Theo dõi các nhóm, đề tài và mentor trong học kỳ.">
+      <Toolbar>
+        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên nhóm hoặc mentor..." />
+        <SelectFilter
+          value={p.filters.status === "All Status" ? "" : p.filters.status}
+          onChange={(v) => p.setFilter("status", v || "All Status")}
+          options={STATUS_OPTIONS}
+          placeholder="Mọi trạng thái"
         />
-      </Card>
+        <SelectFilter
+          value={p.filters.major === "All Major" ? "" : p.filters.major}
+          onChange={(v) => p.setFilter("major", v || "All Major")}
+          options={p.majors.map((m) => ({ value: m.majorName, label: m.majorName }))}
+          placeholder="Mọi chuyên ngành"
+        />
+      </Toolbar>
 
-      <ModeratorGroupDetailModal
-        open={open}
-        onClose={() => setOpen(false)}
-        group={current}
-      />
-    </div>
+      <Panel tone="violet" padded={false}>
+        <DataTable columns={columns} rows={p.groups} loading={p.loading} onRowClick={p.openDetail} empty={<EmptyBlock icon={<UsersRound size={22} />} title="Không có nhóm phù hợp" />} />
+      </Panel>
+
+      <GroupDetailModal p={p} />
+    </AdminPage>
   );
 }

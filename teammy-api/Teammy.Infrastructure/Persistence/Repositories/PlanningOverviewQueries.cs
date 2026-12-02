@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Interfaces;
 
@@ -8,38 +8,38 @@ public sealed class PlanningOverviewQueries(AppDbContext db) : IPlanningOverview
 {
     public async Task<IReadOnlyList<UnassignedStudentSnapshot>> ListUnassignedStudentsAsync(Guid semesterId, Guid? majorId, CancellationToken ct)
     {
-        var query = db.vw_students_pools
+        var query = db.VwStudentsPools
             .AsNoTracking()
-            .Where(x => x.semester_id == semesterId);
+            .Where(x => x.SemesterId == semesterId);
 
         if (majorId.HasValue)
-            query = query.Where(x => x.major_id == majorId);
+            query = query.Where(x => x.MajorId == majorId);
 
         var rows = await query.ToListAsync(ct);
         return rows
-            .Where(r => r.user_id.HasValue && r.major_id.HasValue)
+            .Where(r => r.UserId.HasValue && r.MajorId.HasValue)
             .Select(r => new UnassignedStudentSnapshot(
-                r.user_id!.Value,
-                r.display_name ?? string.Empty,
-                r.major_id!.Value,
-                r.primary_role,
-                r.skills))
+                r.UserId!.Value,
+                r.DisplayName ?? string.Empty,
+                r.MajorId!.Value,
+                r.PrimaryRole,
+                r.Skills))
             .ToList();
     }
 
     public async Task<IReadOnlyList<GroupOverviewSnapshot>> ListGroupsWithoutTopicAsync(Guid semesterId, CancellationToken ct)
-        => await db.groups.AsNoTracking()
-            .Where(g => g.semester_id == semesterId && g.topic_id == null)
+        => await db.Groups.AsNoTracking()
+            .Where(g => g.SemesterId == semesterId && g.TopicId == null)
             .Select(g => new GroupOverviewSnapshot(
-                g.group_id,
-                g.major_id,
-                g.name,
-                g.description,
-                g.max_members,
-                db.group_members.Count(m => m.group_id == g.group_id
-                    && (m.status == "leader" || m.status == "member" || m.status == "pending")),
-                g.topic_id,
-                g.mentor_id,
-                g.status))
+                g.GroupId,
+                g.MajorId,
+                g.Name,
+                g.Description,
+                g.MaxMembers,
+                db.GroupMembers.Count(m => m.GroupId == g.GroupId
+                    && (m.Status == "leader" || m.Status == "member" || m.Status == "pending")),
+                g.TopicId,
+                g.MentorId,
+                g.Status))
             .ToListAsync(ct);
 }

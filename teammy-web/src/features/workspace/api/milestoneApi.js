@@ -1,4 +1,4 @@
-import { httpClient } from "@/shared/api/httpClient";
+﻿import { httpClient } from "@/shared/api/httpClient";
 
 const baseUrl = (groupId) => `/groups/${groupId}/tracking/milestones`;
 

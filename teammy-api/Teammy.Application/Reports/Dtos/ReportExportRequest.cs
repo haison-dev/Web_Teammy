@@ -1,4 +1,4 @@
-namespace Teammy.Application.Reports.Dtos;
+﻿namespace Teammy.Application.Reports.Dtos;
 
 public sealed class ReportExportRequest
 {

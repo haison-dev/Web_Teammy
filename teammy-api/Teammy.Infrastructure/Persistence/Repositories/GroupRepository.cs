@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
@@ -9,42 +9,42 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 {
-    private Task<group_member?> FindGroupMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
-        => db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == userId, ct);
+    private Task<GroupMember?> FindGroupMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
+        => db.GroupMembers.FirstOrDefaultAsync(x => x.GroupId == groupId && x.UserId == userId, ct);
 
     public async Task<Guid> CreateGroupAsync(Guid semesterId, Guid? topicId, Guid? majorId, string name, string? description, int maxMembers, string? skillsJson, CancellationToken ct)
     {
-        var g = new group
+        var g = new Group
         {
-            group_id = Guid.NewGuid(),
-            semester_id = semesterId,
-            topic_id = topicId,
-            major_id = majorId,
-            name = name,
-            description = description,
-            max_members = maxMembers,
-            status = "recruiting",
-            created_at = DateTime.UtcNow,
-            updated_at = DateTime.UtcNow,
-            skills = skillsJson
+            GroupId = Guid.NewGuid(),
+            SemesterId = semesterId,
+            TopicId = topicId,
+            MajorId = majorId,
+            Name = name,
+            Description = description,
+            MaxMembers = maxMembers,
+            Status = "recruiting",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            Skills = skillsJson
         };
-        db.groups.Add(g);
+        db.Groups.Add(g);
         await db.SaveChangesAsync(ct);
-        return g.group_id;
+        return g.GroupId;
     }
 
     public async Task AddMembershipAsync(Guid groupId, Guid userId, Guid semesterId, string status, CancellationToken ct)
     {
-        var m = new group_member
+        var m = new GroupMember
         {
-            group_member_id = Guid.NewGuid(),
-            group_id = groupId,
-            user_id = userId,
-            semester_id = semesterId,
-            status = status,
-            joined_at = DateTime.UtcNow
+            GroupMemberId = Guid.NewGuid(),
+            GroupId = groupId,
+            UserId = userId,
+            SemesterId = semesterId,
+            Status = status,
+            JoinedAt = DateTime.UtcNow
         };
-        db.group_members.Add(m);
+        db.GroupMembers.Add(m);
         await db.SaveChangesAsync(ct);
 
         if (IsActiveStatus(status))
@@ -54,62 +54,62 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     public async Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
         // Không lọc theo trạng thái; cho phép rời nhóm ở mọi trạng thái
-        var m = await db.group_members
-            .FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == userId, ct);
+        var m = await db.GroupMembers
+            .FirstOrDefaultAsync(x => x.GroupId == groupId && x.UserId == userId, ct);
         if (m is null) return false;
-        var wasActive = IsActiveStatus(m.status);
+        var wasActive = IsActiveStatus(m.Status);
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
-        db.group_members.Remove(m);
+        db.GroupMembers.Remove(m);
         await db.SaveChangesAsync(ct);
 
         if (wasActive)
             await UpdateGroupSkillsFromActiveMembersAsync(groupId, ct);
 
         // Dọn đơn ứng tuyển và lời mời của người dùng liên quan đến bài đăng của nhóm
-        var postIds = await db.recruitment_posts.AsNoTracking()
-            .Where(p => p.group_id == groupId)
-            .Select(p => p.post_id)
+        var postIds = await db.RecruitmentPosts.AsNoTracking()
+            .Where(p => p.GroupId == groupId)
+            .Select(p => p.PostId)
             .ToListAsync(ct);
         if (postIds.Count > 0)
         {
-            var userCands = await db.candidates
-                .Where(c => postIds.Contains(c.post_id) && (c.applicant_user_id == userId || c.applied_by_user_id == userId))
+            var userCands = await db.Candidates
+                .Where(c => postIds.Contains(c.PostId) && (c.ApplicantUserId == userId || c.AppliedByUserId == userId))
                 .ToListAsync(ct);
             if (userCands.Count > 0)
             {
-                db.candidates.RemoveRange(userCands);
+                db.Candidates.RemoveRange(userCands);
                 await db.SaveChangesAsync(ct);
             }
         }
 
         // Lời mời gắn theo nhóm nên dọn theo group_id
-        var userInvs = await db.invitations
-            .Where(i => i.group_id == groupId && i.invitee_user_id == userId)
+        var userInvs = await db.Invitations
+            .Where(i => i.GroupId == groupId && i.InviteeUserId == userId)
             .ToListAsync(ct);
         if (userInvs.Any())
         {
-            db.invitations.RemoveRange(userInvs);
+            db.Invitations.RemoveRange(userInvs);
             await db.SaveChangesAsync(ct);
         }
 
-        var remaining = await db.group_members.AsNoTracking().CountAsync(x => x.group_id == groupId, ct);
+        var remaining = await db.GroupMembers.AsNoTracking().CountAsync(x => x.GroupId == groupId, ct);
         if (remaining == 0)
         {
             // Xóa bài tuyển của nhóm trước (phòng ngừa, dù khóa ngoại đã cascade)
-            var posts = await db.recruitment_posts.Where(p => p.group_id == groupId).ToListAsync(ct);
+            var posts = await db.RecruitmentPosts.Where(p => p.GroupId == groupId).ToListAsync(ct);
             if (posts.Count > 0)
             {
-                db.recruitment_posts.RemoveRange(posts);
+                db.RecruitmentPosts.RemoveRange(posts);
                 await db.SaveChangesAsync(ct);
             }
 
-            await db.candidates.Where(c => c.applicant_group_id == groupId)
+            await db.Candidates.Where(c => c.ApplicantGroupId == groupId)
                 .ExecuteDeleteAsync(ct);
 
-            var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct);
+            var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct);
             if (g != null)
             {
-                db.groups.Remove(g);
+                db.Groups.Remove(g);
                 await db.SaveChangesAsync(ct);
             }
         }
@@ -119,11 +119,11 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     }
     public async Task CloseGroupAsync(Guid groupId, CancellationToken ct)
     {
-        var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
+        var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
-        g.status = "closed";
-        g.updated_at = DateTime.UtcNow;
+        g.Status = "closed";
+        g.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
     }
@@ -132,52 +132,52 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     {
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
-        var currentLeader = await db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == currentLeaderUserId && x.status == "leader", ct)
+        var currentLeader = await db.GroupMembers.FirstOrDefaultAsync(x => x.GroupId == groupId && x.UserId == currentLeaderUserId && x.Status == "leader", ct)
             ?? throw new ConflictException("Người dùng hiện tại không phải trưởng nhóm của nhóm này.");
 
-        var newLeader = await db.group_members.FirstOrDefaultAsync(x => x.group_id == groupId && x.user_id == newLeaderUserId && x.status == "member", ct)
+        var newLeader = await db.GroupMembers.FirstOrDefaultAsync(x => x.GroupId == groupId && x.UserId == newLeaderUserId && x.Status == "member", ct)
             ?? throw new NotFoundException("Trưởng nhóm mới phải là thành viên hiện có của nhóm.");
-        currentLeader.status = "member";
+        currentLeader.Status = "member";
         await db.SaveChangesAsync(ct);
-        newLeader.status = "leader";
+        newLeader.Status = "leader";
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
     public async Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? majorId, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct)
     {
-        var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
+        var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
-        if (name is not null) g.name = name;
-        if (description is not null) g.description = description;
-        if (maxMembers.HasValue) g.max_members = maxMembers.Value;
-        if (majorId.HasValue) g.major_id = majorId;
-        if (topicId.HasValue) g.topic_id = topicId;
+        if (name is not null) g.Name = name;
+        if (description is not null) g.Description = description;
+        if (maxMembers.HasValue) g.MaxMembers = maxMembers.Value;
+        if (majorId.HasValue) g.MajorId = majorId;
+        if (topicId.HasValue) g.TopicId = topicId;
         if (mentorId.HasValue)
         {
-            if (!g.mentor_id.HasValue)
-                g.mentor_id = mentorId;
+            if (!g.MentorId.HasValue)
+                g.MentorId = mentorId;
 
-            var existing = g.mentor_ids?.ToList() ?? new List<Guid>();
-            if (g.mentor_id.HasValue && !existing.Contains(g.mentor_id.Value))
-                existing.Add(g.mentor_id.Value);
+            var existing = g.MentorIds?.ToList() ?? new List<Guid>();
+            if (g.MentorId.HasValue && !existing.Contains(g.MentorId.Value))
+                existing.Add(g.MentorId.Value);
             if (!existing.Contains(mentorId.Value))
                 existing.Add(mentorId.Value);
-            g.mentor_ids = existing.Count == 0 ? null : existing.ToArray();
+            g.MentorIds = existing.Count == 0 ? null : existing.ToArray();
         }
-        if (skillsJson is not null) g.skills = skillsJson;
-        g.updated_at = DateTime.UtcNow;
+        if (skillsJson is not null) g.Skills = skillsJson;
+        g.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
     }
 
     public async Task SetStatusAsync(Guid groupId, string newStatus, CancellationToken ct)
     {
-        var g = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct)
+        var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        g.status = newStatus;
-        g.updated_at = DateTime.UtcNow;
+        g.Status = newStatus;
+        g.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
@@ -187,22 +187,22 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
         return await (
-            from r in db.group_member_roles.AsNoTracking()
-            join u in db.users.AsNoTracking() on r.assigned_by equals u.user_id into assignedByJoin
+            from r in db.GroupMemberRoles.AsNoTracking()
+            join u in db.Users.AsNoTracking() on r.AssignedBy equals u.UserId into assignedByJoin
             from assignedBy in assignedByJoin.DefaultIfEmpty()
-            join gm in db.group_members.AsNoTracking() on r.group_member_id equals gm.group_member_id
-            join memberUser in db.users.AsNoTracking() on gm.user_id equals memberUser.user_id
-            where r.group_member_id == member.group_member_id
-            orderby r.role_name
+            join gm in db.GroupMembers.AsNoTracking() on r.GroupMemberId equals gm.GroupMemberId
+            join memberUser in db.Users.AsNoTracking() on gm.UserId equals memberUser.UserId
+            where r.GroupMemberId == member.GroupMemberId
+            orderby r.RoleName
             select new GroupMemberRoleDto(
-                r.group_member_role_id,
-                r.group_member_id,
-                memberUser.user_id,
-                memberUser.display_name ?? string.Empty,
-                r.role_name,
-                r.assigned_by,
-                assignedBy != null ? assignedBy.display_name : null,
-                r.assigned_at)).ToListAsync(ct);
+                r.GroupMemberRoleId,
+                r.GroupMemberId,
+                memberUser.UserId,
+                memberUser.DisplayName ?? string.Empty,
+                r.RoleName,
+                r.AssignedBy,
+                assignedBy != null ? assignedBy.DisplayName : null,
+                r.AssignedAt)).ToListAsync(ct);
     }
 
     public async Task AddMemberRoleAsync(Guid groupId, Guid memberUserId, Guid assignedByUserId, string roleName, CancellationToken ct)
@@ -216,19 +216,19 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
-        var existing = await db.group_member_roles
-            .Where(r => r.group_member_id == member.group_member_id)
+        var existing = await db.GroupMemberRoles
+            .Where(r => r.GroupMemberId == member.GroupMemberId)
             .ToListAsync(ct);
         if (existing.Count > 0)
-            db.group_member_roles.RemoveRange(existing);
+            db.GroupMemberRoles.RemoveRange(existing);
 
-        db.group_member_roles.Add(new group_member_role
+        db.GroupMemberRoles.Add(new GroupMemberRole
         {
-            group_member_role_id = Guid.NewGuid(),
-            group_member_id = member.group_member_id,
-            role_name = name,
-            assigned_by = assignedByUserId,
-            assigned_at = DateTime.UtcNow
+            GroupMemberRoleId = Guid.NewGuid(),
+            GroupMemberId = member.GroupMemberId,
+            RoleName = name,
+            AssignedBy = assignedByUserId,
+            AssignedAt = DateTime.UtcNow
         });
 
         await db.SaveChangesAsync(ct);
@@ -244,13 +244,13 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         var member = await FindGroupMemberAsync(groupId, memberUserId, ct)
             ?? throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
 
-        var role = await db.group_member_roles
-            .FirstOrDefaultAsync(r => r.group_member_id == member.group_member_id && r.role_name == name, ct);
+        var role = await db.GroupMemberRoles
+            .FirstOrDefaultAsync(r => r.GroupMemberId == member.GroupMemberId && r.RoleName == name, ct);
 
         if (role is null)
             throw new NotFoundException("Thành viên không có vai trò này.");
 
-        db.group_member_roles.Remove(role);
+        db.GroupMemberRoles.Remove(role);
         await db.SaveChangesAsync(ct);
     }
 
@@ -270,22 +270,22 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
-        var existing = await db.group_member_roles
-            .Where(r => r.group_member_id == member.group_member_id)
+        var existing = await db.GroupMemberRoles
+            .Where(r => r.GroupMemberId == member.GroupMemberId)
             .ToListAsync(ct);
 
         if (existing.Count > 0)
-            db.group_member_roles.RemoveRange(existing);
+            db.GroupMemberRoles.RemoveRange(existing);
 
         if (normalized.Count == 1)
         {
-            db.group_member_roles.Add(new group_member_role
+            db.GroupMemberRoles.Add(new GroupMemberRole
             {
-                group_member_role_id = Guid.NewGuid(),
-                group_member_id = member.group_member_id,
-                role_name = normalized[0],
-                assigned_by = assignedByUserId,
-                assigned_at = DateTime.UtcNow
+                GroupMemberRoleId = Guid.NewGuid(),
+                GroupMemberId = member.GroupMemberId,
+                RoleName = normalized[0],
+                AssignedBy = assignedByUserId,
+                AssignedAt = DateTime.UtcNow
             });
         }
 
@@ -303,10 +303,10 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
     private async Task UpdateGroupSkillsFromActiveMembersAsync(Guid groupId, CancellationToken ct)
     {
         var skillJsons = await (
-            from m in db.group_members.AsNoTracking()
-            join u in db.users.AsNoTracking() on m.user_id equals u.user_id
-            where m.group_id == groupId && (m.status == "member" || m.status == "leader")
-            select u.skills
+            from m in db.GroupMembers.AsNoTracking()
+            join u in db.Users.AsNoTracking() on m.UserId equals u.UserId
+            where m.GroupId == groupId && (m.Status == "member" || m.Status == "leader")
+            select u.Skills
         ).ToListAsync(ct);
 
         var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -316,15 +316,15 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
                 tokens.Add(token);
         }
 
-        var group = await db.groups.FirstOrDefaultAsync(x => x.group_id == groupId, ct);
+        var group = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct);
         if (group is null) return;
 
         var ordered = tokens
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        group.skills = ordered.Count > 0 ? JsonSerializer.Serialize(ordered) : null;
-        group.updated_at = DateTime.UtcNow;
+        group.Skills = ordered.Count > 0 ? JsonSerializer.Serialize(ordered) : null;
+        group.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
@@ -395,9 +395,9 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 
     public async Task RefreshSkillsForMemberAsync(Guid userId, CancellationToken ct)
     {
-        var groupIds = await db.group_members.AsNoTracking()
-            .Where(m => m.user_id == userId && (m.status == "member" || m.status == "leader"))
-            .Select(m => m.group_id)
+        var groupIds = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.UserId == userId && (m.Status == "member" || m.Status == "leader"))
+            .Select(m => m.GroupId)
             .Distinct()
             .ToListAsync(ct);
 

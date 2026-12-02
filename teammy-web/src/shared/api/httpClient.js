@@ -1,4 +1,4 @@
-import axios from "axios";
+﻿import axios from "axios";
 import { API_BASE_URL } from "@/shared/config/env";
 import { ApiError, API_RESULT } from "./apiError";
 
@@ -12,23 +12,20 @@ import { ApiError, API_RESULT } from "./apiError";
 const instance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 300000,
+  // Phiên đăng nhập là cookie HttpOnly do backend đặt, nên phải gửi kèm cookie ở mọi request.
+  withCredentials: true,
+  // Header tùy chỉnh để backend chặn CSRF: form của trang lạ không thể gắn header này.
+  headers: { "X-Requested-With": "XMLHttpRequest" },
 });
 
 // Phiên đăng nhập được gắn lúc khởi động app, để tầng shared không phụ thuộc vào feature auth.
 let session = {
-  getToken: () => null,
   onUnauthorized: () => {},
 };
 
 export const configureHttpClient = (handlers) => {
   session = { ...session, ...handlers };
 };
-
-instance.interceptors.request.use((config) => {
-  const token = session.getToken();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
 
 const isResponseData = (body) =>
   body !== null && typeof body === "object" && "result" in body && "error" in body;

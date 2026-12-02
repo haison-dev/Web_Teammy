@@ -1,4 +1,4 @@
-namespace Teammy.Application.Groups.Dtos;
+﻿namespace Teammy.Application.Groups.Dtos;
 
 public sealed record GroupMemberRoleDto(
     Guid GroupMemberRoleId,

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
-import { notification } from "antd";
+﻿import { useCallback, useEffect, useRef } from "react";
+import { notify } from "@/shared/feedback/feedbackStore";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import logger from "@/shared/utils/logger";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { invitationApi } from "@/features/invitations/api/invitationApi";
@@ -11,30 +10,26 @@ import { normalizeInvitation } from "@/features/invitations/utils/invitationUtil
 const APPLICATION_NOTICES = {
   pending: {
     type: "info",
-    titleKey: "notifications.applicationSubmitted",
-    title: "Application Submitted",
-    describe: (post) => `Your application for "${post}" has been submitted`,
+    title: "Đã gửi đơn ứng tuyển",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" đã được gửi`,
     duration: 3,
   },
   approved: {
     type: "success",
-    titleKey: "notifications.applicationApproved",
-    title: "Application Approved! 🎉",
-    describe: (post) => `Congratulations! You've been selected for "${post}"`,
+    title: "Đơn ứng tuyển được chấp nhận! 🎉",
+    describe: (post) => `Chúc mừng! Bạn đã được chọn vào "${post}"`,
     duration: 5,
   },
   rejected: {
     type: "error",
-    titleKey: "notifications.applicationRejected",
-    title: "Application Reviewed",
-    describe: (post) => `Your application for "${post}" was not selected`,
+    title: "Đơn ứng tuyển đã được xem xét",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" không được chọn`,
     duration: 5,
   },
   withdrawn: {
     type: "info",
-    titleKey: "notifications.applicationWithdrawn",
-    title: "Application Withdrawn",
-    describe: (post) => `Your application for "${post}" has been withdrawn`,
+    title: "Đã rút đơn ứng tuyển",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" đã được rút`,
     duration: 3,
   },
 };
@@ -44,9 +39,8 @@ const APPLICATION_NOTICES = {
  * Chỉ gọi một lần ở gốc ứng dụng; màn hình khác đọc từ useInvitationStore.
  */
 export const useInvitationSync = () => {
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isConnected = useRealtimeStatus();
-  const { t } = useTranslation();
   const isSyncingRef = useRef(false);
 
   const syncPendingInvitations = useCallback(async () => {
@@ -78,12 +72,12 @@ export const useInvitationSync = () => {
   }, []);
 
   useEffect(() => {
-    if (!token) useInvitationStore.getState().reset();
-  }, [token]);
+    if (!isAuthenticated) useInvitationStore.getState().reset();
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    if (token && isConnected) syncPendingInvitations();
-  }, [token, isConnected, syncPendingInvitations]);
+    if (isAuthenticated && isConnected) syncPendingInvitations();
+  }, [isAuthenticated, isConnected, syncPendingInvitations]);
 
   useRealtimeEvent("InvitationCreated", (payload) => {
     useInvitationStore.getState().addPendingInvitation(normalizeInvitation(payload));
@@ -98,18 +92,24 @@ export const useInvitationSync = () => {
   });
 
   useRealtimeEvent("PendingUpdated", (payload) => {
-    if (Array.isArray(payload.candidates)) {
+    // Trưởng nhóm nhận đơn ứng tuyển mới (backend gửi thẳng tới người dùng, kèm thông tin người ứng tuyển).
+    if (Array.isArray(payload.candidates) && payload.candidates.length > 0) {
       useInvitationStore.getState().upsertApplications(payload);
+      const first = payload.candidates[0];
+      const others = payload.candidates.length - 1;
+      notify.info(
+        "Có đơn ứng tuyển mới",
+        `${first.userName || "Một sinh viên"}${others > 0 ? ` và ${others} người khác` : ""} muốn vào nhóm ${payload.groupName || "của bạn"}.`,
+      );
     }
 
     const notice = APPLICATION_NOTICES[payload.status];
     if (notice) {
-      notification[notice.type]({
-        message: t(notice.titleKey) || notice.title,
-        description: notice.describe(payload.postTitle),
-        duration: notice.duration,
-        placement: "topRight",
-      });
+      notify[notice.type](
+        notice.title,
+        notice.describe(payload.postTitle),
+        notice.duration ? { duration: notice.duration * 1000 } : undefined,
+      );
     }
   });
 };

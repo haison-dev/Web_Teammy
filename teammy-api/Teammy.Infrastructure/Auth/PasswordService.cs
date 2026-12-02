@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Infrastructure.Auth;

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;

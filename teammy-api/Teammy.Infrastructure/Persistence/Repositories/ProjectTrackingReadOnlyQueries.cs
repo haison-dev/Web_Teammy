@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.ProjectTracking.Dtos;
 using Teammy.Application.Common.Interfaces;
@@ -29,25 +29,25 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
     public async Task<IReadOnlyList<MilestoneVm>> ListMilestonesAsync(Guid groupId, CancellationToken ct)
     {
-        var list = await db.milestones.AsNoTracking()
-            .Where(m => m.group_id == groupId)
-            .OrderBy(m => m.target_date)
-            .ThenBy(m => m.name)
+        var list = await db.Milestones.AsNoTracking()
+            .Where(m => m.GroupId == groupId)
+            .OrderBy(m => m.TargetDate)
+            .ThenBy(m => m.Name)
             .Select(m => new
             {
                 Milestone = m,
-                Total = m.milestone_items.Count(),
-                Completed = m.milestone_items.Count(mi => mi.backlog_item.status == "completed"),
-                Items = m.milestone_items
+                Total = m.MilestoneItems.Count(),
+                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
+                Items = m.MilestoneItems
                     .Select(mi => new
                     {
-                        mi.backlog_item_id,
-                        Title = mi.backlog_item.title,
-                        Status = mi.backlog_item.status,
-                        mi.backlog_item.due_date,
-                        Task = mi.backlog_item.tasks
-                            .OrderByDescending(t => t.updated_at)
-                            .Select(t => new { t.task_id, t.column.column_name, t.column.is_done })
+                        mi.BacklogItemId,
+                        Title = mi.BacklogItem.Title,
+                        Status = mi.BacklogItem.Status,
+                        mi.BacklogItem.DueDate,
+                        Task = mi.BacklogItem.Tasks
+                            .OrderByDescending(t => t.UpdatedAt)
+                            .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
                             .FirstOrDefault()
                     })
                     .ToList()
@@ -55,51 +55,51 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             .ToListAsync(ct);
 
         return list.Select(x => new MilestoneVm(
-            x.Milestone.milestone_id,
-            x.Milestone.group_id,
-            x.Milestone.name,
-            x.Milestone.status,
-            x.Milestone.target_date,
-            x.Milestone.completed_at,
-            x.Milestone.description,
+            x.Milestone.MilestoneId,
+            x.Milestone.GroupId,
+            x.Milestone.Name,
+            x.Milestone.Status,
+            x.Milestone.TargetDate,
+            x.Milestone.CompletedAt,
+            x.Milestone.Description,
             x.Total,
             x.Completed,
             CalculatePercent(x.Completed, x.Total),
-            x.Milestone.created_at,
-            x.Milestone.updated_at,
+            x.Milestone.CreatedAt,
+            x.Milestone.UpdatedAt,
             x.Items.Count == 0
                 ? null
                 : x.Items.Select(i => new MilestoneItemStatusVm(
-                    i.backlog_item_id,
+                    i.BacklogItemId,
                     i.Title,
                     i.Status,
-                    i.due_date,
-                    i.Task?.task_id,
-                    i.Task?.column_name,
-                    i.Task?.is_done
+                    i.DueDate,
+                    i.Task?.TaskId,
+                    i.Task?.ColumnName,
+                    i.Task?.IsDone
                 )).ToList()
         )).ToList();
     }
 
     public async Task<MilestoneVm?> GetMilestoneAsync(Guid milestoneId, CancellationToken ct)
     {
-        var data = await db.milestones.AsNoTracking()
-            .Where(m => m.milestone_id == milestoneId)
+        var data = await db.Milestones.AsNoTracking()
+            .Where(m => m.MilestoneId == milestoneId)
             .Select(m => new
             {
                 Milestone = m,
-                Total = m.milestone_items.Count(),
-                Completed = m.milestone_items.Count(mi => mi.backlog_item.status == "completed"),
-                Items = m.milestone_items
+                Total = m.MilestoneItems.Count(),
+                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
+                Items = m.MilestoneItems
                     .Select(mi => new
                     {
-                        mi.backlog_item_id,
-                        Title = mi.backlog_item.title,
-                        Status = mi.backlog_item.status,
-                        mi.backlog_item.due_date,
-                        Task = mi.backlog_item.tasks
-                            .OrderByDescending(t => t.updated_at)
-                            .Select(t => new { t.task_id, t.column.column_name, t.column.is_done })
+                        mi.BacklogItemId,
+                        Title = mi.BacklogItem.Title,
+                        Status = mi.BacklogItem.Status,
+                        mi.BacklogItem.DueDate,
+                        Task = mi.BacklogItem.Tasks
+                            .OrderByDescending(t => t.UpdatedAt)
+                            .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
                             .FirstOrDefault()
                     })
                     .ToList()
@@ -109,61 +109,61 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         if (data is null) return null;
 
         return new MilestoneVm(
-            data.Milestone.milestone_id,
-            data.Milestone.group_id,
-            data.Milestone.name,
-            data.Milestone.status,
-            data.Milestone.target_date,
-            data.Milestone.completed_at,
-            data.Milestone.description,
+            data.Milestone.MilestoneId,
+            data.Milestone.GroupId,
+            data.Milestone.Name,
+            data.Milestone.Status,
+            data.Milestone.TargetDate,
+            data.Milestone.CompletedAt,
+            data.Milestone.Description,
             data.Total,
             data.Completed,
             CalculatePercent(data.Completed, data.Total),
-            data.Milestone.created_at,
-            data.Milestone.updated_at,
+            data.Milestone.CreatedAt,
+            data.Milestone.UpdatedAt,
             data.Items.Count == 0
                 ? null
                 : data.Items.Select(i => new MilestoneItemStatusVm(
-                    i.backlog_item_id,
+                    i.BacklogItemId,
                     i.Title,
                     i.Status,
-                    i.due_date,
-                    i.Task?.task_id,
-                    i.Task?.column_name,
-                    i.Task?.is_done
+                    i.DueDate,
+                    i.Task?.TaskId,
+                    i.Task?.ColumnName,
+                    i.Task?.IsDone
                 )).ToList()
         );
     }
 
     public async Task<ProjectReportVm> BuildProjectReportAsync(Guid groupId, Guid? milestoneId, CancellationToken ct)
     {
-        var project = await db.groups.AsNoTracking()
-            .Where(g => g.group_id == groupId)
+        var project = await db.Groups.AsNoTracking()
+            .Where(g => g.GroupId == groupId)
             .Select(g => new
             {
-                g.group_id,
-                g.name,
-                g.status,
-                g.created_at,
-                g.updated_at,
-                Mentor = g.mentor == null ? null : new { g.mentor.user_id, g.mentor.display_name }
+                g.GroupId,
+                g.Name,
+                g.Status,
+                g.CreatedAt,
+                g.UpdatedAt,
+                Mentor = g.Mentor == null ? null : new { g.Mentor.UserId, g.Mentor.DisplayName }
             })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
 
-        var leaders = await db.group_members.AsNoTracking()
-            .Where(m => m.group_id == groupId && m.status == "leader")
-            .OrderBy(m => m.joined_at)
-            .Select(m => new MemberProfileVm(m.user_id, m.user.display_name ?? string.Empty))
+        var leaders = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.GroupId == groupId && m.Status == "leader")
+            .OrderBy(m => m.JoinedAt)
+            .Select(m => new MemberProfileVm(m.UserId, m.User.DisplayName ?? string.Empty))
             .ToListAsync(ct);
 
-        var activeMemberCount = await db.group_members.AsNoTracking()
-            .Where(m => m.group_id == groupId && (m.status == "leader" || m.status == "member"))
+        var activeMemberCount = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.GroupId == groupId && (m.Status == "leader" || m.Status == "member"))
             .CountAsync(ct);
 
         var mentorProfile = project.Mentor is null
             ? null
-            : new MemberProfileVm(project.Mentor.user_id, project.Mentor.display_name ?? string.Empty);
+            : new MemberProfileVm(project.Mentor.UserId, project.Mentor.DisplayName ?? string.Empty);
 
         var tasksReport = await BuildTaskReportInternalAsync(groupId, milestoneId, ct);
 
@@ -176,11 +176,11 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             .FirstOrDefault();
 
         var summary = new ProjectSummaryVm(
-            project.group_id,
-            project.name,
-            project.status,
-            project.created_at,
-            project.updated_at,
+            project.GroupId,
+            project.Name,
+            project.Status,
+            project.CreatedAt,
+            project.UpdatedAt,
             tasksReport.Backlog.CompletionPercent,
             tasksReport.Backlog.Total,
             tasksReport.Backlog.Active,
@@ -204,12 +204,12 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         MemberScoreWeightsVm weights,
         CancellationToken ct)
     {
-        var members = await db.group_members.AsNoTracking()
-            .Where(m => m.group_id == groupId && (m.status == "leader" || m.status == "member"))
+        var members = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.GroupId == groupId && (m.Status == "leader" || m.Status == "member"))
             .Select(m => new
             {
-                m.user_id,
-                Name = m.user.display_name ?? m.user.email ?? string.Empty
+                m.UserId,
+                Name = m.User.DisplayName ?? m.User.Email ?? string.Empty
             })
             .Distinct()
             .OrderBy(m => m.Name)
@@ -224,22 +224,22 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             );
         }
 
-        var memberIds = members.Select(m => m.user_id).ToArray();
+        var memberIds = members.Select(m => m.UserId).ToArray();
 
         var assignments = await (
-                from ta in db.task_assignments.AsNoTracking()
-                join t in db.tasks.AsNoTracking() on ta.task_id equals t.task_id
-                join c in db.columns.AsNoTracking() on t.column_id equals c.column_id
-                where t.group_id == groupId && memberIds.Contains(ta.user_id)
+                from ta in db.TaskAssignments.AsNoTracking()
+                join t in db.Tasks.AsNoTracking() on ta.TaskId equals t.TaskId
+                join c in db.Columns.AsNoTracking() on t.ColumnId equals c.ColumnId
+                where t.GroupId == groupId && Enumerable.Contains<Guid>(memberIds, ta.UserId)
                 select new TaskAssignmentRow(
-                    ta.user_id,
-                    ta.assigned_at,
-                    t.task_id,
-                    t.title,
-                    t.priority,
-                    t.status,
-                    t.updated_at,
-                    c.is_done
+                    ta.UserId,
+                    ta.AssignedAt,
+                    t.TaskId,
+                    t.Title,
+                    t.Priority,
+                    t.Status,
+                    t.UpdatedAt,
+                    c.IsDone
                 ))
             .ToListAsync(ct);
 
@@ -251,7 +251,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         foreach (var member in members)
         {
-            grouped.TryGetValue(member.user_id, out var rows);
+            grouped.TryGetValue(member.UserId, out var rows);
             rows ??= new List<TaskAssignmentRow>();
 
             var assignedRows = rows
@@ -313,7 +313,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             }
 
             reportMembers.Add(new MemberScoreVm(
-                member.user_id,
+                member.UserId,
                 member.Name,
                 totalScore,
                 totalScore,
@@ -334,13 +334,13 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
     private async Task<TaskReportVm> BuildTaskReportInternalAsync(Guid groupId, Guid? milestoneId, CancellationToken ct)
     {
-        var backlogQuery = db.backlog_items.AsNoTracking().Where(b => b.group_id == groupId);
+        var backlogQuery = db.BacklogItems.AsNoTracking().Where(b => b.GroupId == groupId);
         if (milestoneId is Guid filterId)
         {
             backlogQuery =
                 from b in backlogQuery
-                join mi in db.milestone_items.AsNoTracking() on b.backlog_item_id equals mi.backlog_item_id
-                where mi.milestone_id == filterId
+                join mi in db.MilestoneItems.AsNoTracking() on b.BacklogItemId equals mi.BacklogItemId
+                where mi.MilestoneId == filterId
                 select b;
         }
 
@@ -350,14 +350,14 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         var statusCounts = await backlogQuery.GroupBy(_ => 1).Select(g => new
         {
             Total = g.Count(),
-            Planned = g.Count(b => b.status == "planned"),
-            Ready = g.Count(b => b.status == "ready"),
-            InProgress = g.Count(b => b.status == "in_progress"),
-            Blocked = g.Count(b => b.status == "blocked"),
-            Completed = g.Count(b => b.status == "completed"),
-            Archived = g.Count(b => b.status == "archived"),
-            Overdue = g.Count(b => b.due_date != null && b.due_date < now && b.status != "completed" && b.status != "archived"),
-            DueSoon = g.Count(b => b.due_date != null && b.due_date >= now && b.due_date <= dueSoonThreshold && b.status != "completed" && b.status != "archived")
+            Planned = g.Count(b => b.Status == "planned"),
+            Ready = g.Count(b => b.Status == "ready"),
+            InProgress = g.Count(b => b.Status == "in_progress"),
+            Blocked = g.Count(b => b.Status == "blocked"),
+            Completed = g.Count(b => b.Status == "completed"),
+            Archived = g.Count(b => b.Status == "archived"),
+            Overdue = g.Count(b => b.DueDate != null && b.DueDate < now && b.Status != "completed" && b.Status != "archived"),
+            DueSoon = g.Count(b => b.DueDate != null && b.DueDate >= now && b.DueDate <= dueSoonThreshold && b.Status != "completed" && b.Status != "archived")
         }).FirstOrDefaultAsync(ct) ?? new
         {
             Total = 0,
@@ -371,80 +371,80 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             DueSoon = 0
         };
 
-        var columns = await db.columns.AsNoTracking()
-            .Where(c => c.board.group_id == groupId)
-            .Select(c => new { c.column_id, c.column_name, c.is_done })
+        var columns = await db.Columns.AsNoTracking()
+            .Where(c => c.Board.GroupId == groupId)
+            .Select(c => new { c.ColumnId, c.ColumnName, c.IsDone })
             .ToListAsync(ct);
 
-        var taskQuery = db.tasks.AsNoTracking().Where(t => t.group_id == groupId);
+        var taskQuery = db.Tasks.AsNoTracking().Where(t => t.GroupId == groupId);
         if (milestoneId is Guid mid)
         {
             taskQuery =
                 from t in taskQuery
-                join mi in db.milestone_items.AsNoTracking() on t.backlog_item_id equals mi.backlog_item_id
-                where mi.milestone_id == mid
+                join mi in db.MilestoneItems.AsNoTracking() on t.BacklogItemId equals mi.BacklogItemId
+                where mi.MilestoneId == mid
                 select t;
         }
 
         var taskCounts = await taskQuery
-            .GroupBy(t => t.column_id)
+            .GroupBy(t => t.ColumnId)
             .Select(g => new { ColumnId = g.Key, Count = g.Count() })
             .ToListAsync(ct);
 
         var columnProgress = columns.Select(col =>
         {
-            var count = taskCounts.FirstOrDefault(x => x.ColumnId == col.column_id)?.Count ?? 0;
-            return new ColumnProgressVm(col.column_id, col.column_name, col.is_done, count);
+            var count = taskCounts.FirstOrDefault(x => x.ColumnId == col.ColumnId)?.Count ?? 0;
+            return new ColumnProgressVm(col.ColumnId, col.ColumnName, col.IsDone, count);
         }).ToList();
 
-        var milestoneQuery = db.milestones.AsNoTracking().Where(m => m.group_id == groupId);
+        var milestoneQuery = db.Milestones.AsNoTracking().Where(m => m.GroupId == groupId);
         if (milestoneId is Guid mId)
         {
-            milestoneQuery = milestoneQuery.Where(m => m.milestone_id == mId);
+            milestoneQuery = milestoneQuery.Where(m => m.MilestoneId == mId);
         }
 
         var milestoneProgress = await milestoneQuery
             .Select(m => new
             {
                 Milestone = m,
-                Total = m.milestone_items.Count(),
-                Completed = m.milestone_items.Count(mi => mi.backlog_item.status == "completed"),
-                Items = m.milestone_items
+                Total = m.MilestoneItems.Count(),
+                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
+                Items = m.MilestoneItems
                     .Select(mi => new
                     {
-                        mi.backlog_item_id,
-                        Title = mi.backlog_item.title,
-                        Status = mi.backlog_item.status,
-                        mi.backlog_item.due_date,
-                        Task = mi.backlog_item.tasks
-                            .OrderByDescending(t => t.updated_at)
-                            .Select(t => new { t.task_id, t.column.column_name, t.column.is_done })
+                        mi.BacklogItemId,
+                        Title = mi.BacklogItem.Title,
+                        Status = mi.BacklogItem.Status,
+                        mi.BacklogItem.DueDate,
+                        Task = mi.BacklogItem.Tasks
+                            .OrderByDescending(t => t.UpdatedAt)
+                            .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
                             .FirstOrDefault()
                     })
                     .ToList()
             })
-            .OrderBy(m => m.Milestone.target_date)
-            .ThenBy(m => m.Milestone.name)
+            .OrderBy(m => m.Milestone.TargetDate)
+            .ThenBy(m => m.Milestone.Name)
             .ToListAsync(ct);
 
         var milestoneVms = milestoneProgress.Select(x => new MilestoneProgressVm(
-            x.Milestone.milestone_id,
-            x.Milestone.name,
-            x.Milestone.status,
-            x.Milestone.target_date,
+            x.Milestone.MilestoneId,
+            x.Milestone.Name,
+            x.Milestone.Status,
+            x.Milestone.TargetDate,
             x.Total,
             x.Completed,
             CalculatePercent(x.Completed, x.Total),
             x.Items.Count == 0
                 ? null
                 : x.Items.Select(i => new MilestoneItemStatusVm(
-                    i.backlog_item_id,
+                    i.BacklogItemId,
                     i.Title,
                     i.Status,
-                    i.due_date,
-                    i.Task?.task_id,
-                    i.Task?.column_name,
-                    i.Task?.is_done
+                    i.DueDate,
+                    i.Task?.TaskId,
+                    i.Task?.ColumnName,
+                    i.Task?.IsDone
                 )).ToList()
         )).ToList();
 
@@ -512,43 +512,43 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
     private IQueryable<BacklogProjection> BuildBacklogQuery(Guid groupId, Guid? backlogItemId = null)
     {
-        var baseQuery = db.backlog_items.AsNoTracking()
-            .Where(b => b.group_id == groupId);
+        var baseQuery = db.BacklogItems.AsNoTracking()
+            .Where(b => b.GroupId == groupId);
 
         if (backlogItemId is Guid id)
-            baseQuery = baseQuery.Where(b => b.backlog_item_id == id);
+            baseQuery = baseQuery.Where(b => b.BacklogItemId == id);
 
         return from b in baseQuery
-               join owner in db.users.AsNoTracking() on b.owner_user_id equals owner.user_id into ownerJoin
+               join owner in db.Users.AsNoTracking() on b.OwnerUserId equals owner.UserId into ownerJoin
                from owner in ownerJoin.DefaultIfEmpty()
-               join t in db.tasks.AsNoTracking() on b.backlog_item_id equals t.backlog_item_id into taskJoin
+               join t in db.Tasks.AsNoTracking() on b.BacklogItemId equals t.BacklogItemId into taskJoin
                from t in taskJoin.DefaultIfEmpty()
-               join c in db.columns.AsNoTracking() on t.column_id equals c.column_id into columnJoin
+               join c in db.Columns.AsNoTracking() on t.ColumnId equals c.ColumnId into columnJoin
                from c in columnJoin.DefaultIfEmpty()
-               join mi in db.milestone_items.AsNoTracking() on b.backlog_item_id equals mi.backlog_item_id into milestoneJoin
+               join mi in db.MilestoneItems.AsNoTracking() on b.BacklogItemId equals mi.BacklogItemId into milestoneJoin
                from mi in milestoneJoin.DefaultIfEmpty()
-               join m in db.milestones.AsNoTracking() on mi.milestone_id equals m.milestone_id into milestoneDetailJoin
+               join m in db.Milestones.AsNoTracking() on mi.MilestoneId equals m.MilestoneId into milestoneDetailJoin
                from m in milestoneDetailJoin.DefaultIfEmpty()
                select new BacklogProjection(
-                   b.backlog_item_id,
-                   b.group_id,
-                   b.title,
-                   b.description,
-                   b.status,
-                   b.priority,
-                   b.category,
-                   b.story_points,
-                   b.owner_user_id,
-                   owner != null ? owner.display_name : null,
-                   b.due_date,
-                   t != null ? t.task_id : null,
-                   c != null ? c.column_id : null,
-                   c != null ? c.column_name : null,
-                   c != null && c.is_done,
-                   m != null ? m.milestone_id : null,
-                   m != null ? m.name : null,
-                   b.created_at,
-                   b.updated_at
+                   b.BacklogItemId,
+                   b.GroupId,
+                   b.Title,
+                   b.Description,
+                   b.Status,
+                   b.Priority,
+                   b.Category,
+                   b.StoryPoints,
+                   b.OwnerUserId,
+                   owner != null ? owner.DisplayName : null,
+                   b.DueDate,
+                   t != null ? t.TaskId : null,
+                   c != null ? c.ColumnId : null,
+                   c != null ? c.ColumnName : null,
+                   c != null && c.IsDone,
+                   m != null ? m.MilestoneId : null,
+                   m != null ? m.Name : null,
+                   b.CreatedAt,
+                   b.UpdatedAt
                );
     }
 
@@ -588,33 +588,33 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
     public async Task<MilestoneOverdueActionsVm?> GetMilestoneOverdueActionsAsync(Guid milestoneId, Guid groupId, CancellationToken ct)
     {
-        var milestone = await db.milestones.AsNoTracking()
-            .Where(m => m.milestone_id == milestoneId && m.group_id == groupId)
+        var milestone = await db.Milestones.AsNoTracking()
+            .Where(m => m.MilestoneId == milestoneId && m.GroupId == groupId)
             .FirstOrDefaultAsync(ct);
 
         if (milestone is null)
             return null;
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var isOverdue = milestone.target_date.HasValue && milestone.target_date.Value < today;
+        var isOverdue = milestone.TargetDate.HasValue && milestone.TargetDate.Value < today;
 
         // Lấy tất cả hạng mục backlog trong cột mốc
-        var milestoneItems = await db.milestone_items.AsNoTracking()
-            .Where(mi => mi.milestone_id == milestoneId)
+        var milestoneItems = await db.MilestoneItems.AsNoTracking()
+            .Where(mi => mi.MilestoneId == milestoneId)
             .Select(mi => new
             {
-                mi.backlog_item_id,
-                BacklogItem = mi.backlog_item,
-                Task = mi.backlog_item.tasks
-                    .OrderByDescending(t => t.updated_at)
-                    .Select(t => new { t.task_id, t.column.column_name, t.column.is_done, t.due_date })
+                mi.BacklogItemId,
+                BacklogItem = mi.BacklogItem,
+                Task = mi.BacklogItem.Tasks
+                    .OrderByDescending(t => t.UpdatedAt)
+                    .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone, t.DueDate })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
 
         var nowUtc = DateTime.UtcNow;
-        var milestoneTargetDateUtc = milestone.target_date.HasValue
-            ? milestone.target_date.Value.ToDateTime(TimeOnly.MinValue)
+        var milestoneTargetDateUtc = milestone.TargetDate.HasValue
+            ? milestone.TargetDate.Value.ToDateTime(TimeOnly.MinValue)
             : (DateTime?)null;
 
         var overdueBacklogItems = new List<OverdueBacklogItemVm>();
@@ -625,9 +625,9 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         foreach (var item in milestoneItems)
         {
-            var isCompleted = string.Equals(item.BacklogItem.status, "completed", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(item.BacklogItem.status, "archived", StringComparison.OrdinalIgnoreCase);
-            var isTaskDone = item.Task?.is_done ?? false;
+            var isCompleted = string.Equals(item.BacklogItem.Status, "completed", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(item.BacklogItem.Status, "archived", StringComparison.OrdinalIgnoreCase);
+            var isTaskDone = item.Task?.IsDone ?? false;
             var isItemDone = isCompleted || isTaskDone;
 
             if (isItemDone)
@@ -639,39 +639,39 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                 incompleteCount++;
 
                 // Kiểm tra hạng mục backlog quá hạn
-                if (item.BacklogItem.due_date.HasValue && item.BacklogItem.due_date.Value < nowUtc)
+                if (item.BacklogItem.DueDate.HasValue && item.BacklogItem.DueDate.Value < nowUtc)
                 {
                     overdueCount++;
                     overdueBacklogItems.Add(new OverdueBacklogItemVm(
-                        item.backlog_item_id,
-                        item.BacklogItem.title,
-                        item.BacklogItem.due_date,
-                        item.BacklogItem.status,
-                        item.Task?.task_id,
-                        item.Task?.column_name,
-                        item.Task?.is_done
+                        item.BacklogItemId,
+                        item.BacklogItem.Title,
+                        item.BacklogItem.DueDate,
+                        item.BacklogItem.Status,
+                        item.Task?.TaskId,
+                        item.Task?.ColumnName,
+                        item.Task?.IsDone
                     ));
                 }
 
                 // Kiểm tra công việc có due_date sau target_date của cột mốc
-                if (milestoneTargetDateUtc.HasValue && item.Task?.due_date.HasValue == true
-                    && item.Task.due_date.Value > milestoneTargetDateUtc.Value)
+                if (milestoneTargetDateUtc.HasValue && item.Task?.DueDate.HasValue == true
+                    && item.Task.DueDate.Value > milestoneTargetDateUtc.Value)
                 {
                     tasksDueAfter.Add(new TaskDueAfterMilestoneVm(
-                        item.backlog_item_id,
-                        item.BacklogItem.title,
-                        item.Task.due_date,
-                        item.Task.task_id,
-                        item.Task.column_name
+                        item.BacklogItemId,
+                        item.BacklogItem.Title,
+                        item.Task.DueDate,
+                        item.Task.TaskId,
+                        item.Task.ColumnName
                     ));
                 }
             }
         }
 
         return new MilestoneOverdueActionsVm(
-            milestone.milestone_id,
-            milestone.name,
-            milestone.target_date,
+            milestone.MilestoneId,
+            milestone.Name,
+            milestone.TargetDate,
             isOverdue,
             milestoneItems.Count,
             completedCount,
@@ -703,41 +703,41 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         }
 
         // Lấy các cột mốc
-        var milestonesQuery = db.milestones.AsNoTracking()
-            .Where(m => m.group_id == groupId);
+        var milestonesQuery = db.Milestones.AsNoTracking()
+            .Where(m => m.GroupId == groupId);
 
         if (filterByDate)
         {
             milestonesQuery = milestonesQuery.Where(m => 
-                m.target_date == null || (m.target_date >= actualStartDate && m.target_date <= actualEndDate));
+                m.TargetDate == null || (m.TargetDate >= actualStartDate && m.TargetDate <= actualEndDate));
         }
 
         var milestones = await milestonesQuery
             .Select(m => new
             {
-                m.milestone_id,
-                m.name,
-                m.status,
-                m.target_date,
-                m.completed_at,
-                m.description,
-                Total = m.milestone_items.Count(),
-                Completed = m.milestone_items.Count(mi => mi.backlog_item.status == "completed")
+                m.MilestoneId,
+                m.Name,
+                m.Status,
+                m.TargetDate,
+                m.CompletedAt,
+                m.Description,
+                Total = m.MilestoneItems.Count(),
+                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed")
             })
             .ToListAsync(ct);
 
         var todayDateOnly = DateOnly.FromDateTime(DateTime.UtcNow);
         var milestoneVms = milestones.Select(m => new TimelineMilestoneVm(
-            m.milestone_id,
-            m.name,
-            m.status,
-            m.target_date,
-            m.completed_at,
-            m.description,
+            m.MilestoneId,
+            m.Name,
+            m.Status,
+            m.TargetDate,
+            m.CompletedAt,
+            m.Description,
             m.Total,
             m.Completed,
             CalculatePercent(m.Completed, m.Total),
-            m.target_date.HasValue && m.target_date.Value < todayDateOnly && m.status != "completed" && m.status != "archived"
+            m.TargetDate.HasValue && m.TargetDate.Value < todayDateOnly && m.Status != "completed" && m.Status != "archived"
         )).ToList();
 
         // Lấy tasks với due_date trong range
@@ -749,101 +749,101 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             ? DateTime.SpecifyKind(actualEndDate.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc)
             : null;
 
-        var tasksQuery = db.tasks.AsNoTracking()
-            .Where(t => t.group_id == groupId);
+        var tasksQuery = db.Tasks.AsNoTracking()
+            .Where(t => t.GroupId == groupId);
 
         if (filterByDate && startUtc.HasValue && endUtc.HasValue)
         {
-            tasksQuery = tasksQuery.Where(t => t.due_date == null || (t.due_date >= startUtc.Value && t.due_date <= endUtc.Value));
+            tasksQuery = tasksQuery.Where(t => t.DueDate == null || (t.DueDate >= startUtc.Value && t.DueDate <= endUtc.Value));
         }
 
         var tasks = await (
             from t in tasksQuery
-            join c in db.columns.AsNoTracking() on t.column_id equals c.column_id
-            join mi in db.milestone_items.AsNoTracking() on t.backlog_item_id equals mi.backlog_item_id into milestoneJoin
+            join c in db.Columns.AsNoTracking() on t.ColumnId equals c.ColumnId
+            join mi in db.MilestoneItems.AsNoTracking() on t.BacklogItemId equals mi.BacklogItemId into milestoneJoin
             from mi in milestoneJoin.DefaultIfEmpty()
-            join m in db.milestones.AsNoTracking() on mi.milestone_id equals m.milestone_id into milestoneDetailJoin
+            join m in db.Milestones.AsNoTracking() on mi.MilestoneId equals m.MilestoneId into milestoneDetailJoin
             from m in milestoneDetailJoin.DefaultIfEmpty()
             select new
             {
-                t.task_id,
-                t.backlog_item_id,
-                t.title,
-                t.priority,
-                t.due_date,
-                t.status,
-                t.column_id,
-                ColumnName = c.column_name,
-                ColumnIsDone = c.is_done,
-                MilestoneId = m != null ? (Guid?)m.milestone_id : null,
-                MilestoneName = m != null ? m.name : null
+                t.TaskId,
+                t.BacklogItemId,
+                t.Title,
+                t.Priority,
+                t.DueDate,
+                t.Status,
+                t.ColumnId,
+                ColumnName = c.ColumnName,
+                ColumnIsDone = c.IsDone,
+                MilestoneId = m != null ? (Guid?)m.MilestoneId : null,
+                MilestoneName = m != null ? m.Name : null
             }
         ).ToListAsync(ct);
 
-        var taskIds = tasks.Select(t => t.task_id).ToList();
-        var taskAssignments = await db.task_assignments.AsNoTracking()
-            .Where(ta => taskIds.Contains(ta.task_id))
-            .GroupBy(ta => ta.task_id)
-            .Select(g => new { TaskId = g.Key, AssigneeIds = g.Select(ta => ta.user_id).ToList() })
+        var taskIds = tasks.Select(t => t.TaskId).ToList();
+        var taskAssignments = await db.TaskAssignments.AsNoTracking()
+            .Where(ta => taskIds.Contains(ta.TaskId))
+            .GroupBy(ta => ta.TaskId)
+            .Select(g => new { TaskId = g.Key, AssigneeIds = g.Select(ta => ta.UserId).ToList() })
             .ToListAsync(ct);
 
         var assignmentMap = taskAssignments.ToDictionary(a => a.TaskId, a => a.AssigneeIds);
 
         var taskVms = tasks.Select(t => new TimelineTaskVm(
-            t.task_id,
-            t.backlog_item_id,
-            t.title,
-            t.priority,
-            t.due_date,
-            t.status,
-            t.column_id,
+            t.TaskId,
+            t.BacklogItemId,
+            t.Title,
+            t.Priority,
+            t.DueDate,
+            t.Status,
+            t.ColumnId,
             t.ColumnName,
             t.ColumnIsDone,
             t.MilestoneId,
             t.MilestoneName,
-            assignmentMap.TryGetValue(t.task_id, out var assignees) ? assignees : Array.Empty<Guid>()
+            assignmentMap.TryGetValue(t.TaskId, out var assignees) ? assignees : Array.Empty<Guid>()
         )).ToList();
 
         // Lấy backlog items với due_date trong range (chưa có task hoặc task chưa done)
-        var backlogItemsQuery = db.backlog_items.AsNoTracking()
-            .Where(b => b.group_id == groupId
-                && b.status != "archived"
-                && (b.tasks.Count == 0 || b.tasks.Any(t => !t.column.is_done))); // Chỉ lấy items chưa có task hoặc task chưa done
+        var backlogItemsQuery = db.BacklogItems.AsNoTracking()
+            .Where(b => b.GroupId == groupId
+                && b.Status != "archived"
+                && (b.Tasks.Count == 0 || b.Tasks.Any(t => !t.Column.IsDone))); // Chỉ lấy items chưa có task hoặc task chưa done
 
         if (filterByDate && startUtc.HasValue && endUtc.HasValue)
         {
-            backlogItemsQuery = backlogItemsQuery.Where(b => b.due_date == null || (b.due_date >= startUtc.Value && b.due_date <= endUtc.Value));
+            backlogItemsQuery = backlogItemsQuery.Where(b => b.DueDate == null || (b.DueDate >= startUtc.Value && b.DueDate <= endUtc.Value));
         }
 
         var backlogItems = await backlogItemsQuery
             .Select(b => new
             {
-                b.backlog_item_id,
-                b.title,
-                b.status,
-                b.priority,
-                b.due_date,
-                OwnerUserId = b.owner_user_id,
-                OwnerName = b.owner_user != null ? b.owner_user.display_name : null,
-                MilestoneId = b.milestone_items.Select(mi => (Guid?)mi.milestone_id).FirstOrDefault(),
-                MilestoneName = b.milestone_items.Select(mi => mi.milestone.name).FirstOrDefault(),
-                LinkedTaskId = b.tasks.Select(t => (Guid?)t.task_id).FirstOrDefault()
+                b.BacklogItemId,
+                b.Title,
+                b.Status,
+                b.Priority,
+                b.DueDate,
+                OwnerUserId = b.OwnerUserId,
+                OwnerName = b.OwnerUser != null ? b.OwnerUser.DisplayName : null,
+                MilestoneId = b.MilestoneItems.Select(mi => (Guid?)mi.MilestoneId).FirstOrDefault(),
+                MilestoneName = b.MilestoneItems.Select(mi => mi.Milestone.Name).FirstOrDefault(),
+                LinkedTaskId = b.Tasks.Select(t => (Guid?)t.TaskId).FirstOrDefault()
             })
             .Distinct()
             .ToListAsync(ct);
 
         var backlogItemVms = backlogItems.Select(b => new TimelineBacklogItemVm(
-            b.backlog_item_id,
-            b.title,
-            b.status,
-            b.priority,
-            b.due_date,
+            b.BacklogItemId,
+            b.Title,
+            b.Status,
+            b.Priority,
+            b.DueDate,
             b.OwnerUserId,
             b.OwnerName,
             b.MilestoneId,
             b.MilestoneName,
             b.LinkedTaskId,
-            b.due_date.HasValue && b.due_date.Value < nowUtc && b.status != "completed" && b.status != "archived"
+            b.DueDate.HasValue && b.DueDate.Value < nowUtc && b.Status != "completed" && b.Status != "archived"
         )).ToList();
 
         // Nếu không filter theo date, trả về range thực tế của dữ liệu

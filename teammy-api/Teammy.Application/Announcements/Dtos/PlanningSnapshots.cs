@@ -1,4 +1,4 @@
-namespace Teammy.Application.Announcements.Dtos;
+﻿namespace Teammy.Application.Announcements.Dtos;
 
 public sealed record UnassignedStudentSnapshot(
     Guid UserId,

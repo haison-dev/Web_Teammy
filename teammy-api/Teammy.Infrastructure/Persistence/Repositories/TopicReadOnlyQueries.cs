@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Topics.Dtos;
@@ -22,11 +22,11 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
         Guid? ownerUserId,
         CancellationToken ct)
     {
-        var src = _db.topics
-            .Include(t => t.semester)
-            .Include(t => t.major)
-            .Include(t => t.created_byNavigation)
-            .Include(t => t.mentors)
+        var src = _db.Topics
+            .Include(t => t.Semester)
+            .Include(t => t.Major)
+            .Include(t => t.CreatedByNavigation)
+            .Include(t => t.Mentors)
             .AsNoTracking()
             .AsQueryable();
 
@@ -34,77 +34,77 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
         {
             var pattern = $"%{q}%";
             src = src.Where(t =>
-                EF.Functions.Like(t.title, pattern) ||
-                EF.Functions.Like(t.description ?? string.Empty, pattern));
+                EF.Functions.Like(t.Title, pattern) ||
+                EF.Functions.Like(t.Description ?? string.Empty, pattern));
         }
 
         if (semesterId is not null)
-            src = src.Where(t => t.semester_id == semesterId);
+            src = src.Where(t => t.SemesterId == semesterId);
 
         if (!string.IsNullOrWhiteSpace(status))
         {
             var st = status.Trim().ToLowerInvariant();
-            src = src.Where(t => t.status == st);
+            src = src.Where(t => t.Status == st);
         }
 
         if (majorId is not null)
-            src = src.Where(t => t.major_id == majorId);
+            src = src.Where(t => t.MajorId == majorId);
 
         if (ownerUserId.HasValue)
         {
             var ownerId = ownerUserId.Value;
-            src = src.Where(t => t.created_by == ownerId || t.mentors.Any(m => m.user_id == ownerId));
+            src = src.Where(t => t.CreatedBy == ownerId || t.Mentors.Any(m => m.UserId == ownerId));
         }
 
         var rows = await src
-            .OrderByDescending(t => t.created_at)
+            .OrderByDescending(t => t.CreatedAt)
             .Select(t => new
             {
-                t.topic_id,
-                t.semester_id,
-                SemesterSeason = t.semester.season,
-                SemesterYear = t.semester.year,
-                t.major_id,
-                MajorName = t.major != null ? t.major.major_name : null,
-                t.title,
-                t.description,
-                t.status,
-                t.created_by,
-                CreatedByName = t.created_byNavigation.display_name,
-                CreatedByEmail = t.created_byNavigation.email,
-                Mentors = t.mentors
-                    .OrderBy(m => m.display_name)
+                t.TopicId,
+                t.SemesterId,
+                SemesterSeason = t.Semester.Season,
+                SemesterYear = t.Semester.Year,
+                t.MajorId,
+                MajorName = t.Major != null ? t.Major.MajorName : null,
+                t.Title,
+                t.Description,
+                t.Status,
+                t.CreatedBy,
+                CreatedByName = t.CreatedByNavigation.DisplayName,
+                CreatedByEmail = t.CreatedByNavigation.Email,
+                Mentors = t.Mentors
+                    .OrderBy(m => m.DisplayName)
                     .Select(m => new TopicMentorDto(
-                        m.user_id,
-                        m.display_name,
-                        m.email))
+                        m.UserId,
+                        m.DisplayName,
+                        m.Email))
                     .ToList(),
-                t.created_at,
-                t.skills
+                t.CreatedAt,
+                t.Skills
             })
             .ToListAsync(ct);
 
-        var topicIds = rows.Select(r => r.topic_id).Distinct().ToList();
-        var acceptedGroupMap = await _db.groups.AsNoTracking()
-            .Where(g => g.topic_id.HasValue && topicIds.Contains(g.topic_id.Value))
+        var topicIds = rows.Select(r => r.TopicId).Distinct().ToList();
+        var acceptedGroupMap = await _db.Groups.AsNoTracking()
+            .Where(g => g.TopicId.HasValue && topicIds.Contains(g.TopicId.Value))
             .Select(g => new
             {
-                g.topic_id,
-                g.group_id,
-                g.name
+                g.TopicId,
+                g.GroupId,
+                g.Name
             })
             .ToListAsync(ct);
         var pendingInviteMap = await (
-                from inv in _db.invitations.AsNoTracking()
-                join g in _db.groups.AsNoTracking() on inv.group_id equals g.group_id
-                where inv.topic_id.HasValue
-                      && topicIds.Contains(inv.topic_id.Value)
-                      && inv.status == "pending"
+                from inv in _db.Invitations.AsNoTracking()
+                join g in _db.Groups.AsNoTracking() on inv.GroupId equals g.GroupId
+                where inv.TopicId.HasValue
+                      && topicIds.Contains(inv.TopicId.Value)
+                      && inv.Status == "pending"
                 select new
                 {
-                    inv.topic_id,
-                    g.group_id,
-                    g.name,
+                    inv.TopicId,
+                    g.GroupId,
+                    g.Name,
                     Status = "pending_invitation"
                 })
             .ToListAsync(ct);
@@ -117,99 +117,99 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
                 g => g.Select(x => new TopicGroupUsageDto((Guid)x.group_id, (string)x.name, (string)x.Status)).ToList());
 
         IReadOnlyDictionary<Guid, List<TopicGroupUsageDto>> acceptedByTopic =
-            BuildGroupDict(acceptedGroupMap.Select(x => new { topic_id = x.topic_id, group_id = x.group_id, name = x.name, Status = "accepted" }));
+            BuildGroupDict(acceptedGroupMap.Select(x => new { topic_id = x.TopicId, group_id = x.GroupId, name = x.Name, Status = "accepted" }));
         IReadOnlyDictionary<Guid, List<TopicGroupUsageDto>> pendingByTopic =
-            BuildGroupDict(pendingInviteMap.Select(x => new { topic_id = x.topic_id, group_id = x.group_id, name = x.name, Status = x.Status }));
+            BuildGroupDict(pendingInviteMap.Select(x => new { topic_id = x.TopicId, group_id = x.GroupId, name = x.Name, Status = x.Status }));
         IReadOnlyDictionary<Guid, List<TopicGroupUsageDto>> rejectedByTopic =
             BuildGroupDict(await (
-                    from inv in _db.invitations.AsNoTracking()
-                    join g in _db.groups.AsNoTracking() on inv.group_id equals g.group_id
-                    where inv.topic_id.HasValue
-                          && topicIds.Contains(inv.topic_id.Value)
-                          && inv.status == "rejected"
+                    from inv in _db.Invitations.AsNoTracking()
+                    join g in _db.Groups.AsNoTracking() on inv.GroupId equals g.GroupId
+                    where inv.TopicId.HasValue
+                          && topicIds.Contains(inv.TopicId.Value)
+                          && inv.Status == "rejected"
                     select new
                     {
-                        inv.topic_id,
-                        g.group_id,
-                        g.name,
+                        inv.TopicId,
+                        g.GroupId,
+                        g.Name,
                         Status = "rejected"
                     })
                 .ToListAsync(ct));
 
         return rows
             .Select(r => new TopicListItemDto(
-                r.topic_id,
-                r.semester_id,
+                r.TopicId,
+                r.SemesterId,
                 r.SemesterSeason,
                 r.SemesterYear,
-                r.major_id,
+                r.MajorId,
                 r.MajorName,
-                r.title,
-                r.description,
-                r.status,
-                r.created_by,
+                r.Title,
+                r.Description,
+                r.Status,
+                r.CreatedBy,
                 r.CreatedByName,
                 r.CreatedByEmail,
                 r.Mentors,
-                CombineGroups(r.topic_id, acceptedByTopic, pendingByTopic, rejectedByTopic),
-                ParseSkills(r.skills),
-                r.created_at))
+                CombineGroups(r.TopicId, acceptedByTopic, pendingByTopic, rejectedByTopic),
+                ParseSkills(r.Skills),
+                r.CreatedAt))
             .ToList();
     }
 
     public async Task<TopicDetailDto?> GetByIdAsync(Guid topicId, CancellationToken ct)
     {
-        var row = await _db.topics
-            .Include(t => t.semester)
-            .Include(t => t.major)
-            .Include(t => t.created_byNavigation)
-            .Include(t => t.mentors)
+        var row = await _db.Topics
+            .Include(t => t.Semester)
+            .Include(t => t.Major)
+            .Include(t => t.CreatedByNavigation)
+            .Include(t => t.Mentors)
             .AsNoTracking()
-            .Where(t => t.topic_id == topicId)
+            .Where(t => t.TopicId == topicId)
             .Select(t => new
             {
-                t.topic_id,
-                t.semester_id,
-                SemesterSeason = t.semester.season,
-                SemesterYear = t.semester.year,
-                t.major_id,
-                MajorName = t.major != null ? t.major.major_name : null,
-                t.title,
-                t.description,
-                t.status,
-                t.created_by,
-                CreatedByName = t.created_byNavigation.display_name,
-                CreatedByEmail = t.created_byNavigation.email,
-                Mentors = t.mentors
-                    .OrderBy(m => m.display_name)
+                t.TopicId,
+                t.SemesterId,
+                SemesterSeason = t.Semester.Season,
+                SemesterYear = t.Semester.Year,
+                t.MajorId,
+                MajorName = t.Major != null ? t.Major.MajorName : null,
+                t.Title,
+                t.Description,
+                t.Status,
+                t.CreatedBy,
+                CreatedByName = t.CreatedByNavigation.DisplayName,
+                CreatedByEmail = t.CreatedByNavigation.Email,
+                Mentors = t.Mentors
+                    .OrderBy(m => m.DisplayName)
                     .Select(m => new TopicMentorDto(
-                        m.user_id,
-                        m.display_name,
-                        m.email))
+                        m.UserId,
+                        m.DisplayName,
+                        m.Email))
                     .ToList(),
-                t.created_at,
-                t.skills
+                t.CreatedAt,
+                t.Skills
             })
             .FirstOrDefaultAsync(ct);
 
         if (row is null)
             return null;
 
-        var acceptedGroups = await _db.groups.AsNoTracking()
-            .Where(g => g.topic_id == topicId)
-            .Select(g => new TopicGroupUsageDto(g.group_id, g.name, "accepted"))
+        var acceptedGroups = await _db.Groups.AsNoTracking()
+            .Where(g => g.TopicId == topicId)
+            .Select(g => new TopicGroupUsageDto(g.GroupId, g.Name, "accepted"))
             .ToListAsync(ct);
         var pendingGroups = await (
-                from inv in _db.invitations.AsNoTracking()
-                join g in _db.groups.AsNoTracking() on inv.group_id equals g.group_id
-                where inv.topic_id == topicId && inv.status == "pending"
-                select new TopicGroupUsageDto(g.group_id, g.name, "pending_invitation"))
+                from inv in _db.Invitations.AsNoTracking()
+                join g in _db.Groups.AsNoTracking() on inv.GroupId equals g.GroupId
+                where inv.TopicId == topicId && inv.Status == "pending"
+                select new TopicGroupUsageDto(g.GroupId, g.Name, "pending_invitation"))
             .ToListAsync(ct);
         var rejectedGroups = await (
-                from inv in _db.invitations.AsNoTracking()
-                join g in _db.groups.AsNoTracking() on inv.group_id equals g.group_id
-                where inv.topic_id == topicId && inv.status == "rejected"
-                select new TopicGroupUsageDto(g.group_id, g.name, "rejected"))
+                from inv in _db.Invitations.AsNoTracking()
+                join g in _db.Groups.AsNoTracking() on inv.GroupId equals g.GroupId
+                where inv.TopicId == topicId && inv.Status == "rejected"
+                select new TopicGroupUsageDto(g.GroupId, g.Name, "rejected"))
             .ToListAsync(ct);
         var combinedGroups = acceptedGroups
             .Concat(pendingGroups)
@@ -217,22 +217,22 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
             .ToList();
 
         return new TopicDetailDto(
-            row.topic_id,
-            row.semester_id,
+            row.TopicId,
+            row.SemesterId,
             row.SemesterSeason,
             row.SemesterYear,
-            row.major_id,
+            row.MajorId,
             row.MajorName,
-            row.title,
-            row.description,
-            row.status,
-            row.created_by,
+            row.Title,
+            row.Description,
+            row.Status,
+            row.CreatedBy,
             row.CreatedByName,
             row.CreatedByEmail,
             row.Mentors,
             combinedGroups,
-            ParseSkills(row.skills),
-            row.created_at);
+            ParseSkills(row.Skills),
+            row.CreatedAt);
     }
 
     private static IReadOnlyList<TopicGroupUsageDto> CombineGroups(
@@ -258,10 +258,10 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
 
         var normalized = majorName.Trim().ToLowerInvariant();
 
-        return await _db.majors
+        return await _db.Majors
             .AsNoTracking()
-            .Where(m => m.major_name.ToLower() == normalized)
-            .Select(m => (Guid?)m.major_id)
+            .Where(m => m.MajorName.ToLower() == normalized)
+            .Select(m => (Guid?)m.MajorId)
             .FirstOrDefaultAsync(ct);
     }
 

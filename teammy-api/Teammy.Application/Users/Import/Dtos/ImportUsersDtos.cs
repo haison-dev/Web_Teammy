@@ -1,4 +1,4 @@
-namespace Teammy.Application.Users.Import.Dtos;
+﻿namespace Teammy.Application.Users.Import.Dtos;
 
 public sealed record ImportUsersResult(
     int TotalRows,

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Infrastructure.Persistence.Models;
@@ -20,19 +20,19 @@ public sealed class SemesterRepository : ISemesterRepository
         DateOnly endDate,
         CancellationToken ct)
     {
-        var entity = new semester
+        var entity = new Semester
         {
-            semester_id = Guid.NewGuid(),
-            season      = season,
-            year        = year,
-            start_date  = startDate,
-            end_date    = endDate,
-            is_active   = false
+            SemesterId = Guid.NewGuid(),
+            Season      = season,
+            Year        = year,
+            StartDate  = startDate,
+            EndDate    = endDate,
+            IsActive   = false
         };
 
-        _db.semesters.Add(entity);
+        _db.Semesters.Add(entity);
         await _db.SaveChangesAsync(ct);
-        return entity.semester_id;
+        return entity.SemesterId;
     }
     public async Task<bool> UpdateAsync(
         Guid semesterId,
@@ -42,15 +42,15 @@ public sealed class SemesterRepository : ISemesterRepository
         DateOnly endDate,
         CancellationToken ct)
     {
-        var entity = await _db.semesters
-            .SingleOrDefaultAsync(s => s.semester_id == semesterId, ct);
+        var entity = await _db.Semesters
+            .SingleOrDefaultAsync(s => s.SemesterId == semesterId, ct);
 
         if (entity is null) return false;
 
-        entity.season     = season;
-        entity.year       = year;
-        entity.start_date = startDate;
-        entity.end_date   = endDate;
+        entity.Season     = season;
+        entity.Year       = year;
+        entity.StartDate = startDate;
+        entity.EndDate   = endDate;
 
         await _db.SaveChangesAsync(ct);
         return true;
@@ -60,52 +60,52 @@ public sealed class SemesterRepository : ISemesterRepository
         SemesterPolicyUpsertRequest req,
         CancellationToken ct)
     {
-        var sem = await _db.semesters
-            .Include(s => s.semester_policy)
-            .SingleOrDefaultAsync(s => s.semester_id == semesterId, ct);
+        var sem = await _db.Semesters
+            .Include(s => s.SemesterPolicy)
+            .SingleOrDefaultAsync(s => s.SemesterId == semesterId, ct);
 
         if (sem is null) return false;
 
-        var policy = sem.semester_policy;
+        var policy = sem.SemesterPolicy;
         if (policy is null)
         {
-            policy = new semester_policy
+            policy = new SemesterPolicy
             {
-                semester_id = sem.semester_id
+                SemesterId = sem.SemesterId
             };
-            _db.semester_policies.Add(policy);
-            sem.semester_policy = policy;
+            _db.SemesterPolicies.Add(policy);
+            sem.SemesterPolicy = policy;
         }
 
-        policy.team_self_select_start  = req.TeamSelfSelectStart;
-        policy.team_self_select_end    = req.TeamSelfSelectEnd;
-        policy.team_suggest_start      = req.TeamSuggestStart;
-        policy.topic_self_select_start = req.TopicSelfSelectStart;
-        policy.topic_self_select_end   = req.TopicSelfSelectEnd;
-        policy.topic_suggest_start     = req.TopicSuggestStart;
-        policy.desired_group_size_min  = req.DesiredGroupSizeMin;
-        policy.desired_group_size_max  = req.DesiredGroupSizeMax;
+        policy.TeamSelfSelectStart  = req.TeamSelfSelectStart;
+        policy.TeamSelfSelectEnd    = req.TeamSelfSelectEnd;
+        policy.TeamSuggestStart      = req.TeamSuggestStart;
+        policy.TopicSelfSelectStart = req.TopicSelfSelectStart;
+        policy.TopicSelfSelectEnd   = req.TopicSelfSelectEnd;
+        policy.TopicSuggestStart     = req.TopicSuggestStart;
+        policy.DesiredGroupSizeMin  = req.DesiredGroupSizeMin;
+        policy.DesiredGroupSizeMax  = req.DesiredGroupSizeMax;
 
         await _db.SaveChangesAsync(ct);
         return true;
     }
     public async Task<bool> ActivateAsync(Guid semesterId, CancellationToken ct)
     {
-        var target = await _db.semesters
-            .SingleOrDefaultAsync(s => s.semester_id == semesterId, ct);
+        var target = await _db.Semesters
+            .SingleOrDefaultAsync(s => s.SemesterId == semesterId, ct);
 
         if (target is null) return false;
 
-        var actives = await _db.semesters
-            .Where(s => s.is_active)
+        var actives = await _db.Semesters
+            .Where(s => s.IsActive)
             .ToListAsync(ct);
 
         foreach (var s in actives)
         {
-            s.is_active = false;
+            s.IsActive = false;
         }
 
-        target.is_active = true;
+        target.IsActive = true;
         await _db.SaveChangesAsync(ct);
 
         return true;

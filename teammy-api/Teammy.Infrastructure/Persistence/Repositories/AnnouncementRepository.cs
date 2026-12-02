@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
@@ -9,43 +9,43 @@ public sealed class AnnouncementRepository(AppDbContext db) : IAnnouncementRepos
 {
     public async Task<AnnouncementDto> CreateAsync(CreateAnnouncementCommand command, CancellationToken ct)
     {
-        var entity = new announcement
+        var entity = new Announcement
         {
-            announcement_id = Guid.NewGuid(),
-            semester_id = command.SemesterId,
-            scope = command.Scope,
-            target_role = command.TargetRole,
-            target_group_ids = command.TargetGroupIds?.ToArray(),
-            target_user_ids = command.TargetUserIds?.ToArray(),
-            title = command.Title,
-            content = command.Content,
-            pinned = command.Pinned,
-            publish_at = command.PublishAt,
-            expire_at = command.ExpireAt,
-            created_by = command.CreatedBy
+            AnnouncementId = Guid.NewGuid(),
+            SemesterId = command.SemesterId,
+            Scope = command.Scope,
+            TargetRole = command.TargetRole,
+            TargetGroupIds = command.TargetGroupIds?.ToArray(),
+            TargetUserIds = command.TargetUserIds?.ToArray(),
+            Title = command.Title,
+            Content = command.Content,
+            Pinned = command.Pinned,
+            PublishAt = command.PublishAt,
+            ExpireAt = command.ExpireAt,
+            CreatedBy = command.CreatedBy
         };
 
-        await db.announcements.AddAsync(entity, ct);
+        await db.Announcements.AddAsync(entity, ct);
         await db.SaveChangesAsync(ct);
 
-        var creatorName = await db.users.AsNoTracking()
-            .Where(u => u.user_id == command.CreatedBy)
-            .Select(u => u.display_name ?? u.email ?? string.Empty)
+        var creatorName = await db.Users.AsNoTracking()
+            .Where(u => u.UserId == command.CreatedBy)
+            .Select(u => u.DisplayName ?? u.Email ?? string.Empty)
             .FirstOrDefaultAsync(ct) ?? string.Empty;
 
         return new AnnouncementDto(
-            entity.announcement_id,
-            entity.semester_id,
-            entity.scope,
-            entity.target_role,
-            entity.target_group_ids,
-            entity.target_user_ids,
-            entity.title,
-            entity.content,
-            entity.pinned,
-            entity.publish_at,
-            entity.expire_at,
-            entity.created_by,
+            entity.AnnouncementId,
+            entity.SemesterId,
+            entity.Scope,
+            entity.TargetRole,
+            entity.TargetGroupIds,
+            entity.TargetUserIds,
+            entity.Title,
+            entity.Content,
+            entity.Pinned,
+            entity.PublishAt,
+            entity.ExpireAt,
+            entity.CreatedBy,
             creatorName);
     }
 }

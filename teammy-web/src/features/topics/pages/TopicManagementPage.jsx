@@ -1,355 +1,204 @@
-import React, { useMemo, useState, useEffect } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { useNavigate } from "react-router-dom";
-import {
-  Card,
-  Table,
-  Input,
-  Select,
-  Button,
-  Space,
-  Tooltip,
-  notification,
-  Modal,
-} from "antd";
-import ModeratorTopicDetailModal from "@/features/topics/components/ModeratorTopicDetailModal";
-import TopicAddModal from "@/features/topics/components/TopicAddModal";
-import TopicEditModal from "@/features/topics/components/TopicEditModal";
-import { topicApi } from "@/features/topics/api/topicApi";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { toList } from "@/shared/utils/collection";
-import { SearchIcon, EyeIcon, SquarePenIcon, Trash2Icon, PlusIcon, UploadIcon } from "lucide-react";
-const { Option } = Select;
+﻿import { BookOpen, Eye, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ALL_STATUS, useTopicManagement } from "@/features/topics/hooks/useTopicManagement";
+import { useTopicForm } from "@/features/topics/hooks/useTopicForm";
+import { useTopicDetail } from "@/features/topics/hooks/useTopicDetail";
+import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
+import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
-const TopicManagementPage = () => {
-  const [filters, setFilters] = useState({
-    status: "All Status",
-    search: "",
-  });
+// Quản lý đề tài (điều phối viên): danh sách, lọc, xem chi tiết, thêm/sửa/xóa, import. Logic: useTopicManagement, useTopicForm, useTopicDetail.
 
-  const { t } = useTranslation();
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [currentTopic, setCurrentTopic] = useState(null);
-  const [currentTopicId, setCurrentTopicId] = useState(null);
-  const [topics, setTopics] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
+const STATUS_LABEL = { open: "Mở", closed: "Đóng", available: "Mở" };
 
-  const fetchTopicsList = async () => {
-    setLoading(true);
-    try {
-      const res = await topicApi.list();
-      const payload = res.data;
-      const list = toList(payload);
+function TopicFormModal({ open, topic, onClose, onSuccess }) {
+  const t = useTopicForm({ open, topic, onClose, onSuccess });
+  const { form } = t;
+  const file = form.values.registrationFile;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t.mode === "edit" ? "Sửa đề tài" : "Thêm đề tài"}
+      size="max-w-2xl"
+      footer={
+        <>
+          <button type="button" onClick={t.cancel} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={t.submit} disabled={t.submitting} className={BUTTON_PRIMARY}>
+            {t.submitting ? "Đang lưu..." : "Lưu"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Tên đề tài" error={form.errors.title}>
+          <input autoFocus className={FIELD_CLASS} {...form.bind("title")} />
+        </Field>
+        <Field label="Mô tả" error={form.errors.description}>
+          <textarea rows={4} className={FIELD_CLASS} {...form.bind("description")} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Chuyên ngành" error={form.errors.majorId}>
+            <select className={FIELD_CLASS} value={form.values.majorId ?? ""} onChange={(e) => form.setFieldValue("majorId", e.target.value || undefined)}>
+              <option value="">Chọn chuyên ngành</option>
+              {t.majors.map((m) => (
+                <option key={m.majorId} value={m.majorId}>
+                  {m.majorName}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Học kỳ" error={form.errors.semesterId}>
+            <select className={FIELD_CLASS} value={form.values.semesterId ?? ""} onChange={(e) => form.setFieldValue("semesterId", e.target.value || undefined)}>
+              <option value="">Chọn học kỳ</option>
+              {t.semesters.map((s) => (
+                <option key={s.semesterId} value={s.semesterId}>
+                  {s.season} {s.year}
+                  {s.isActive ? " (đang hoạt động)" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Trạng thái" error={form.errors.status}>
+            <select className={FIELD_CLASS} value={form.values.status ?? "open"} onChange={(e) => form.setFieldValue("status", e.target.value)}>
+              <option value="open">Mở</option>
+              <option value="closed">Đóng</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Email mentor" error={form.errors.mentorEmails} hint="Nhiều mentor: ngăn cách bằng dấu phẩy, chấm phẩy hoặc xuống dòng.">
+          <textarea rows={2} className={FIELD_CLASS} {...form.bind("mentorEmails")} />
+        </Field>
+        <Field label="Tệp đăng ký đề tài" error={form.errors.registrationFile} hint={t.mode === "create" ? "Bắt buộc khi thêmới." : undefined}>
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-line-strong px-4 py-3 text-sm hover:border-brand-400">
+            <FileText size={18} className="text-brand-700" />
+            <span className="min-w-0 flex-1 truncate text-ink-soft dark:text-ink-faint">{file?.name || "Chọn tệp..."}</span>
+            <input hidden type="file" onChange={(e) => form.setFieldValue("registrationFile", e.target.files?.[0] || null)} />
+          </label>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
 
-      const groupRes = await groupApi.list();
-      const groupList = Array.isArray(groupRes?.data) ? groupRes.data : [];
+function TopicDetailModal({ open, onClose, topicId, topic }) {
+  const d = useTopicDetail({ open, topicId, topicDetails: topic });
+  const s = d.summary;
+  return (
+    <Modal open={open} onClose={onClose} title="Chi tiết đề tài" size="max-w-xl">
+      {d.loading && <p className="mb-3 text-sm text-ink-faint">Đang tải...</p>}
+      {s && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-xl font-bold text-ink">{s.title}</h3>
+            <Badge tone={s.isOpen ? "emerald" : "rose"}>{s.isOpen ? "Mở" : "Đóng"}</Badge>
+          </div>
+          <p className="whitespace-pre-line text-sm leading-6 text-ink-soft dark:text-ink-faint">{s.description}</p>
+          <dl className="divide-y divide-line rounded-xl border border-line text-sm dark:divide-line">
+            {[
+              ["Mentor", s.mentor],
+              ["Chuyên ngành", s.major],
+              ["Học kỳ", s.semesterLabel],
+              ["Nhóm đã nhận", s.groupLabel],
+              ["Ngày tạo", s.createdAt ? new Date(s.createdAt).toLocaleDateString("vi-VN") : null],
+            ]
+              .filter(([, v]) => v && v !== "-")
+              .map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 px-4 py-2.5">
+                  <dt className="text-ink-faint dark:text-ink-faint">{k}</dt>
+                  <dd className="text-right font-medium text-ink">{v}</dd>
+                </div>
+              ))}
+          </dl>
+        </div>
+      )}
+    </Modal>
+  );
+}
 
-      const mapped = (list || []).map((t, idx) => {
-        const assignedGroup = groupList.find(
-          (g) => g.topic?.topicId === t.topicId
-        );
-
-        return {
-          key: t.topicId || idx,
-          topicName: t.title || "",
-          description: t.description || "",
-          mentorName:
-            (t.mentors && t.mentors.length > 0
-              ? t.mentors.map((m) => m.mentorName).join(", ")
-              : "") ||
-            t.createdByName ||
-            "",
-          majorName: t.majorName || "",
-          createdAt: t.createdAt ? t.createdAt.slice(0, 10) : "",
-          status: (t.status || "open").toLowerCase(),
-          groupName: assignedGroup?.name || t.pendingGroupName || "",
-          hasGroup:
-            !!assignedGroup ||
-            String(t.status || "").toLowerCase() === "closed",
-          raw: t,
-        };
-      });
-
-      setTopics(mapped);
-    } catch {
-      notification.error({
-        message: t("failedLoadTopics") || "Failed to load topics",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchTopicsList();
-     
-  }, []);
-
-  const data = topics;
-
-  const getStatus = (row) => row?.status || "available";
-
-  const filteredData = useMemo(() => {
-    const s = filters.search.toLowerCase().trim();
-
-    return data.filter((item) => {
-      const searchMatch =
-        item.topicName.toLowerCase().includes(s) ||
-        item.mentorName.toLowerCase().includes(s) ||
-        item.majorName.toLowerCase().includes(s);
-
-      const statusStr = getStatus(item);
-      const statusMatch =
-        filters.status === "All Status" || statusStr === filters.status;
-
-      return searchMatch && statusMatch;
-    });
-  }, [data, filters]);
-
-  const handleCreate = () => {
-    setIsCreateModalOpen(true);
-  };
-
-  const handleEdit = (record) => {
-    setCurrentTopic(record.raw);
-    setIsEditModalOpen(true);
-  };
-
-  const handleDelete = (record) => {
-    if (record.hasGroup) {
-      notification.info({
-        message: t("cannotDeleteTopic") || "Cannot Delete Topic",
-        description:
-          t("topicAlreadyAssigned") ||
-          `This topic has been assigned to group "${record.groupName}" and cannot be deleted.`,
-      });
-      return;
-    }
-
-    Modal.confirm({
-      title: t("confirmDelete") || "Delete Topic",
-      content: `${
-        t("confirmDeleteTopic") || "Are you sure you want to delete"
-      } "${record.topicName}"?`,
-      centered: true,
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
-      okButtonProps: {
-        className:
-          "!bg-red-500 !text-white !border-none !rounded-md !px-4 !py-2 hover:!opacity-90",
-      },
-      cancelButtonProps: {
-        className:
-          "!border-gray-300 hover:!border-orange-400 hover:!text-orange-400 transition-all !py-2",
-      },
-      onOk: async () => {
-        try {
-          await topicApi.remove(record.key);
-          notification.success({
-            message: t("topicDeleted") || "Topic deleted successfully",
-          });
-          fetchTopicsList();
-        } catch {
-          notification.error({
-            message: t("failedDeleteTopic") || "Failed to delete topic",
-          });
-        }
-      },
-    });
-  };
+export default function TopicManagementPage() {
+  const p = useTopicManagement();
 
   const columns = [
     {
-      title: t("topics") || "Topic",
-      dataIndex: "topicName",
       key: "topicName",
-      render: (text) => (
-        <span className="font-medium text-gray-800 hover:text-blue-600 transition">
-          {text}
-        </span>
-      ),
-    },
-    {
-      title: t("assignedGroup") || "Assigned Group",
-      dataIndex: "groupName",
-      key: "groupName",
-      render: (groupName) =>
-        groupName ? (
-          <span className="text-blue-600 font-medium">{groupName}</span>
-        ) : (
-          <span className="text-gray-400 italic">
-            {t("notAssigned") || "Not assigned"}
+      header: "Đề tài",
+      render: (t) => (
+        <span className="flex items-center gap-3">
+          <span className="icon-tile h-9 w-9 bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+            <BookOpen size={17} />
           </span>
-        ),
-    },
-    {
-      title: t("mentor") || "Mentor",
-      dataIndex: "mentorName",
-      key: "mentorName",
-    },
-    { title: t("major") || "Major", dataIndex: "majorName", key: "majorName" },
-    {
-      title: t("createdDate") || "Created Date",
-      dataIndex: "createdAt",
-      key: "createdAt",
-    },
-    {
-      title: t("status") || "Status",
-      dataIndex: "status",
-      key: "status",
-      render: (status) => (
-        <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            status === "open"
-              ? "text-green-600 bg-green-50"
-              : "text-orange-600 bg-orange-50"
-          }`}
-        >
-          {status === "open" ? t("open") || "Open" : t("closed") || "Closed"}
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-ink">{t.topicName}</span>
+            <span className="block truncate text-xs text-ink-faint dark:text-ink-faint">{t.majorName || "—"}</span>
+          </span>
         </span>
       ),
     },
-
+    { key: "mentorName", header: "Mentor", render: (t) => t.mentorName || <span className="text-ink-faint">—</span> },
+    { key: "groupName", header: "Nhóm", render: (t) => (t.groupName ? <Badge tone="amber">{t.groupName}</Badge> : <span className="text-ink-faint">Chưa có</span>) },
+    { key: "createdAt", header: "Ngày tạo", className: "whitespace-nowrap" },
+    { key: "status", header: "Trạng thái", render: (t) => <Badge tone={t.status === "closed" ? "rose" : "emerald"}>{STATUS_LABEL[t.status] || t.status}</Badge> },
     {
-      title: t("actions") || "Actions",
       key: "actions",
-      render: (_, record) => (
-        <Space size="middle">
-          <Tooltip title={t("viewDetails") || "View details"}>
-            <Button
-              type="text"
-              icon={<EyeIcon size="1em" />}
-              onClick={() => {
-                setCurrentTopic(record.raw);
-                setCurrentTopicId(record.key);
-                setIsModalVisible(true);
-              }}
-            />
-          </Tooltip>
-          <Tooltip title={t("edit") || "Edit"}>
-            <Button
-              type="text"
-              icon={<SquarePenIcon size="1em" />}
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
-          <Tooltip
-            title={
-              record.hasGroup
-                ? t("cannotDeleteAssignedTopic") ||
-                  "Cannot delete assigned topic"
-                : t("delete") || "Delete"
-            }
-          >
-            <Button
-              type="text"
-              danger
-              icon={<Trash2Icon size="1em" />}
-              onClick={() => handleDelete(record)}
-              className={
-                record.hasGroup ? "!cursor-not-allowed !opacity-50" : ""
-              }
-            />
-          </Tooltip>
-        </Space>
+      header: "",
+      className: "w-36 text-right",
+      render: (t) => (
+        <span className="flex justify-end gap-1">
+          <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(t)} />
+          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(t)} />
+          <RowAction icon={<Trash2 size={16} />} label={t.hasGroup ? "Không thể xóa (đề tài đã có nhóm)" : "Xóa"} tone="rose" disabled={t.hasGroup} onClick={() => p.remove(t)} />
+        </span>
       ),
     },
   ];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-          {t("topicManagement") || "Topic Management"}
-        </h1>
-        <Space className="flex-wrap">
-          <Button
-            icon={<PlusIcon size="1em" />}
-            onClick={handleCreate}
-            className="!bg-[#FF7A00] !text-white !border-none !rounded-md !px-6 !py-5 hover:!opacity-90"
-          >
-            <span className="hidden sm:inline">
-              {t("createTopic") || "Create Topic"}
-            </span>
-          </Button>
-          <Button
-            icon={<UploadIcon size="1em" />}
-            className="!border-gray-300 hover:!border-orange-400 hover:!text-orange-400 transition-all !py-5"
-            onClick={() => navigate("/moderator/import-topics")}
-          >
-            <span className="hidden sm:inline">
-              {t("importTopics") || "Import Topics"}
-            </span>
-          </Button>
-        </Space>
-      </div>
+    <AdminPage
+      tone="violet"
+      icon={<BookOpen size={22} />}
+      title="Quản lý đề tài"
+      description="Kho đề tài của học kỳ, mentor phụ trách và nhóm đã nhận."
+      actions={
+        <>
+          <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
+            <Upload size={15} /> Import
+          </button>
+          <button type="button" onClick={p.openCreate} className="btn-primary px-4 py-2 text-sm">
+            <Plus size={16} /> Thêm đề tài
+          </button>
+        </>
+      }
+    >
+      <Toolbar>
+        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên, mentor, chuyên ngành..." />
+        <SelectFilter
+          value={p.filters.status === ALL_STATUS ? "" : p.filters.status}
+          onChange={(v) => p.setFilter("status", v || ALL_STATUS)}
+          options={[
+            { value: "open", label: "Mở" },
+            { value: "closed", label: "Đóng" },
+          ]}
+          placeholder="Mọi trạng thái"
+        />
+      </Toolbar>
 
-      <div className="grid grid-cols-1  gap-6">
-        <Card className="xl:col-span-3 shadow-sm border-gray-100 rounded-lg">
-          <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
-            <Input
-              prefix={<SearchIcon size="1em" className="text-gray-400" />}
-              placeholder={
-                t("searchByTopicOrMentor") ||
-                "Search by topic title or mentor..."
-              }
-              value={filters.search}
-              onChange={(e) =>
-                setFilters({ ...filters, search: e.target.value })
-              }
-              className="sm:w-1/2"
-            />
-            <div className="flex gap-2">
-              <Select
-                value={filters.status}
-                onChange={(v) => setFilters({ ...filters, status: v })}
-                className="w-40"
-              >
-                <Option value="All Status">
-                  {t("allStatus") || "All Status"}
-                </Option>
-                <Option value="open">{t("open") || "Open"}</Option>
-                <Option value="closed">{t("closed") || "Closed"}</Option>
-              </Select>
-            </div>
-          </div>
+      <Panel tone="violet" padded={false}>
+        <DataTable columns={columns} rows={p.topics} loading={p.loading} onRowClick={p.openDetail} empty={<EmptyBlock icon={<BookOpen size={22} />} title="Chưa có đề tài phù hợp" />} />
+      </Panel>
 
-          <Table
-            rowKey="key"
-            columns={columns}
-            dataSource={filteredData}
-            loading={loading}
-            pagination={{ pageSize: 8 }}
-            bordered
-            scroll={{ x: "max-content" }}
-            className="rounded-lg"
-          />
-        </Card>
-      </div>
-
-      <TopicAddModal
-        open={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={fetchTopicsList}
+      <TopicFormModal
+        key={p.isEditOpen ? p.currentTopicId || "edit" : "create"}
+        open={p.isCreateOpen || p.isEditOpen}
+        topic={p.isEditOpen ? p.currentTopic : null}
+        onClose={() => {
+          p.closeCreate();
+          p.closeEdit();
+        }}
+        onSuccess={p.refetch}
       />
-
-      <TopicEditModal
-        open={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        topic={currentTopic}
-        onSuccess={fetchTopicsList}
-      />
-      <ModeratorTopicDetailModal
-        open={isModalVisible}
-        onClose={() => setIsModalVisible(false)}
-        topicDetails={currentTopic}
-        topicId={currentTopicId}
-      />
-    </div>
+      <TopicDetailModal open={p.isDetailOpen} onClose={p.closeDetail} topicId={p.currentTopicId} topic={p.currentTopic} />
+    </AdminPage>
   );
-};
-
-export default TopicManagementPage;
+}

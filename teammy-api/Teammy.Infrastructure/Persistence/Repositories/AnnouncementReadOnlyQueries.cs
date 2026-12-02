@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
@@ -14,28 +14,28 @@ public sealed class AnnouncementReadOnlyQueries(AppDbContext db) : IAnnouncement
         var query = ApplyAccessFilter(ctx);
 
         if (!filter.IncludeExpired)
-            query = query.Where(a => !a.expire_at.HasValue || a.expire_at >= now);
+            query = query.Where(a => !a.ExpireAt.HasValue || a.ExpireAt >= now);
         if (filter.PinnedOnly)
-            query = query.Where(a => a.pinned);
+            query = query.Where(a => a.Pinned);
 
         var queryWithAuthor =
             from a in query
-            join u in db.users.AsNoTracking() on a.created_by equals u.user_id
-            orderby a.pinned descending, a.publish_at descending
+            join u in db.Users.AsNoTracking() on a.CreatedBy equals u.UserId
+            orderby a.Pinned descending, a.PublishAt descending
             select new AnnouncementDto(
-                a.announcement_id,
-                a.semester_id,
-                a.scope,
-                a.target_role,
-                a.target_group_ids,
-                a.target_user_ids,
-                a.title,
-                a.content,
-                a.pinned,
-                a.publish_at,
-                a.expire_at,
-                a.created_by,
-                u.display_name ?? u.email ?? string.Empty);
+                a.AnnouncementId,
+                a.SemesterId,
+                a.Scope,
+                a.TargetRole,
+                a.TargetGroupIds,
+                a.TargetUserIds,
+                a.Title,
+                a.Content,
+                a.Pinned,
+                a.PublishAt,
+                a.ExpireAt,
+                a.CreatedBy,
+                u.DisplayName ?? u.Email ?? string.Empty);
 
         var items = await queryWithAuthor.ToListAsync(ct);
         return items.Select(a => SanitizeForUser(a, ctx)).ToList();
@@ -47,71 +47,71 @@ public sealed class AnnouncementReadOnlyQueries(AppDbContext db) : IAnnouncement
 
         var query =
             from a in ApplyAccessFilter(ctx)
-            where a.announcement_id == announcementId
-            join u in db.users.AsNoTracking() on a.created_by equals u.user_id
+            where a.AnnouncementId == announcementId
+            join u in db.Users.AsNoTracking() on a.CreatedBy equals u.UserId
             select new AnnouncementDto(
-                a.announcement_id,
-                a.semester_id,
-                a.scope,
-                a.target_role,
-                a.target_group_ids,
-                a.target_user_ids,
-                a.title,
-                a.content,
-                a.pinned,
-                a.publish_at,
-                a.expire_at,
-                a.created_by,
-                u.display_name ?? u.email ?? string.Empty);
+                a.AnnouncementId,
+                a.SemesterId,
+                a.Scope,
+                a.TargetRole,
+                a.TargetGroupIds,
+                a.TargetUserIds,
+                a.Title,
+                a.Content,
+                a.Pinned,
+                a.PublishAt,
+                a.ExpireAt,
+                a.CreatedBy,
+                u.DisplayName ?? u.Email ?? string.Empty);
 
         var item = await query.FirstOrDefaultAsync(ct);
         return item is null ? null : SanitizeForUser(item, ctx);
     }
 
-    private IQueryable<announcement> ApplyAccessFilter(AnnouncementAccessContext ctx)
+    private IQueryable<Announcement> ApplyAccessFilter(AnnouncementAccessContext ctx)
     {
         var roles = ctx.Roles.Select(r => r.ToLowerInvariant()).ToList();
         var groupIds = ctx.GroupIds.ToList();
         var groupIdsArr = groupIds.ToArray();
         var semesterIds = ctx.SemesterIds.ToList();
 
-        return db.announcements.AsNoTracking().Where(a =>
-            a.scope == AnnouncementScopes.Global
-            || (a.scope == AnnouncementScopes.Role && a.target_role != null && roles.Contains(a.target_role.ToLower()))
-            || (a.scope == AnnouncementScopes.Group && a.target_group_ids != null && groupIdsArr.Length > 0
-                && a.target_group_ids.Any(gid => groupIdsArr.Contains(gid)))
-            || (a.scope == AnnouncementScopes.GroupsUnderstaffed && a.target_group_ids != null && groupIdsArr.Length > 0
-                && a.target_group_ids.Any(gid => groupIdsArr.Contains(gid)))
-            || (a.scope == AnnouncementScopes.GroupsWithoutTopic && a.target_group_ids != null && groupIdsArr.Length > 0
-                && a.target_group_ids.Any(gid => groupIdsArr.Contains(gid)))
-            || (a.scope == AnnouncementScopes.StudentsWithoutGroup && a.target_user_ids != null
-                && a.target_user_ids.Any(uid => uid == ctx.UserId))
-            || (a.scope == AnnouncementScopes.Semester && a.semester_id.HasValue && semesterIds.Contains(a.semester_id.Value))
+        return db.Announcements.AsNoTracking().Where(a =>
+            a.Scope == AnnouncementScopes.Global
+            || (a.Scope == AnnouncementScopes.Role && a.TargetRole != null && roles.Contains(a.TargetRole.ToLower()))
+            || (a.Scope == AnnouncementScopes.Group && a.TargetGroupIds != null && groupIdsArr.Length > 0
+                && a.TargetGroupIds.Any(gid => groupIdsArr.Contains(gid)))
+            || (a.Scope == AnnouncementScopes.GroupsUnderstaffed && a.TargetGroupIds != null && groupIdsArr.Length > 0
+                && a.TargetGroupIds.Any(gid => groupIdsArr.Contains(gid)))
+            || (a.Scope == AnnouncementScopes.GroupsWithoutTopic && a.TargetGroupIds != null && groupIdsArr.Length > 0
+                && a.TargetGroupIds.Any(gid => groupIdsArr.Contains(gid)))
+            || (a.Scope == AnnouncementScopes.StudentsWithoutGroup && a.TargetUserIds != null
+                && a.TargetUserIds.Any(uid => uid == ctx.UserId))
+            || (a.Scope == AnnouncementScopes.Semester && a.SemesterId.HasValue && semesterIds.Contains(a.SemesterId.Value))
         );
     }
 
     private async Task<AnnouncementAccessContext> BuildAccessContextAsync(Guid userId, CancellationToken ct)
     {
         var roles = await (
-                from ur in db.user_roles
-                join r in db.roles on ur.role_id equals r.role_id
-                where ur.user_id == userId
-                select r.name.ToLower())
+                from ur in db.UserRoles
+                join r in db.Roles on ur.RoleId equals r.RoleId
+                where ur.UserId == userId
+                select r.Name.ToLower())
             .ToListAsync(ct);
 
-        var members = await db.group_members
-            .Where(gm => gm.user_id == userId && (gm.status == "leader" || gm.status == "member"))
-            .Select(gm => new { gm.group_id, gm.semester_id })
+        var members = await db.GroupMembers
+            .Where(gm => gm.UserId == userId && (gm.Status == "leader" || gm.Status == "member"))
+            .Select(gm => new { gm.GroupId, gm.SemesterId })
             .ToListAsync(ct);
 
-        var mentorGroups = await db.groups
-            .Where(g => g.mentor_id == userId
-                        || (g.mentor_ids != null && g.mentor_ids.Contains(userId)))
-            .Select(g => new { g.group_id, g.semester_id })
+        var mentorGroups = await db.Groups
+            .Where(g => g.MentorId == userId
+                        || (g.MentorIds != null && g.MentorIds.Contains(userId)))
+            .Select(g => new { g.GroupId, g.SemesterId })
             .ToListAsync(ct);
 
-        var groupSet = members.Select(m => m.group_id).Concat(mentorGroups.Select(m => m.group_id)).ToHashSet();
-        var semesterSet = members.Select(m => m.semester_id).Concat(mentorGroups.Select(m => m.semester_id)).ToHashSet();
+        var groupSet = members.Select(m => m.GroupId).Concat(mentorGroups.Select(m => m.GroupId)).ToHashSet();
+        var semesterSet = members.Select(m => m.SemesterId).Concat(mentorGroups.Select(m => m.SemesterId)).ToHashSet();
         var roleSet = roles.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return new AnnouncementAccessContext(roleSet, groupSet, semesterSet, userId);
