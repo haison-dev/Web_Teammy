@@ -6,7 +6,7 @@ import { groupApi } from "@/features/groups/api/groupApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 
 
-export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup }) => {
+export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) => {
   const [editOpen, setEditOpen] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -24,7 +24,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup })
   const validateEditForm = () => {
     const errors = {};
     if (!editForm.name.trim()) {
-      errors.name = t("groupName") || "Group name is required";
+      errors.name = "Tên nhóm";
     }
     // Remove maxMembers validation - let API handle validation
     setEditErrors(errors);
@@ -93,7 +93,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup })
 
       await groupApi.update(group.id, payload);
 
-      notify.success(t("updateSuccess") || "Group updated successfully.");
+      notify.success("Cập nhật thành công");
 
       setGroup((prev) =>
         prev
@@ -115,8 +115,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, t, setGroup })
       // Handle both object response (getErrorMessage(error)) and string response
       const errorMessage = 
         getErrorMessage(error) || 
-        t("error") || 
-        "Failed to update group.";
+        "Lỗi";
       notify.info(errorMessage);
     } finally {
       setEditSubmitting(false);

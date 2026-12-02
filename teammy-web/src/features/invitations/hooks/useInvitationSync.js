@@ -1,7 +1,6 @@
 ﻿import { useCallback, useEffect, useRef } from "react";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import logger from "@/shared/utils/logger";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { invitationApi } from "@/features/invitations/api/invitationApi";
@@ -11,30 +10,26 @@ import { normalizeInvitation } from "@/features/invitations/utils/invitationUtil
 const APPLICATION_NOTICES = {
   pending: {
     type: "info",
-    titleKey: "notifications.applicationSubmitted",
-    title: "Application Submitted",
-    describe: (post) => `Your application for "${post}" has been submitted`,
+    title: "Đã gửi đơn ứng tuyển",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" đã được gửi`,
     duration: 3,
   },
   approved: {
     type: "success",
-    titleKey: "notifications.applicationApproved",
-    title: "Application Approved! 🎉",
-    describe: (post) => `Congratulations! You've been selected for "${post}"`,
+    title: "Đơn ứng tuyển được chấp nhận! 🎉",
+    describe: (post) => `Chúc mừng! Bạn đã được chọn vào "${post}"`,
     duration: 5,
   },
   rejected: {
     type: "error",
-    titleKey: "notifications.applicationRejected",
-    title: "Application Reviewed",
-    describe: (post) => `Your application for "${post}" was not selected`,
+    title: "Đơn ứng tuyển đã được xem xét",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" không được chọn`,
     duration: 5,
   },
   withdrawn: {
     type: "info",
-    titleKey: "notifications.applicationWithdrawn",
-    title: "Application Withdrawn",
-    describe: (post) => `Your application for "${post}" has been withdrawn`,
+    title: "Đã rút đơn ứng tuyển",
+    describe: (post) => `Đơn ứng tuyển của bạn cho "${post}" đã được rút`,
     duration: 3,
   },
 };
@@ -46,7 +41,6 @@ const APPLICATION_NOTICES = {
 export const useInvitationSync = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isConnected = useRealtimeStatus();
-  const { t } = useTranslation();
   const isSyncingRef = useRef(false);
 
   const syncPendingInvitations = useCallback(async () => {
@@ -105,7 +99,7 @@ export const useInvitationSync = () => {
     const notice = APPLICATION_NOTICES[payload.status];
     if (notice) {
       notify[notice.type](
-        t(notice.titleKey) || notice.title,
+        notice.title,
         notice.describe(payload.postTitle),
         notice.duration ? { duration: notice.duration * 1000 } : undefined,
       );

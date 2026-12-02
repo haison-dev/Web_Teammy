@@ -14,7 +14,7 @@ import { toList } from "@/shared/utils/collection";
 import logger from "@/shared/utils/logger";
 
 
-export const useGroupDetail = ({ groupId, t, userInfo }) => {
+export const useGroupDetail = ({ groupId, userInfo }) => {
   const [group, setGroup] = useState(null);
   const [groupMembers, setGroupMembers] = useState([]);
   const [groupSkillsWithRole, setGroupSkillsWithRole] = useState([]);
@@ -32,9 +32,9 @@ export const useGroupDetail = ({ groupId, t, userInfo }) => {
         prev ? { ...prev, progress: completionPercent } : prev
       );
     } catch {
-      notify.info(t("error") || "Error", t("failedToFetchProgress") || "Failed to fetch project progress.");
+      notify.info("Lỗi", "Tải tiến độ thất bại");
     }
-  }, [groupId, t]);
+  }, [groupId]);
 
   const fetchGroupDetail = useCallback(async (options = {}) => {
     if (!groupId) return;
@@ -132,11 +132,11 @@ export const useGroupDetail = ({ groupId, t, userInfo }) => {
         setGroupSkillsWithRole([]);
       }
     } catch {
-      notify.info(t("error") || "Error", t("failedToLoadGroupData") || "Failed to load group data.");
+      notify.info("Lỗi", "Tải dữ liệu nhóm thất bại");
     } finally {
       setLoading(false);
     }
-  }, [groupId, t, userInfo]);
+  }, [groupId, userInfo]);
 
   useEffect(() => {
     fetchGroupDetail();
@@ -148,35 +148,35 @@ export const useGroupDetail = ({ groupId, t, userInfo }) => {
       const res = await boardApi.listFiles(groupId);
       setGroupFiles(toList(res.data));
     } catch {
-      notify.info(t("error") || "Error", t("failedToLoadGroupFiles") || "Failed to load group files.");
+      notify.info("Lỗi", "Tải tệp nhóm thất bại");
       setGroupFiles([]);
     }
-  }, [groupId, t]);
+  }, [groupId]);
 
   const handleKickMember = useCallback(
     async (memberId, memberName) => {
       if (!groupId || !memberId) return;
 
       const ok = await confirm({
-        title: t("confirmKickMember") || "Remove Member",
+        title: "Bạn có chắc chắn muốn xóa thành viên này khỏi nhóm?",
         content: `Are you sure you want to remove ${memberName} from the group?`,
-        okText: t("remove") || "Remove",
-        cancelText: t("cancel") || "Cancel",
+        okText: "Xóa",
+        cancelText: "Hủy",
         danger: true,
       });
       if (!ok) return false;
       try {
         await groupApi.removeMember(groupId, memberId);
-        notify.success(t("success") || "Success", t("memberRemovedSuccessfully") || "Member removed successfully.");
+        notify.success("Thành công", "Đã xóa thành viên thành công");
         const membersRes = await groupApi.listMembers(groupId);
         setGroupMembers(normalizeMemberDetailList(Array.isArray(membersRes?.data) ? membersRes.data : [], userInfo || {}));
         return true;
       } catch (error) {
-        notify.info(t("error") || "Error", getErrorMessage(error) || t("failedToRemoveMember") || "Failed to remove member.");
+        notify.info("Lỗi", getErrorMessage(error) || "Xóa thành viên thất bại");
         return false;
       }
     },
-    [groupId, t, userInfo]
+    [groupId, userInfo]
   );
 
 
@@ -188,15 +188,15 @@ export const useGroupDetail = ({ groupId, t, userInfo }) => {
       const memberName = member.name || member.displayName || member.email;
 
       const ok = await confirm({
-        title: t("confirmChangeLeader") || "Change Leader",
-        content: `${t("confirmChangeLeaderMessage") || "Are you sure you want to transfer leadership to"} ${memberName}?`,
-        okText: t("confirm") || "Confirm",
-        cancelText: t("cancel") || "Cancel",
+        title: "Đổi Leader",
+        content: `${"Bạn có chắc chắn muốn chuyển quyền leader cho"} ${memberName}?`,
+        okText: "Xác nhận",
+        cancelText: "Hủy",
       });
       if (!ok) return;
       try {
         await groupApi.transferLeader(groupId, memberId);
-        notify.success(t("leadershipTransferred") || "Leadership transferred", `${memberName} ${t("isNowTheLeader") || "is now the leader"}`);
+        notify.success("Đã chuyển quyền leader", `${memberName} ${"giờ là leader"}`);
         try {
           await fetchGroupDetail({ force: true });
         } catch (fetchError) {
@@ -204,12 +204,12 @@ export const useGroupDetail = ({ groupId, t, userInfo }) => {
         }
       } catch (error) {
         notify.info(
-          t("failedToTransferLeader") || "Failed to transfer leadership",
-          getErrorMessage(error) || t("pleaseTryAgain") || "Please try again.",
+          "Chuyển quyền leader thất bại",
+          getErrorMessage(error) || "Vui lòng thử lại.",
         );
       }
     },
-    [groupId, t, fetchGroupDetail]
+    [groupId, fetchGroupDetail]
   );
 
   return {

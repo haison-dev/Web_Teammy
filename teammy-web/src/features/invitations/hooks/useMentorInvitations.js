@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { invitationApi } from "@/features/invitations/api/invitationApi";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { topicApi } from "@/features/topics/api/topicApi";
@@ -68,7 +67,6 @@ const enrichInvitation = async (invitation) => {
  * lọc theo học kỳ/chuyên ngành, chấp nhận/từ chối, xem chi tiết nhóm và thành viên.
  */
 export const useMentorInvitations = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -85,8 +83,8 @@ export const useMentorInvitations = () => {
   const [loadingGroupDetail, setLoadingGroupDetail] = useState(false);
   const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
 
-  const formatSemesterLabel = (value) => formatSemesterValue(value) || t("updating") || "Updating";
-  const getInvitationTopic = (inv) => inv.topicTitle || inv.topic?.title || t("topicUndefined") || "Topic not set";
+  const formatSemesterLabel = (value) => formatSemesterValue(value) || "Đang cập nhật";
+  const getInvitationTopic = (inv) => inv.topicTitle || inv.topic?.title || "Chủ Đề Chưa Xác Định";
 
   useEffect(() => {
     (async () => {
@@ -105,7 +103,7 @@ export const useMentorInvitations = () => {
       setFiltersLoading(true);
       try {
         const [semesterRes, majorRes] = await Promise.all([semesterApi.list(), majorApi.list()]);
-        const updating = normalizeStatus(t("updating") || "Updating");
+        const updating = normalizeStatus("Đang cập nhật");
         setSemesterOptions(
           toOptionArray(semesterRes?.data ?? semesterRes)
             .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
@@ -142,9 +140,9 @@ export const useMentorInvitations = () => {
       await invitationApi.accept(invitationId);
       // Giữ lời mời trong danh sách, chỉ đổi trạng thái.
       setStatus(invitation, "accepted");
-      notify.success(t("accepted") || "Accepted");
+      notify.success("Đã chấp nhận");
     } catch {
-      notify.warning(t("acceptInvitationFailed") || "Accept invitation failed", t("pleaseTryAgainLater") || "Please try again later.");
+      notify.warning("Chấp nhận lời mời thất bại.", "Vui lòng thử lại sau.");
     } finally {
       setAcceptingId(null);
     }
@@ -157,9 +155,9 @@ export const useMentorInvitations = () => {
     try {
       await invitationApi.decline(invitationId);
       setStatus(invitation, "rejected");
-      notify.info(t("invitationRejected") || "Invitation rejected");
+      notify.info("Lời mời bị từ chối.");
     } catch {
-      notify.warning(t("rejectInvitationFailed") || "Reject invitation failed", t("pleaseTryAgainLater") || "Please try again later.");
+      notify.warning("Từ chối lời mời thất bại.", "Vui lòng thử lại sau.");
     } finally {
       setRejectingId(null);
     }
@@ -186,8 +184,8 @@ export const useMentorInvitations = () => {
     if (!invitation?.groupId) return;
     setSelectedGroup({
       id: invitation.groupId,
-      name: invitation.groupName || t("groupUnnamed") || "Unnamed group",
-      topic: invitation.topicTitle || t("topicUndefined") || "Topic not set",
+      name: invitation.groupName || "Nhóm Chưa Đặt Tên",
+      topic: invitation.topicTitle || "Chủ Đề Chưa Xác Định",
       topicDescription: invitation.topicDescription || invitation.topic?.description || "",
       description: invitation.description || "",
       members: invitation.currentMembers || 0,
@@ -204,8 +202,8 @@ export const useMentorInvitations = () => {
       const g = (await groupApi.getById(invitation.groupId)).data || {};
       setSelectedGroup({
         id: g.id || invitation.groupId,
-        name: g.name || g.title || invitation.groupName || t("groupUnnamed") || "Unnamed group",
-        topic: g.topic?.title || g.topicName || invitation.topicTitle || t("topicUndefined") || "Topic not set",
+        name: g.name || g.title || invitation.groupName || "Nhóm Chưa Đặt Tên",
+        topic: g.topic?.title || g.topicName || invitation.topicTitle || "Chủ Đề Chưa Xác Định",
         topicDescription: g.topic?.description || invitation.topicDescription || "",
         description: g.description || "",
         members: g.currentMembers || g.memberCount || 0,
@@ -234,7 +232,7 @@ export const useMentorInvitations = () => {
       setGroupMembers(Array.isArray(res?.data) ? res.data : []);
     } catch {
       setGroupMembers([]);
-      notify.warning(t("loadGroupMembersFailed") || "Failed to load group members");
+      notify.warning("Không tải được danh sách thành viên");
     } finally {
       setLoadingGroupMembers(false);
     }

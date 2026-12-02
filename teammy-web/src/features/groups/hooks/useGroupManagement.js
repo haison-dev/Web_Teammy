@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -59,12 +58,11 @@ export const getModeratorGroupSummary = (group) => {
  * Quản lý nhóm (moderator): danh sách nhóm, lọc theo trạng thái/chuyên ngành, tìm theo tên nhóm hoặc mentor, xem chi tiết.
  */
 export const useGroupManagement = () => {
-  const { t } = useTranslation();
   const [filters, setFilters] = useState({ status: "All Status", major: "All Major", search: "" });
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [current, setCurrent] = useState(null);
-  const { majors } = useMajors({ onError: () => notify.error(t("failedLoadMajors") || "Failed to load majors") });
+  const { majors } = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
 
   useEffect(() => {
     let mounted = true;
@@ -72,19 +70,19 @@ export const useGroupManagement = () => {
     groupApi
       .list()
       .then((res) => mounted && setRows((Array.isArray(res?.data) ? res.data : []).map(toGroupRow)))
-      .catch(() => notify.error(t("failedLoadGroups") || "Failed to load groups"))
+      .catch(() => notify.error("Không thể tải danh sách nhóm"))
       .finally(() => mounted && setLoading(false));
     return () => {
       mounted = false;
     };
-  }, [t]);
+  }, []);
 
   const openDetail = async (record) => {
     try {
       const res = await groupApi.getById(record.key);
       if (res?.data) setCurrent(res.data);
     } catch {
-      notify.error(t("failedLoadGroupDetail") || "Failed to load group detail");
+      notify.error("Không thể tải chi tiết nhóm");
     }
   };
 

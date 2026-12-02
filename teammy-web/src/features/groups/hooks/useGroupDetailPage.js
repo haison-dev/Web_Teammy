@@ -1,7 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { projectReportApi } from "@/features/workspace/api/projectReportApi";
@@ -46,13 +45,12 @@ const writeStorage = (key, value) => {
  */
 export const useGroupDetailPage = () => {
   const { id } = useParams();
-  const { t } = useTranslation();
   const userInfo = useAuthStore((state) => state.userInfo);
 
-  const detail = useGroupDetail({ groupId: id, t, userInfo });
+  const detail = useGroupDetail({ groupId: id, userInfo });
   const { group, setGroup, groupMembers, groupFiles, loading, loadGroupFiles, fetchCompletionPercent, fetchGroupDetail } = detail;
-  const edit = useGroupEditForm({ group, groupMembers, userInfo, t, setGroup });
-  const activation = useGroupActivation({ group, t, id, setGroup });
+  const edit = useGroupEditForm({ group, groupMembers, userInfo, setGroup });
+  const activation = useGroupActivation({ group, id, setGroup });
 
   const [activeTab, setActiveTab] = useState("overview");
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("kanban");
@@ -120,13 +118,13 @@ export const useGroupDetailPage = () => {
         if (last.action === payload.action && String(last.groupId) === String(payload.groupId) && Date.now() - last.at < 5000) return;
         lastCloseActionRef.current = { action: payload.action, groupId: payload.groupId, at: Date.now() };
         const messages = {
-          close_requested: t("closeGroupRequested") || "Close group requested",
-          close_confirmed: t("closeGroupConfirmed") || "Close group confirmed",
-          close_rejected: t("closeGroupRejected") || "Close group rejected",
+          close_requested: "Yêu cầu đóng nhóm đã được gửi thành công",
+          close_confirmed: "Yêu cầu đóng nhóm đã được xác nhận thành công",
+          close_rejected: "Yêu cầu đóng nhóm đã bị từ chối thành công",
         };
         notify.info(messages[payload.action], undefined, { duration: 3000 });
       }),
-    [id, fetchGroupDetail, t],
+    [id, fetchGroupDetail],
   );
 
   const fetchContributionScores = async (range) => {
@@ -172,12 +170,12 @@ export const useGroupDetailPage = () => {
     try {
       lastCloseActionRef.current = { action: "close_requested", groupId: id, at: Date.now() };
       await groupApi.close(id);
-      notify.success(t("closeGroupRequested") || "Close group request sent successfully");
+      notify.success("Yêu cầu đóng nhóm đã được gửi thành công");
       setCloseGroupModalOpen(false);
       await fetchGroupDetail({ force: true });
     } catch (error) {
       logger.error("Failed to request close group:", error);
-      notify.warning(getErrorMessage(error) || t("failedToRequestClose") || "Failed to request close group");
+      notify.warning(getErrorMessage(error) || "Gửi yêu cầu đóng nhóm thất bại");
     } finally {
       setCloseGroupLoading(false);
     }
@@ -205,6 +203,8 @@ export const useGroupDetailPage = () => {
   return {
     loading,
     group,
+    // Đường dẫn tới không gian làm việc của nhóm này.
+    workspacePath: `/my-group/${id}/workspace`,
     groupStatus,
     isReadOnly,
     isLeader,

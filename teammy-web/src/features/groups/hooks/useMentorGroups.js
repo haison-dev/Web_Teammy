@@ -1,6 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { topicApi } from "@/features/topics/api/topicApi";
@@ -26,7 +25,6 @@ const initials = (name) =>
  */
 export const useMentorGroups = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [semesterId, setSemesterId] = useState("all");
@@ -34,7 +32,7 @@ export const useMentorGroups = () => {
   const [filtersLoading, setFiltersLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
 
-  const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || t("updating") || "Updating", [t]);
+  const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || "Đang cập nhật", []);
 
   useEffect(() => {
     (async () => {
@@ -81,14 +79,14 @@ export const useMentorGroups = () => {
         const members = [g.leader, ...(g.members || [])].filter(Boolean);
         return {
           id: g.id,
-          name: g.name || t("unnamedGroup") || "Nhóm không tên",
-          topic: g.topic?.title || t("noTopic") || "Chưa có topic",
-          topicDescription: g.topic?.description || g.description || t("noDescription") || "Chưa có mô tả.",
-          description: g.description || t("noDescription") || "Chưa có mô tả.",
+          name: g.name || "Nhóm Chưa Đặt Tên",
+          topic: g.topic?.title || "Chưa Có Chủ Đề",
+          topicDescription: g.topic?.description || g.description || "Không có mô tả",
+          description: g.description || "Không có mô tả",
           members: g.currentMembers || 0,
           maxMembers: g.maxMembers || 5,
           progress: g.calculatedProgress || 0,
-          status: g.calculatedProgress >= 60 ? t("onTrack") || "Đúng tiến độ" : t("needAttention") || "Cần theo dõi",
+          status: g.calculatedProgress >= 60 ? "Đúng tiến độ" : "Cần chú ý",
           memberAvatars: members.slice(0, 4).map((m) => ({ name: m.displayName || "User", avatarUrl: m.avatarUrl, initials: initials(m.displayName) })),
           deadline: g.semester?.endDate ? new Date(g.semester.endDate).toLocaleDateString("vi-VN") : "N/A",
           semester: g.semester,
@@ -99,7 +97,7 @@ export const useMentorGroups = () => {
           skills: g.skills || [],
         };
       }),
-    [groups, t, formatSemesterLabel],
+    [groups, formatSemesterLabel],
   );
 
   const query = searchText.trim().toLowerCase();
@@ -126,7 +124,6 @@ export const useMentorGroups = () => {
  * Mentor tìm nhóm đang tuyển: xem chi tiết và thành viên, gửi đề nghị hướng dẫn kèm một đề tài của mình và lời nhắn.
  */
 export const useMentorDiscoverGroups = () => {
-  const { t } = useTranslation();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -155,17 +152,17 @@ export const useMentorDiscoverGroups = () => {
     const skills = Array.isArray(g.skills) ? g.skills : [];
     return {
       id: g.id,
-      name: g.name || t("unnamedGroup") || "Nhóm không tên",
-      topic: g.topic?.title || t("noTopic") || "Chưa có topic",
+      name: g.name || "Nhóm Chưa Đặt Tên",
+      topic: g.topic?.title || "Chưa Có Chủ Đề",
       topicDescription: g.topic?.description || "",
-      description: g.description || t("noDescription") || "Chưa có mô tả.",
+      description: g.description || "Không có mô tả",
       members: g.currentMembers || 0,
       maxMembers: g.maxMembers || 5,
       progress: typeof g.projectProgress === "number" ? g.projectProgress : 0,
       deadline: g.semester?.endDate ? new Date(g.semester.endDate).toLocaleDateString("vi-VN") : "N/A",
       // Hiện tối đa 3 kỹ năng, phần còn lại gộp thành "+n".
       skills: skills.length > 3 ? [...skills.slice(0, 3), `+${skills.length - 3}`] : skills,
-      expertiseNeeded: g.major?.majorName || t("noExpertiseNeeded") || "Chưa xác định",
+      expertiseNeeded: g.major?.majorName || "Không Cần Kỹ Năng Chuyên Môn",
       topicSkills: Array.isArray(g.topic?.skills) ? g.topic.skills : [],
       mentorName,
       mentorAvatarUrl: (mentor ? mentor.avatarUrl || mentor.avatar || mentor.profilePicture || "" : "") || "",
@@ -188,7 +185,7 @@ export const useMentorDiscoverGroups = () => {
       setGroupMembers(Array.isArray(res?.data) ? res.data : []);
     } catch {
       setGroupMembers([]);
-      notify.warning(t("loadGroupMembersFailed") || "Không tải được danh sách thành viên");
+      notify.warning("Không tải được danh sách thành viên");
     } finally {
       setLoadingGroupMembers(false);
     }
@@ -205,7 +202,7 @@ export const useMentorDiscoverGroups = () => {
       setOwnedTopics(Array.isArray(res?.data) ? res.data : []);
     } catch {
       setOwnedTopics([]);
-      notify.warning(t("loadTopicsFailed") || "Không tải được danh sách topics");
+      notify.warning("Không tải được danh sách chủ đề");
     }
   };
 
@@ -214,12 +211,12 @@ export const useMentorDiscoverGroups = () => {
     setSendingRequest(true);
     try {
       await groupApi.sendMentorRequest(requestingGroup.id, { topicId: requestTopicId, message: requestMessage.trim() });
-      notify.success(t("inviteSent") || "Mentor request sent");
+      notify.success("Lời mời đã gửi");
       setRequestingGroup(null);
     } catch (error) {
       const detail = getErrorMessage(error);
       if (detail) notify.info(detail);
-      else notify.info(t("inviteFailed") || "Failed to send mentor request", t("pleaseTryAgainLater") || "Please try again later");
+      else notify.info("Không thể gửi lời mời", "Vui lòng thử lại sau.");
     } finally {
       setSendingRequest(false);
     }
