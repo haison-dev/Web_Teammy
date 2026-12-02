@@ -27,7 +27,7 @@ export const summarizeImportResult = (result) => ({
 });
 
 /** Hiện hộp thoại liệt kê các dòng bị bỏ qua. Trả về false khi không có dòng nào để hiện. */
-export const showImportResult = (result, t) => {
+export const showImportResult = (result) => {
   const summary = summarizeImportResult(result);
   if (!summary.skippedRows.length) return false;
 
@@ -35,9 +35,9 @@ export const showImportResult = (result, t) => {
     `Total: ${summary.total} · Created: ${summary.created} · Updated: ${summary.updated}`,
     `Skipped: ${summary.skipped} · Errors: ${summary.errors}`,
     "",
-    t("skippedReasons") || "Skipped reasons",
+    "Lý Do Bỏ Qua",
     ...summary.skippedRows.map(({ row, message }) => (message ? `Row ${row}: ${message}` : `Row ${row}`)),
   ];
-  showDialog({ title: t("importResult") || "Import result", content: lines.join("\n") });
+  showDialog({ title: "Kết Quả Nhập", content: lines.join("\n") });
   return true;
 };
