@@ -54,7 +54,7 @@ thiện hồ sơ vẫn dùng được. Kế hoạch dựng lại giao diện xem
 src/
   app/        # Khởi động, router (router/routes.jsx), layout và menu theo vai trò
   features/   # Mỗi module một thư mục: api/, store/, hooks/ (logic), components/, pages/, utils/
-  shared/     # Code dùng chung: api (httpClient), feedback (notify/confirm), hooks (useFormState...), i18n, realtime, stores, utils
+  shared/     # Code dùng chung: api (httpClient), feedback (notify/confirm), hooks (useFormState...), realtime, stores, utils
 ```
 
 Quy tắc viết code xem [docs/QUY_CHUAN_FRONTEND.md](docs/QUY_CHUAN_FRONTEND.md).
