@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
 import { backlogApi } from "@/features/workspace/api/backlogApi";
 import { toList } from "@/shared/utils/collection";
@@ -26,7 +25,6 @@ const belongsToMilestone = (item, milestoneId, milestoneName) => {
  * filterFrom/filterTo dạng "YYYY-MM-DD" hoặc null.
  */
 export const useTimeline = ({ groupId }) => {
-  const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -62,10 +60,10 @@ export const useTimeline = ({ groupId }) => {
       .then((res) => setItems(res.data?.milestones ?? toList(res.data)))
       .catch((err) => {
         setItems([]);
-        setError(getErrorMessage(err) || t("actionFailed") || "Action failed");
+        setError(getErrorMessage(err) || "Hành động thất bại");
       })
       .finally(() => setLoading(false));
-  }, [groupId, filterFrom, filterTo, t]);
+  }, [groupId, filterFrom, filterTo]);
 
   const sortedItems = useMemo(() => {
     const filtered = items.filter(
@@ -94,7 +92,7 @@ export const useTimeline = ({ groupId }) => {
     if (!milestoneId) return;
     const name = item?.name || item?.title || "";
     setTaskPage(1);
-    setTasksModal({ open: true, title: name || t("milestone") || "Milestone", tasks: [], loading: true });
+    setTasksModal({ open: true, title: name || "Cột mốc", tasks: [], loading: true });
     let tasks = getMilestoneTasks(item);
     if (!tasks.length && groupId) {
       try {

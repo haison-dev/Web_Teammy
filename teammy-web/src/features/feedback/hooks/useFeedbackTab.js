@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { feedbackApi } from "@/features/feedback/api/feedbackApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -27,7 +26,6 @@ const SEARCH_FIELDS = ["summary", "details", "category", "blockers", "nextSteps"
  * Nhóm đã đóng thì không gửi thêm phản hồi (isGroupClosed).
  */
 export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }) => {
-  const { t } = useTranslation();
   const userInfo = useAuthStore((state) => state.userInfo);
   const [feedbackList, setFeedbackList] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -78,28 +76,28 @@ export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, statusFilter]);
 
-  const notifyFailure = (error, fallbackKey, fallback) => {
-    const message = getErrorMessage(error) || t(fallbackKey) || fallback;
-    notify.info(t("error") || "Error", typeof message === "string" ? message : JSON.stringify(message));
+  const notifyFailure = (error, fallback) => {
+    const message = getErrorMessage(error) || fallback;
+    notify.info("Lỗi", typeof message === "string" ? message : JSON.stringify(message));
   };
 
-  const requireAssignedMentor = (key, fallback) => {
+  const requireAssignedMentor = (message) => {
     if (isAssignedMentor) return true;
-    notify.info(t("unauthorized") || "Unauthorized", t(key) || fallback);
+    notify.info("Không có quyền", message);
     return false;
   };
 
   /** Gửi phản hồi mới. Ném lỗi khi thất bại để form giữ nguyên dữ liệu. */
   const sendFeedback = async (values) => {
-    if (!requireAssignedMentor("onlyAssignedMentorCanSendFeedback", "Only assigned mentor can send feedback")) return;
+    if (!requireAssignedMentor("Chỉ mentor được phân công mới có thể gửi phản hồi")) return;
     setSubmitting(true);
     try {
       await feedbackApi.create(groupId, values);
       await fetchFeedback();
       setSendOpen(false);
-      notify.success(t("feedbackSent") || "Feedback sent successfully");
+      notify.success("Gửi phản hồi thành công.");
     } catch (error) {
-      notifyFailure(error, "sendFeedbackFailed", "Failed to send feedback");
+      notifyFailure(error, "Gửi phản hồi thất bại");
       throw error;
     } finally {
       setSubmitting(false);
@@ -108,16 +106,16 @@ export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }
 
   const updateFeedback = async (values) => {
     if (!editingFeedback) return;
-    if (!requireAssignedMentor("onlyAssignedMentorCanEditFeedback", "Only assigned mentor can edit feedback")) return;
+    if (!requireAssignedMentor("Chỉ mentor được phân công mới có thể sửa phản hồi")) return;
     setSubmitting(true);
     try {
       await feedbackApi.update(groupId, getFeedbackId(editingFeedback), values);
       await fetchFeedback();
       setEditingFeedback(null);
-      notify.success(t("feedbackUpdated") || "Feedback updated successfully");
+      notify.success("Cập nhật feedback thành công");
     } catch (error) {
-      if (error?.status === 409) notify.info(t("error") || "Error", t("feedbackAlreadyResolved") || "Feedback already resolved");
-      else notifyFailure(error, "updateFeedbackFailed", "Failed to update feedback");
+      if (error?.status === 409) notify.info("Lỗi", "Feedback đã được giải quyết");
+      else notifyFailure(error, "Cập nhật phản hồi thất bại");
       throw error;
     } finally {
       setSubmitting(false);
@@ -129,30 +127,30 @@ export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }
     try {
       await feedbackApi.updateStatus(groupId, feedbackId, values);
       await fetchFeedback();
-      notify.success(t("statusUpdated") || "Status updated successfully");
+      notify.success("Cập nhật trạng thái thành công");
     } catch (error) {
-      notifyFailure(error, "updateStatusFailed", "Failed to update status");
+      notifyFailure(error, "Cập nhật trạng thái thất bại");
       throw error;
     }
   };
 
   const deleteFeedback = async (feedback) => {
     const ok = await confirm({
-      title: t("confirmDelete") || "Confirm Delete",
-      content: t("confirmDeleteFeedback") || "Are you sure you want to delete this feedback?",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác nhận xóa",
+      content: "Bạn có chắc chắn muốn xóa feedback này không?",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
-    if (!ok || !requireAssignedMentor("onlyAssignedMentorCanDeleteFeedback", "Only assigned mentor can delete feedback")) return;
+    if (!ok || !requireAssignedMentor("Chỉ mentor được phân công mới có thể xóa phản hồi")) return;
     setSubmitting(true);
     try {
       await feedbackApi.remove(groupId, getFeedbackId(feedback));
       await fetchFeedback();
-      notify.success(t("feedbackDeleted") || "Feedback deleted successfully");
+      notify.success("Xóa feedback thành công");
     } catch (error) {
-      if (error?.status === 409) notify.info(t("error") || "Error", t("onlySubmittedFeedbackCanBeDeleted") || "Only submitted feedback can be deleted");
-      else notifyFailure(error, "deleteFeedbackFailed", "Failed to delete feedback");
+      if (error?.status === 409) notify.info("Lỗi", "Chỉ feedback đã gửi mới có thể xóa");
+      else notifyFailure(error, "Xóa phản hồi thất bại");
     } finally {
       setSubmitting(false);
     }

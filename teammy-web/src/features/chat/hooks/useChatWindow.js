@@ -1,5 +1,4 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { chatApi } from "@/features/chat/api/chatApi";
 import { useChatStore } from "@/features/chat/store/chatStore";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
@@ -33,7 +32,6 @@ const normalizeMessage = (msg) => ({
  * bindInput gắn vào ô nhập: <textarea {...bindInput} /> (Enter để gửi, Shift+Enter xuống dòng).
  */
 export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
-  const { t } = useTranslation();
   const sessionKey = session?.sessionId || session?.id;
   const groupKey = session?.groupId || sessionKey;
   const messages = useChatStore((state) => state.messages[sessionKey]) ?? NO_MESSAGES;
@@ -77,7 +75,7 @@ export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
         if (isGroupSession && groupId) await realtimeClient.joinGroup(groupId);
       } catch (error) {
         logger.error("Failed to initialize chat:", error);
-        notify.error(t("failedLoadMessages") || "Failed to initialize chat");
+        notify.error("Không thể tải tin nhắn");
       } finally {
         setLoading(false);
       }
@@ -152,7 +150,7 @@ export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
       await (isGroupSession ? chatApi.sendGroupMessage(groupId, content, "text") : chatApi.sendMessage(sessionId, content, "text"));
     } catch (error) {
       logger.error("Failed to send message:", error);
-      notify.error(t("failedSendMessage") || "Failed to send message");
+      notify.error("Không thể gửi tin nhắn");
       setInput(content);
     } finally {
       setSending(false);
@@ -181,7 +179,7 @@ export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
     dmUserStatus: !isGroupSession && session?.otherUserId ? sessionPresence[session.otherUserId]?.status || null : null,
     isGroupSession,
     title: sessionIsGroup ? session?.groupName || session?.title || "Group chat" : session?.otherDisplayName || session?.title || "Chat",
-    subtitle: sessionIsGroup ? t("group") || "Group" : t("direct") || "Direct",
+    subtitle: sessionIsGroup ? "Nhóm" : "Trực tiếp",
     input,
     sending,
     send,

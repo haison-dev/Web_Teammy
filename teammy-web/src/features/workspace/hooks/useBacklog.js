@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { backlogApi } from "@/features/workspace/api/backlogApi";
 import { toList } from "@/shared/utils/collection";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -25,7 +24,6 @@ export const isBacklogItemDone = (item, columnMeta = {}) =>
  * form.dueDate dạng "YYYY-MM-DD". refreshToken đổi thì tải lại.
  */
 export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onPromoteSuccess, readOnly = false, groupStatus = "", refreshToken = 0 }) => {
-  const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -48,8 +46,8 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     return todo?.value || columnOptions[0]?.value || "";
   }, [columnOptions]);
 
-  const failed = (error, titleKey = "actionFailed", fallback = "Action failed") =>
-    notify.info(t(titleKey) || fallback, getErrorMessage(error) || t("pleaseTryAgain") || "Please try again.");
+  const failed = (error, title = "Hành động thất bại") =>
+    notify.info(title, getErrorMessage(error) || "Vui lòng thử lại.");
 
   const fetchItems = async () => {
     if (!groupId || isGroupClosed) return;
@@ -57,7 +55,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     try {
       setItems(toList((await backlogApi.list(groupId)).data));
     } catch (error) {
-      failed(error, "failedLoadBacklog", "Failed to load backlog");
+      failed(error, "Không tải được backlog");
     } finally {
       setLoading(false);
     }
@@ -95,16 +93,16 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     if (!groupId || isGroupClosed) return;
     const title = (form.title || "").trim();
     if (!title) {
-      notify.info(t("validationError") || "Missing title", t("titleRequired") || "Please enter a backlog title.");
+      notify.info("Lỗi xác thực", "Vui lòng nhập tiêu đề backlog.");
       return;
     }
     const storyPoints = Number(form.storyPoints);
     if (Number.isNaN(storyPoints) || storyPoints < 0) {
-      notify.info(t("validationError") || "Validation Error", t("storyPointsMustBeNumber") || "Story points must be a valid number greater than or equal to 0.");
+      notify.info("Lỗi xác thực", "Điểm câu chuyện phải là một số hợp lệ lớn hơn hoặc bằng 0.");
       return;
     }
     if (form.dueDate && dayjs(form.dueDate).isBefore(dayjs().startOf("day"))) {
-      notify.info(t("validationError") || "Validation Error", t("dueDateCannotBePast") || "Due date cannot be in the past.");
+      notify.info("Lỗi xác thực", "Ngày đến hạn không thể là ngày trong quá khứ.");
       return;
     }
     const payload = {
@@ -120,10 +118,10 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     try {
       if (editingId) {
         await backlogApi.update(groupId, editingId, payload);
-        notify.success(t("updated") || "Backlog updated");
+        notify.success("Backlog đã cập nhật");
       } else {
         await backlogApi.create(groupId, payload);
-        notify.success(t("created") || "Backlog created");
+        notify.success("Tạo lúc");
       }
       setModalOpen(false);
       setForm(EMPTY_FORM);
@@ -140,12 +138,12 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     const id = getBacklogItemId(item);
     if (!id) return false;
     if (String(typedConfirmation || "").toLowerCase() !== "delete") {
-      notify.info(t("validationError") || "Validation Error", t("mustTypeDelete") || "You must type 'delete' to confirm.");
+      notify.info("Lỗi xác thực", "Bạn phải nhập 'delete' để xác nhận.");
       return false;
     }
     try {
       await backlogApi.archive(groupId, id);
-      notify.success(t("backlogItemDeletedSuccess") || "Backlog item deleted successfully", undefined, { duration: 2000 });
+      notify.success("Xóa backlog item thành công", undefined, { duration: 2000 });
       fetchItems();
     } catch (error) {
       failed(error);
@@ -164,7 +162,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
         taskStatus: "todo",
         taskDueDate: item?.dueDate ? dayjs(item.dueDate).toISOString() : null,
       });
-      notify.success(t("movedToSprintTitle") || "Moved to Sprint", t("movedToSprintDesc") || "Item has been added to the current sprint.");
+      notify.success("Đã chuyển vào Sprint", "Hạng mục đã được thêm vào sprint hiện tại.");
       fetchItems();
       onPromoteSuccess?.();
     } catch (error) {

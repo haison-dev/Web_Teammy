@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -19,7 +18,6 @@ const quickBaseDate = (milestone) => {
  * @param overdue  Kết quả useMilestoneOverdueActions (extendDate, setExtendDate, handleExtendMilestone, overdueActions).
  */
 export const useResolveOverdue = ({ open, groupId, milestone, overdue, onMoved, onClose }) => {
-  const { t } = useTranslation();
   const [mode, setMode] = useState("extend");
   const [destination, setDestination] = useState("milestone");
   const [targetMilestoneId, setTargetMilestoneId] = useState(null);
@@ -66,11 +64,11 @@ export const useResolveOverdue = ({ open, groupId, milestone, overdue, onMoved, 
               newMilestoneTargetDate: dayjs(newMilestoneDate).format("YYYY-MM-DD"),
             },
       );
-      notify.success(t("itemsMoved") || "Items moved");
+      notify.success("Đã chuyển các mục");
       onMoved?.();
       onClose?.();
     } catch (error) {
-      notify.info(t("actionFailed") || "Action failed", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again.");
+      notify.info("Hành động thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +87,7 @@ export const useResolveOverdue = ({ open, groupId, milestone, overdue, onMoved, 
     setNewMilestoneDate,
     incompleteCount,
     overdueCount,
-    helperText: mode === "extend" ? t("extendHelper") || "This updates the milestone target date." : t("moveItemsHelper") || "Moves only incomplete items.",
+    helperText: mode === "extend" ? "Hành động này cập nhật ngày mục tiêu của milestone." : "Chỉ chuyển các mục chưa hoàn thành.",
     /** Gia hạn nhanh thêm n tuần. */
     extendByWeeks: (weeks) => overdue?.setExtendDate(quickBaseDate(milestone).add(weeks, "week").format("YYYY-MM-DD")),
     extendToEndOfMonth: () => overdue?.setExtendDate(quickBaseDate(milestone).endOf("month").format("YYYY-MM-DD")),

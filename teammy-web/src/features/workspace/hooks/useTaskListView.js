@@ -1,5 +1,4 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { boardApi } from "@/features/workspace/api/boardApi";
 import { normalizeAssignees, normalizeListTask, normalizeTitle, parseListResponse, toApiStatusFilter } from "@/features/workspace/utils/taskListUtils";
 
@@ -12,7 +11,6 @@ const statusKey = (value = "") => value.toString().toLowerCase().replace(/[\s_]+
  * @param board Kết quả useKanbanBoard: columns, columnMeta, groupMembers, search, setSelectedTask.
  */
 export const useTaskListView = ({ groupId, enabled, board }) => {
-  const { t } = useTranslation();
   const { columns, columnMeta, groupMembers, search, setSelectedTask } = board;
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
@@ -71,7 +69,7 @@ export const useTaskListView = ({ groupId, enabled, board }) => {
         setTotal(resolvedTotal);
         setIsServerPaged(resolvedTotal > items.length);
       } catch {
-        setError(t("failedLoadTasks") || "Failed to load tasks.");
+        setError("Không tải được danh sách công việc.");
         setRawTasks([]);
         setTotal(0);
         setIsServerPaged(false);
