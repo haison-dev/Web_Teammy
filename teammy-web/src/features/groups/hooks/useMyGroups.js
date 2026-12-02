@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
-import { notification, Modal } from "antd";
+import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
 import { normalizeGroup, mapPendingRequest } from "@/features/groups/utils/groupUtils";
 import { majorApi } from "@/features/catalog/api/majorApi";
@@ -29,14 +29,9 @@ export const useMyGroups = (t, navigate) => {
   useRealtimeEvent("PendingUpdated", (payload) => {
         const count = payload.candidates?.length || 0;
         if (count > 0) {
-          notification.success({
-            message: t("newApplication") || "New Application",
-            description: `You have ${count} new application${
+          notify.success(t("newApplication") || "New Application", `You have ${count} new application${
               count > 1 ? "s" : ""
-            }`,
-            placement: "topRight",
-            duration: 4,
-          });
+            }`, { duration: 4000 });
         }
 
         if (payload.groupId) {
@@ -174,7 +169,7 @@ export const useMyGroups = (t, navigate) => {
       };
       const res = await groupApi.create(payload);
       if (res?.data) {
-        notification.success({ message: t("success") || "Group created!" });
+        notify.success(t("success") || "Group created!");
         closeModal();
         await fetchMyGroups();
       }
@@ -185,9 +180,7 @@ export const useMyGroups = (t, navigate) => {
         getErrorMessage(error) || 
         t("error") || 
         "Failed to create group.";
-      notification.info({
-        message: errorMessage,
-      });
+      notify.info(errorMessage);
     } finally {
       setSubmitting(false);
     }
@@ -199,58 +192,46 @@ export const useMyGroups = (t, navigate) => {
     const group = groups.find((g) => g.id === groupId);
     const isActiveGroup = group && group.status === "active";
 
-    Modal.confirm({
+    const ok = await confirm({
       title: t("confirmLeaveGroup") || "Leave Group",
       content: isActiveGroup
         ? t("leaveActiveGroupWarning") ||
           "This group is currently active. Leaving will remove you from all ongoing activities. Are you sure you want to leave?"
-        : t("confirmLeaveGroupMessage") ||
-          `Are you sure you want to leave this group?`,
+        : t("confirmLeaveGroupMessage") || `Are you sure you want to leave this group?`,
       okText: t("leave") || "Leave",
       cancelText: t("cancel") || "Cancel",
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        // Check if group is active before attempting to leave
-        if (isActiveGroup) {
-          notification.info({
-            message: t("cannotLeaveActiveGroup") || "Cannot leave active group",
-            description:
-              t("cannotLeaveActiveGroupDesc") ||
-              "You cannot leave a group that is currently active. Please wait until the group status changes or contact your mentor.",
-            duration: 5,
-          });
-          return;
-        }
-
-        try {
-          await groupApi.leave(groupId);
-          notification.success({
-            message: t("leaveGroupSuccess") || "Successfully left the group",
-          });
-          await fetchMyGroups();
-        } catch (error) {
-          // Check if error is 409 Conflict (need to transfer leadership)
-          if (error?.status === 409) {
-            notification.info({
-              message: t("cannotLeaveAsLeader") || "Cannot leave as leader",
-              description:
-                t("transferLeadershipFirst") ||
-                "You must transfer leadership to another member before leaving the group. Please assign a new leader first.",
-              duration: 6,
-            });
-          } else {
-            notification.info({
-              message: t("error") || "Error",
-              description:
-                getErrorMessage(error) ||
-                t("failedToLeaveGroup") ||
-                "Failed to leave group.",
-              duration: 4,
-            });
-          }
-        }
-      },
+      danger: true,
     });
+    if (!ok) return;
+
+    // Nhóm đang hoạt động thì không được rời.
+    if (isActiveGroup) {
+      notify.info(
+        t("cannotLeaveActiveGroup") || "Cannot leave active group",
+        t("cannotLeaveActiveGroupDesc") ||
+          "You cannot leave a group that is currently active. Please wait until the group status changes or contact your mentor.",
+        { duration: 5000 },
+      );
+      return;
+    }
+
+    try {
+      await groupApi.leave(groupId);
+      notify.success(t("leaveGroupSuccess") || "Successfully left the group");
+      await fetchMyGroups();
+    } catch (error) {
+      // 409: trưởng nhóm phải chuyển quyền trước khi rời nhóm.
+      if (error?.status === 409) {
+        notify.info(
+          t("cannotLeaveAsLeader") || "Cannot leave as leader",
+          t("transferLeadershipFirst") ||
+            "You must transfer leadership to another member before leaving the group. Please assign a new leader first.",
+          { duration: 6000 },
+        );
+      } else {
+        notify.info(t("error") || "Error", getErrorMessage(error) || t("failedToLeaveGroup") || "Failed to leave group.", { duration: 4000 });
+      }
+    }
   };
 
   const handleApprove = async (groupId, request) => {
@@ -267,13 +248,9 @@ export const useMyGroups = (t, navigate) => {
         );
         return clone;
       });
-      notification.success({
-        message: t("approve") || "Approved",
-      });
+      notify.success(t("approve") || "Approved");
     } catch {
-          notification.info({
-            message: t("approveFailed") || "Approve failed",
-          });
+          notify.info(t("approveFailed") || "Approve failed");
     }
   };
 
@@ -291,13 +268,9 @@ export const useMyGroups = (t, navigate) => {
         );
         return clone;
       });
-      notification.info({
-        message: t("reject") || "Rejected",
-      });
+      notify.info(t("reject") || "Rejected");
     } catch {
-      notification.info({
-        message: t("rejectFailed") || "Reject failed",
-      });
+      notify.info(t("rejectFailed") || "Reject failed");
     }
   };
 
@@ -314,13 +287,9 @@ export const useMyGroups = (t, navigate) => {
       setInvitations((prev) =>
         prev.filter((item) => item.id !== invitation.id)
       );
-      notification.success({
-        message: t("accept") || "Accepted",
-      });
+      notify.success(t("accept") || "Accepted");
     } catch {
-      notification.info({
-        message: t("approveFailed") || "Approve failed",
-      });
+      notify.info(t("approveFailed") || "Approve failed");
     } finally {
       setAcceptingInvitationId(null);
     }
@@ -338,13 +307,9 @@ export const useMyGroups = (t, navigate) => {
       setInvitations((prev) =>
         prev.filter((item) => item.id !== invitation.id)
       );
-      notification.info({
-        message: t("reject") || "Rejected",
-      });
+      notify.info(t("reject") || "Rejected");
     } catch {
-      notification.info({
-        message: t("rejectFailed") || "Reject failed",
-      });
+      notify.info(t("rejectFailed") || "Reject failed");
     } finally {
       setRejectingInvitationId(null);
     }
@@ -358,9 +323,7 @@ export const useMyGroups = (t, navigate) => {
       const data = Array.isArray(res?.data) ? res.data : [];
       setMajors(data);
     } catch {
-      notification.info({
-        message: t("error") || "Failed to load majors.",
-      });
+      notify.info(t("error") || "Failed to load majors.");
     } finally {
       setMajorsLoading(false);
     }

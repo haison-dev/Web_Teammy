@@ -4,7 +4,7 @@ import {
   findColumnOfTask,
   moveTaskAcrossColumns,
 } from "@/features/workspace/utils/kanbanUtils";
-import { notification } from "antd";
+import { notify } from "@/shared/feedback/feedbackStore";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { boardApi } from "@/features/workspace/api/boardApi";
@@ -591,10 +591,7 @@ export function useKanbanBoard(groupId, options = {}) {
       await boardApi.createColumn(groupId, payload);
       fetchBoard({ showLoading: false });
     } catch (error) {
-      notification.error({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(error, t("pleaseTryAgain") || "Please try again."),
-      });
+      notify.error(t("actionFailed") || "Action failed", getErrorMessage(error, t("pleaseTryAgain") || "Please try again."));
     }
   };
 
@@ -602,16 +599,10 @@ export function useKanbanBoard(groupId, options = {}) {
     if (!groupId || !columnId || isGroupClosed()) return;
     try {
       await boardApi.removeColumn(groupId, columnId);
-      notification.success({
-        message: t("columnDeletedSuccess") || "Column deleted successfully",
-        duration: 2,
-      });
+      notify.success(t("columnDeletedSuccess") || "Column deleted successfully", undefined, { duration: 2000 });
       fetchBoard({ showLoading: false });
     } catch (error) {
-      notification.error({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(error, t("pleaseTryAgain") || "Please try again."),
-      });
+      notify.error(t("actionFailed") || "Action failed", getErrorMessage(error, t("pleaseTryAgain") || "Please try again."));
     }
   };
 
@@ -960,10 +951,7 @@ export function useKanbanBoard(groupId, options = {}) {
     });
     try {
       await boardApi.removeTask(groupId, taskId);
-      notification.success({
-        message: t("taskDeletedSuccess") || "Task deleted successfully",
-        duration: 2,
-      });
+      notify.success(t("taskDeletedSuccess") || "Task deleted successfully", undefined, { duration: 2000 });
     } catch (error) {
       notifyError(error);
 
