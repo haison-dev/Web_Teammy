@@ -28,7 +28,7 @@
 - [ ] 6 cảnh báo `exhaustive-deps` còn lại (chủ yếu trong `useKanbanBoard`, `useMyGroups`): rà từng chỗ, sửa dependency
       có thể đổi hành vi.
 - [ ] `useMyGroups.js` còn `console.error`; chuyển sang `logger`.
-- [ ] File lớn: `useKanbanBoard.js` (khoảng 1.100 dòng), `translations.js` (khoảng 2.900 dòng, nên tách theo feature).
+- [ ] File lớn: `useKanbanBoard.js` (khoảng 1.100 dòng).
 - [ ] Nhiều hook vẫn tự gọi `xxxApi` và quản lý loading; chuyển dần sang `useApiQuery`.
 - [ ] Ảnh trong `src/shared/assets` hiện không còn file nào dùng (kể cả `banner.png` của trang chủ cũ): giữ cho thiết kế
       mới hoặc xóa.

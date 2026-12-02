@@ -26,7 +26,7 @@ src/
     components/           # component riêng của feature (chỉ hiển thị)
     pages/                # màn hình, hậu tố Page
     utils/                # xxxUtils.js
-  shared/                 # api, components, hooks, i18n, realtime, stores, utils, config, constants
+  shared/                 # api, components, hooks, realtime, stores, utils, config, constants
 ```
 
 Chỉ tạo thư mục con khi có file bên trong.
@@ -92,7 +92,7 @@ Hành động riêng của module đặt tên theo động từ nghiệp vụ (`
   `form.bind("tên")`, lỗi đọc ở `form.errors`, gửi bằng `await form.validateFields()`. Lỗi từ backend gắn vào ô bằng
   `form.setErrors({ tên: "..." })`. Ngày trong form dạng chuỗi `"YYYY-MM-DD"` (khớp `<input type="date">`).
 - Import Excel: `useExcelImport` trả `inputProps` để gắn vào `<input type="file">`.
-- Chuỗi hiển thị lấy qua `useTranslation`, khai báo trong `shared/i18n/translations.js`, thêm đủ cả hai ngôn ngữ.
+- Toàn bộ giao diện chỉ dùng tiếng Việt, viết chuỗi trực tiếp trong code. Không dùng i18n hay hook dịch (đã bỏ `useTranslation`, `translations.js`, `languageStore`).
 
 ## 9. Comment
 
@@ -112,7 +112,7 @@ Viết bằng tiếng Việt, ngắn, giải thích **vì sao** thay vì lặp l
 
 ## 10. Thứ tự thêm tính năng mới
 
-`api` → `utils` → `store` (nếu cần) → `hooks` → `components` → `pages` → route (`app/router/routes.jsx`)
+và menu (`app/layouts/roleMenus.jsx`).
 và menu (`app/layouts/roleMenus.jsx`) → bản dịch (`shared/i18n/translations.js`).
 
 ## 11. Kiểm tra trước khi commit
