@@ -17,4 +17,8 @@ public sealed class InvitationNotifier(IHubContext<GroupChatHub> hubContext) : I
     public Task NotifyGroupPendingAsync(Guid groupId, CancellationToken ct)
         => hubContext.Clients.Group(GroupChatHub.GetGroupName(groupId))
             .SendAsync("PendingUpdated", new { groupId }, cancellationToken: ct);
+
+    public Task NotifyApplicationReceivedAsync(Guid leaderUserId, Guid groupId, string? groupName, ApplicationRealtimeDto application, CancellationToken ct)
+        => hubContext.Clients.User(leaderUserId.ToString())
+            .SendAsync("PendingUpdated", new { groupId, groupName, candidates = new[] { application } }, cancellationToken: ct);
 }
