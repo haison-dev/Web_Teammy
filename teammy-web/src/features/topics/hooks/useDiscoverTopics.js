@@ -181,7 +181,7 @@ export const useDiscoverTopics = () => {
         return;
       }
       const groupId = myGroups[0].id || myGroups[0].groupId;
-      await groupApi.assignTopic(groupId, topic.topicId);
+      // Đề tài chỉ được gắn vào nhóm khi mentor chấp nhận lời mời (backend), nên ở đây chỉ gửi lời mời.
       const mentor = (topic.mentorsRaw || [])[0];
       if (!mentor) {
         notify.info("Không tìm thấy mentor", "Chủ đề này không có mentor được gán");

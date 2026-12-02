@@ -1,121 +1,111 @@
-import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
+﻿import { Link } from "react-router-dom";
+import { BookOpen, GraduationCap, Megaphone, ShieldCheck, UserPlus } from "lucide-react";
+import JourneyTrack from "@/features/groups/components/JourneyTrack";
+import { getGroupJourney } from "@/features/groups/utils/groupJourney";
+import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
+import { useGuide } from "@/shared/hooks/useGuide";
+import { GUIDES } from "@/shared/constants/guides";
 
-// Các bước tiếp theo sau khi tạo nhóm (chỉ trưởng nhóm, nhóm chưa kích hoạt).
-// Thứ tự theo quy trình: đủ thành viên → có đề tài → mentor nhận hướng dẫn → xác nhận nhóm.
-
-const LINK = "btn-outline px-3.5 py-1.5 text-sm";
-const PRIMARY = "btn-primary px-3.5 py-1.5 text-sm";
+// Lộ trình của nhóm chưa kích hoạt (chỉ trưởng nhóm): thanh lộ trình và các việc còn lại, mỗi việc có nút làm ngay.
+// Điều kiện xác nhận khớp backend: đủ thành viên, có đề tài, mentor đã nhận.
 
 export default function GroupChecklist({ page, memberCount, onInvite }) {
   const { group } = page;
+  const guide = useGuide();
   const hasTopic = Boolean(group.topicId);
   const hasMentor = group.mentors.length > 0;
   const isFull = memberCount >= group.maxMembers;
+  const journey = getGroupJourney({ status: group.status, members: memberCount, maxMembers: group.maxMembers, hasTopic, hasMentor });
+  const mentorName = hasMentor ? group.mentors[0].displayName || group.mentors[0].name || group.mentors[0].email : "";
 
-  const steps = [
+  const tasks = [
     {
+      key: "members",
+      Icon: UserPlus,
       title: "Mời đủ thành viên",
       text: `Nhóm đang có ${memberCount}/${group.maxMembers} người. Mời bạn bè qua email.`,
       done: isFull,
       action: (
-        <button type="button" onClick={onInvite} className={PRIMARY}>
+        <button type="button" onClick={onInvite} className="btn-primary px-4 py-2 text-sm">
           Mời thành viên
         </button>
       ),
     },
     {
+      key: "post",
+      Icon: Megaphone,
       title: "Tuyển thêm trên diễn đàn",
-      text: "Đăng bài tuyển để sinh viên phù hợp ứng tuyển vào nhóm.",
+      text: "Không bắt buộc. Đăng bài tuyển để sinh viên phù hợp ứng tuyển vào nhóm.",
       done: isFull,
-      optional: true,
       action: (
-        <Link to="/forum" className={LINK}>
+        <Link to="/forum" className="btn-outline px-4 py-2 text-sm">
           Đăng bài tuyển
         </Link>
       ),
     },
     {
+      key: "topic",
+      Icon: BookOpen,
       title: "Chọn đề tài",
-      text: hasTopic ? `Đề tài: ${group.topicName}` : "Chọn đề tài trong kho đề tài của học kỳ và gửi lời mời mentor.",
+      text: hasTopic ? `Đề tài: ${group.topicName}` : "Chọn đề tài trong kho của học kỳ; lời mời sẽ gửi tới mentor phụ trách.",
       done: hasTopic,
       action: (
-        <Link to="/discover" className={LINK}>
+        <Link to="/discover" className="btn-outline px-4 py-2 text-sm">
           Xem đề tài
         </Link>
       ),
     },
     {
+      key: "mentor",
+      Icon: GraduationCap,
       title: "Mentor nhận hướng dẫn",
-      text: hasMentor ? `Mentor: ${group.mentors[0].displayName || group.mentors[0].name || group.mentors[0].email}` : "Chờ mentor của đề tài chấp nhận lời mời.",
+      text: hasMentor ? `Mentor: ${mentorName}` : "Chờ mentor của đề tài chấp nhận lời mời.",
       done: hasMentor,
     },
     {
+      key: "confirm",
+      Icon: ShieldCheck,
       title: "Xác nhận nhóm",
-      text: "Khóa nhóm cho học kỳ khi đã có đề tài và mentor. Sau bước này nhóm bắt đầu làm đồ án.",
+      text: "Khóa nhóm cho học kỳ khi đủ thành viên, có đề tài và mentor. Sau bước này không đổi thành viên được nữa.",
       done: false,
       action: page.activation.canActivateGroup && (
-        <button type="button" disabled={!hasTopic || !hasMentor} onClick={page.activation.handleActivateGroup} className={PRIMARY}>
+        <button type="button" disabled={!hasTopic || !hasMentor || !isFull} onClick={page.activation.handleActivateGroup} className="btn-primary px-4 py-2 text-sm">
           Xác nhận nhóm
         </button>
       ),
     },
   ];
-
-  const doneCount = steps.filter((s) => s.done && !s.optional).length;
-  const required = steps.filter((s) => !s.optional).length;
-  // Bước hiện tại: bước bắt buộc đầu tiên chưa xong.
-  const currentIndex = steps.findIndex((s) => !s.done && !s.optional);
+  const remaining = tasks.filter((t) => !t.done);
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+    <section className="card-raised p-6 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-slate-900 dark:text-slate-100">Bắt đầu với nhóm của bạn</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Hoàn thành {doneCount}/{required} bước để nhóm sẵn sàng làm đồ án.
-          </p>
+          <h2 className="font-display text-lg font-bold text-ink">Lộ trình của nhóm</h2>
+          <p className="mt-0.5 text-sm text-ink-soft">Hoàn thành các bước để nhóm được xác nhận và bắt đầu làm đồ án.</p>
         </div>
-        <div className="h-2 w-40 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(doneCount / required) * 100}%` }} />
-        </div>
+        <GuideButton guide={guide} />
+      </div>
+      <GuidePanel guide={guide} content={GUIDES.groupJourney} className={guide.open ? "mt-4" : ""} />
+
+      <div className="mt-6 rounded-3xl bg-sunken px-3 pb-4 pt-5">
+        <JourneyTrack journey={journey} />
       </div>
 
-      <ol>
-        {steps.map((step, i) => {
-          const current = i === currentIndex;
-          return (
-            <li key={step.title} className={`flex gap-4 px-6 py-4 ${current ? "bg-stone-50 dark:bg-slate-950/50" : ""}`}>
-              {/* Cột số thứ tự + đường nối */}
-              <div className="flex flex-col items-center">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold ${
-                    step.done
-                      ? "border-emerald-500 bg-emerald-500 text-white"
-                      : current
-                        ? "border-slate-900 text-slate-900 dark:border-white dark:text-white"
-                        : "border-slate-300 text-slate-400 dark:border-slate-700 dark:text-slate-500"
-                  }`}
-                >
-                  {step.done ? <Check size={16} strokeWidth={3} /> : i + 1}
-                </span>
-                {i < steps.length - 1 && <span className="mt-1 w-px flex-1 bg-slate-200 dark:bg-slate-800" />}
-              </div>
-
-              <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3 pb-1">
-                <div className="min-w-0">
-                  <p className={`font-medium ${step.done ? "text-slate-400 line-through dark:text-slate-500" : "text-slate-900 dark:text-slate-100"}`}>
-                    {step.title}
-                    {step.optional && <span className="ml-2 text-xs font-normal text-slate-400">(không bắt buộc)</span>}
-                  </p>
-                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{step.text}</p>
-                </div>
-                {!step.done && step.action && <div className="shrink-0">{step.action}</div>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <ul className="mt-5 divide-y divide-line">
+        {remaining.map((task) => (
+          <li key={task.key} className="flex flex-wrap items-center gap-4 py-4">
+            <span className="icon-tile h-10 w-10 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+              <task.Icon size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink">{task.title}</p>
+              <p className="text-sm leading-6 text-ink-soft">{task.text}</p>
+            </div>
+            {task.action && <div className="shrink-0">{task.action}</div>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
