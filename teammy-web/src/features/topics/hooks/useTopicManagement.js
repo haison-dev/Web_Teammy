@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { toList } from "@/shared/utils/collection";
@@ -31,7 +30,6 @@ const toTopicRow = (topic, idx, groupList) => {
  * xem chi tiết, thêm/sửa (dùng useTopicForm), xóa đề tài chưa có nhóm, chuyển tới trang import.
  */
 export const useTopicManagement = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const [filters, setFilters] = useState({ status: ALL_STATUS, search: "" });
   const [topics, setTopics] = useState([]);
@@ -50,7 +48,7 @@ export const useTopicManagement = () => {
       const groupList = Array.isArray(groupRes?.data) ? groupRes.data : [];
       setTopics(list.map((topic, idx) => toTopicRow(topic, idx, groupList)));
     } catch {
-      notify.error(t("failedLoadTopics") || "Failed to load topics");
+      notify.error("Không thể tải chủ đề");
     } finally {
       setLoading(false);
     }
@@ -74,25 +72,25 @@ export const useTopicManagement = () => {
   const remove = async (record) => {
     if (record.hasGroup) {
       notify.info(
-        t("cannotDeleteTopic") || "Cannot Delete Topic",
-        t("topicAlreadyAssigned") || `This topic has been assigned to group "${record.groupName}" and cannot be deleted.`,
+        "Không thể xóa chủ đề",
+        `Chủ đề đã được gán cho nhóm "${record.groupName}" nên không thể xóa.`,
       );
       return;
     }
     const ok = await confirm({
-      title: t("confirmDelete") || "Delete Topic",
-      content: `${t("confirmDeleteTopic") || "Are you sure you want to delete"} "${record.topicName}"?`,
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác nhận xóa",
+      content: `${"Bạn có chắc chắn muốn xóa"} "${record.topicName}"?`,
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await topicApi.remove(record.key);
-      notify.success(t("topicDeleted") || "Topic deleted successfully");
+      notify.success("Xóa chủ đề thành công");
       fetchTopics();
     } catch {
-      notify.error(t("failedDeleteTopic") || "Failed to delete topic");
+      notify.error("Không thể xóa chủ đề");
     }
   };
 

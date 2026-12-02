@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { skillApi } from "@/features/catalog/api/skillApi";
 import { userApi } from "@/features/users/api/userApi";
@@ -26,7 +25,6 @@ const EMPTY = { groupId: "", title: "", description: "", position_needed: [], ex
  * required_skills (mảng token, tối thiểu 3). Kỹ năng và vị trí gợi ý lấy theo chuyên ngành của nhóm.
  */
 export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: majorNameProp, onClose, onSaved }) => {
-  const { t } = useTranslation();
   const isEdit = Boolean(post);
   const [groupName, setGroupName] = useState("");
   const [majorName, setMajorName] = useState(majorNameProp || "");
@@ -39,20 +37,20 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
   const form = useFormState({
     initialValues: { ...EMPTY, groupId: defaultGroupId || "" },
     rules: {
-      title: [{ required: true, message: t("pleaseEnterTitle") || "Please enter title" }],
-      description: [{ required: true, message: t("pleaseEnterDescription") || "Please enter description" }],
-      position_needed: [{ required: true, message: t("pleaseEnterPosition") || "Please select the position needed" }],
+      title: [{ required: true, message: "Vui lòng nhập tiêu đề" }],
+      description: [{ required: true, message: "Vui lòng nhập mô tả" }],
+      position_needed: [{ required: true, message: "Vui lòng nhập vị trí cần tuyển" }],
       expiresAt: [
-        { required: true, message: t("pleaseSelectDeadline") || "Please select deadline" },
+        { required: true, message: "Vui lòng chọn hạn chót" },
         {
           validator: (value) =>
-            value && !dayjs(value).isAfter(dayjs().endOf("day")) ? t("deadlineMustBeFuture") || "Expires date must be after now!" : undefined,
+            value && !dayjs(value).isAfter(dayjs().endOf("day")) ? "Ngày hết hạn phải lớn hơn ngày hiện tại!" : undefined,
         },
       ],
       required_skills: [
         {
           validator: (value) =>
-            !value || value.length < MIN_REQUIRED_SKILLS ? t("pleaseSelectAtLeast3Skills") || "Please select at least 3 skills" : undefined,
+            !value || value.length < MIN_REQUIRED_SKILLS ? "Vui lòng chọn ít nhất 3 kỹ năng" : undefined,
         },
       ],
     },
@@ -142,10 +140,10 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
       const expires = dayjs(values.expiresAt).toISOString();
       if (isEdit) {
         await recruitmentPostApi.update(post.id, { ...body, expires_at: expires });
-        notify.success(t("updateRecruitPostSuccess") || "Recruitment post updated");
+        notify.success("Đã cập nhật bài đăng tuyển thành viên");
       } else {
         await recruitmentPostApi.create({ ...body, groupId: values.groupId, expiresAt: expires });
-        notify.success(t("createRecruitPostSuccess") || "Recruitment post created");
+        notify.success("Đã tạo bài đăng tuyển thành viên");
       }
       form.resetFields({ ...EMPTY, groupId: defaultGroupId || "" });
       onClose?.();

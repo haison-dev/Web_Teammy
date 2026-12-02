@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { authApi } from "@/features/auth/api/authApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -12,15 +11,14 @@ import logger from "@/shared/utils/logger";
  * Khi tạo: tên và kỹ năng lấy từ hồ sơ hiện tại (chỉ đọc), kỹ năng gửi kèm dạng CSV.
  */
 export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, onSaved }) => {
-  const { t } = useTranslation();
   const isEdit = Boolean(post);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profile, setProfile] = useState({ name: currentUserName, skills: [] });
   const form = useFormState({
     initialValues: { title: "", description: "" },
     rules: {
-      title: [{ required: true, message: t("pleaseEnterTitle") || "Please enter title" }],
-      description: [{ required: true, message: t("pleaseEnterDescription") || "Please enter description" }],
+      title: [{ required: true, message: "Vui lòng nhập tiêu đề" }],
+      description: [{ required: true, message: "Vui lòng nhập mô tả" }],
     },
   });
 
@@ -46,11 +44,11 @@ export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, 
       const { title, description } = await form.validateFields();
       if (isEdit) {
         await profilePostApi.update(post.id, { title, description });
-        notify.success(t("updateProfilePostSuccess") || "Profile post updated");
+        notify.success("Đã cập nhật bài đăng hồ sơ");
       } else {
         const skills = Array.isArray(profile.skills) ? profile.skills.join(",") : String(profile.skills || "");
         await profilePostApi.create({ title, description, skills });
-        notify.success(t("createProfilePostSuccess") || "Profile post created");
+        notify.success("Đã tạo bài đăng hồ sơ");
       }
       form.resetFields({ title: "", description: "" });
       onClose?.();
@@ -58,8 +56,8 @@ export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, 
     } catch (error) {
       if (isValidationError(error)) return;
       notify.error(
-        isEdit ? t("updateProfilePostFailed") || "Failed to update profile post" : t("createProfilePostFailed") || "Failed to create profile post",
-        getErrorMessage(error) || t("pleaseTryAgain") || "Please try again",
+        isEdit ? "Cập nhật bài đăng hồ sơ thất bại" : "Tạo bài đăng hồ sơ thất bại",
+        getErrorMessage(error) || "Vui lòng thử lại.",
       );
     } finally {
       setIsSubmitting(false);
@@ -81,7 +79,6 @@ export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, 
  * Backend nhận một trường message dạng "<vị trí> - <mô tả>".
  */
 export const useApplyForm = ({ open, post, onSubmit }) => {
-  const { t } = useTranslation();
   const [position, setPosition] = useState("");
   const [description, setDescription] = useState("");
 
@@ -103,7 +100,7 @@ export const useApplyForm = ({ open, post, onSubmit }) => {
 
   const submit = () => {
     if (!position || !description) {
-      notify.error(t("pleaseFillAllFields") || "Please fill all fields");
+      notify.error("Vui lòng điền tất cả các trường");
       return;
     }
     onSubmit?.({ message: `${position} - ${description}` }, { position, description });

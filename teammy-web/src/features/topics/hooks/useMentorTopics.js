@@ -1,5 +1,4 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { majorApi } from "@/features/catalog/api/majorApi";
@@ -52,7 +51,6 @@ const mapTopic = (topic) => ({
  * Danh sách lựa chọn bộ lọc lấy từ API; nếu API lỗi thì suy ra từ chính các đề tài.
  */
 export const useMentorTopics = () => {
-  const { t } = useTranslation();
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filters, setFilters] = useState({ search: "", semesterId: "all", majorId: "all", status: "all" });
@@ -61,7 +59,7 @@ export const useMentorTopics = () => {
   const [filtersLoading, setFiltersLoading] = useState(false);
   const [detail, setDetail] = useState(CLOSED_DETAIL);
 
-  const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || t("updating") || "Updating", [t]);
+  const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || "Đang cập nhật", []);
 
   useEffect(() => {
     setLoading(true);

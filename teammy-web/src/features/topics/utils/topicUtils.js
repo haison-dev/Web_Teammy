@@ -58,7 +58,21 @@ export const openFileLink = (url, fileName) => {
 };
 
 /** Nhãn trạng thái đề tài: "open" → Open, còn lại → Closed. */
-export const getStatusLabel = (status, t) =>
+export const getStatusLabel = (status) =>
   String(status || "").toLowerCase() === "open"
-    ? (typeof t === "function" && t("open")) || "Open"
-    : (typeof t === "function" && t("closed")) || "Closed";
+    ? "Mở"
+    : "Đóng";
+
+const MAJOR_TONES = [
+  "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200",
+  "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200",
+];
+
+/** Màu nhãn chuyên ngành, cố định theo vị trí của chuyên ngành trong danh sách. */
+export const majorTone = (majors, majorId) => {
+  const index = majors.findIndex((m) => m.majorId === majorId);
+  return MAJOR_TONES[(index < 0 ? 0 : index) % MAJOR_TONES.length];
+};

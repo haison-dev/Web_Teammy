@@ -1,10 +1,10 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { useRealtimeEvent } from "@/shared/realtime/useRealtime";
 import { toList } from "@/shared/utils/collection";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -43,17 +43,41 @@ const buildSearchText = (item) =>
     .map((s) => String(s).toLowerCase())
     .join(" ");
 
+/** Chuyên ngành của bài: bài tuyển lấy theo nhóm, bài cá nhân lấy theo người đăng. */
+export const getPostMajorId = (item) =>
+  item?.majorId || item?.major?.majorId || item?.group?.majorId || item?.group?.major?.majorId || item?.user?.majorId || "";
+
+/** Tách danh sách kỹ năng của bài (mảng, CSV hoặc chuỗi JSON) thành mảng chữ thường. */
+const postSkills = (item) => {
+  const raw = item?.type === "group_hiring" ? item?.required_skills ?? item?.requiredSkills : item?.skills;
+  if (Array.isArray(raw)) return raw.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
+  const str = String(raw || "").trim();
+  if (str.startsWith("[")) {
+    try {
+      return JSON.parse(str).map((s) => String(s).trim().toLowerCase()).filter(Boolean);
+    } catch {
+      // Không phải JSON thì xử lý như CSV.
+    }
+  }
+  return str.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+};
+
+const isOpenPost = (item) => {
+  const status = String(item?.status || "").toLowerCase();
+  return status !== "closed" && status !== "expired";
+};
+
 const resolveUserId = (userObj = {}) =>
   userObj.userId || userObj.id || userObj.user?.userId || userObj.user?.id || userObj.accountId || userObj.ownerId || "";
 
 /**
  * Diễn đàn (sinh viên): bài tuyển của nhóm và bài giới thiệu cá nhân, tìm kiếm (có từ khóa thì tìm theo kỹ năng
- * trên server), phân trang, ứng tuyển vào nhóm, mời cá nhân vào nhóm, thêm/sửa/xóa bài của mình.
+ * trên server), lọc theo chuyên ngành (majorFilter, "" là tất cả), phân trang, ứng tuyển vào nhóm, mời cá nhân vào nhóm,
+ * thêm/sửa/xóa bài của mình. majorCounts và trendingSkills tính trên các bài đang mở của tab hiện tại.
  * Trạng thái ứng tuyển cập nhật realtime qua InvitationCreated / InvitationStatusChanged.
  */
 export const useForum = () => {
   const userInfo = useAuthStore((state) => state.userInfo);
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const majorId = userInfo?.majorId;
 
@@ -65,6 +89,8 @@ export const useForum = () => {
   const [modal, setModal] = useState(null); // "createRecruitment" | "createProfile" | "editRecruitment" | "editProfile"
   const [editingPost, setEditingPost] = useState(null);
   const [query, setQuery] = useState("");
+  const [majorFilter, setMajorFilter] = useState("");
+  const { majors } = useMajors({ enabled: true });
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [postsData, setPostsData] = useState([]);
   const [allPostsData, setAllPostsData] = useState([]);
@@ -143,13 +169,13 @@ export const useForum = () => {
         ]);
       } catch {
         if (showError && shouldUpdate()) {
-          notify.error(t("error") || "Error", t("failedToFetchPosts") || "Failed to fetch posts", { duration: 3000 });
+          notify.error("Lỗi", "Không tải được danh sách bài đăng", { duration: 3000 });
         }
       } finally {
         if (setLoading && shouldUpdate()) setIsLoadingPosts(false);
       }
     },
-    [t],
+    [],
   );
 
   // Không có từ khóa: tải toàn bộ và lọc phía client.
@@ -171,7 +197,7 @@ export const useForum = () => {
     (async () => {
       try {
         if (mounted) setIsLoadingPosts(true);
-        const params = { skills: normalizeSkills(q), majorId: majorId ?? undefined };
+        const params = { skills: normalizeSkills(q), majorId: majorFilter || undefined };
         const res = activeTab === "groups" ? await recruitmentPostApi.list(params) : await profilePostApi.list(params);
         if (!mounted) return;
         setPostsData(toList(res?.data).filter((x) => x?.type === TYPE_BY_TAB[activeTab]));
@@ -189,7 +215,7 @@ export const useForum = () => {
     return () => {
       mounted = false;
     };
-  }, [debouncedQuery, activeTab, majorId]);
+  }, [debouncedQuery, activeTab, majorFilter]);
 
   // Đổi tab khi không tìm trên server: lọc lại từ danh sách đã tải.
   useEffect(() => {
@@ -199,18 +225,51 @@ export const useForum = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedQuery, activeTab]);
+  }, [debouncedQuery, activeTab, majorFilter]);
 
   const reload = useCallback(() => loadAllPosts({ showError: true, setLoading: false }), [loadAllPosts]);
 
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     return postsData.filter((item) => {
-      const status = String(item?.status || "").toLowerCase();
-      if (status === "closed" || status === "expired") return false;
+      if (!isOpenPost(item)) return false;
+      if (majorFilter && getPostMajorId(item) !== majorFilter) return false;
       return useServerSearch || !q || buildSearchText(item).includes(q);
     });
-  }, [postsData, debouncedQuery, useServerSearch]);
+  }, [postsData, debouncedQuery, useServerSearch, majorFilter]);
+
+  // Bài đang mở của tab hiện tại (chưa lọc chuyên ngành, chưa tìm kiếm): dùng cho bộ đếm và kỹ năng nổi bật.
+  const tabPosts = useMemo(
+    () => allPostsData.filter((x) => x?.type === TYPE_BY_TAB[activeTab] && isOpenPost(x)),
+    [allPostsData, activeTab],
+  );
+
+  /** Số bài theo chuyên ngành: { [majorId]: số bài }, all = tổng. */
+  const majorCounts = useMemo(
+    () =>
+      tabPosts.reduce(
+        (acc, item) => {
+          const id = getPostMajorId(item);
+          if (id) acc[id] = (acc[id] || 0) + 1;
+          acc.all += 1;
+          return acc;
+        },
+        { all: 0 },
+      ),
+    [tabPosts],
+  );
+
+  /** 10 kỹ năng được nhắc nhiều nhất (theo chuyên ngành đang lọc): [{ skill, count }]. */
+  const trendingSkills = useMemo(() => {
+    const counts = new Map();
+    tabPosts
+      .filter((item) => !majorFilter || getPostMajorId(item) === majorFilter)
+      .forEach((item) => postSkills(item).forEach((skill) => counts.set(skill, (counts.get(skill) || 0) + 1)));
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([skill, count]) => ({ skill, count }));
+  }, [tabPosts, majorFilter]);
 
   const openCounts = useMemo(
     () =>
@@ -246,10 +305,10 @@ export const useForum = () => {
         myApplicationId: res?.data?.id || item?.myApplicationId || null,
         applicationsCount: (item.applicationsCount || 0) + 1,
       }));
-      notify.success(t("inviteRequestSent") || "Invite request sent!");
+      notify.success("Đã gửi yêu cầu tham gia nhóm!");
       setDetailOpen(false);
     } catch {
-      notify.error(t("failedToSendInviteRequest") || "Failed to send invite request.");
+      notify.error("Gửi lời mời thất bại.");
     } finally {
       setApplyLoadingId(null);
       setApplyPost(null);
@@ -260,27 +319,27 @@ export const useForum = () => {
     try {
       await profilePostApi.invite(postId);
       updatePostEverywhere(postId, (item) => ({ ...item, hasApplied: true, myApplicationStatus: "pending" }));
-      notify.success(t("userInvitedToGroup") || "User invited to the group successfully!");
+      notify.success("Người dùng đã được mời tham gia nhóm thành công!");
     } catch (error) {
-      notify.error(getErrorMessage(error, t("failedToInviteUser") || "Failed to invite user."));
+      notify.error(getErrorMessage(error, "Không thể mời người dùng."));
     }
   };
 
   const removePost = async (remove, postId) => {
     const ok = await confirm({
-      title: t("confirmDeletePostTitle") || "Delete this post?",
-      content: t("confirmDeletePost") || "Are you sure you want to delete this post?",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác Nhận Xóa Bài Viết",
+      content: "Bạn có chắc chắn muốn xóa bài viết này không?",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await remove(postId);
-      notify.success(t("deletePostSuccess") || "Post deleted successfully");
+      notify.success("Xóa bài viết thành công.");
       reload();
     } catch (error) {
-      notify.error(t("deletePostFailed") || "Failed to delete post", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again");
+      notify.error("Xóa bài viết thất bại.", getErrorMessage(error) || "Vui lòng thử lại.");
     }
   };
 
@@ -295,6 +354,14 @@ export const useForum = () => {
     setActiveTab,
     query,
     setQuery,
+    /** Danh sách chuyên ngành để lọc: [{ majorId, majorName }]. */
+    majors,
+    majorFilter,
+    setMajorFilter,
+    majorCounts,
+    trendingSkills,
+    /** Chuyên ngành của người dùng hiện tại (gợi ý lọc nhanh). */
+    myMajorId: majorId || "",
     posts: filtered.slice((page - 1) * pageSize, page * pageSize),
     total: filtered.length,
     page,
