@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { userApi } from "@/features/users/api/userApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -13,15 +12,15 @@ const ROLES_WITH_MAJOR = ["Student", "Mentor", "Moderator"];
 const normalize = (value) => String(value || "").trim().toLowerCase();
 
 /** Lỗi 409 từ backend (trùng email hoặc mã sinh viên) được gắn vào đúng ô. Trả true nếu đã xử lý. */
-const applyConflictError = (error, form, t) => {
+const applyConflictError = (error, form) => {
   if (error?.status !== 409) return false;
   const message = getErrorMessage(error);
   if (message.startsWith("Email")) {
-    form.setErrors({ email: t("emailAlreadyExists") || "Email already exists." });
+    form.setErrors({ email: "Email đã tồn tại." });
     return true;
   }
   if (message.includes("StudentCode")) {
-    form.setErrors({ studentCode: t("studentCodeAlreadyExists") || "StudentCode already exists." });
+    form.setErrors({ studentCode: "Mã sinh viên đã tồn tại." });
     return true;
   }
   return false;
@@ -32,11 +31,11 @@ const onlyFor = (roles, rule) => ({
     roles.includes(values.role) && (value === undefined || value === null || value === "") ? rule.message : undefined,
 });
 
-const gpaRule = (t) => ({
+const gpaRule = () => ({
   validator: (value, values) => {
     if (values.role !== "Student" || value === "" || value == null) return undefined;
     const gpa = Number(value);
-    return Number.isNaN(gpa) || gpa < 0 || gpa > 10 ? t("gpaInvalid") || "GPA must be between 0 and 10" : undefined;
+    return Number.isNaN(gpa) || gpa < 0 || gpa > 10 ? "Điểm Trung Bình phải từ 0.0 đến 4.0" : undefined;
   },
 });
 
@@ -46,19 +45,18 @@ const gpaRule = (t) => ({
  * Gọi setRole khi đổi vai trò để xóa các trường không còn áp dụng.
  */
 export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers = [] }) => {
-  const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
   const { semesters, isLoading: semestersLoading } = useSemesters({ enabled: open });
   const form = useFormState({
-    initialValues: { name: "", email: "", role: "Student", status: t("Active") || "Active", majorId: undefined, semesterId: undefined, studentCode: "", gpa: "" },
+    initialValues: { name: "", email: "Student", status: "Hoạt Động", majorId: undefined, semesterId: undefined, studentCode: "" },
     rules: {
-      name: [{ required: true, message: t("pleaseEnterFullName") || "Please enter full name" }],
-      email: [{ required: true, type: "email", message: t("invalidEmail") || "Invalid email" }],
-      role: [{ required: true, message: t("selectARole") || "Select a role" }],
-      majorId: [onlyFor(ROLES_WITH_MAJOR, { message: t("selectMajor") || "Select a major" })],
-      semesterId: [onlyFor(["Student"], { message: t("pleaseSelectSemester") || "Please select semester" })],
-      studentCode: [onlyFor(["Student"], { message: t("pleaseEnterStudentCode") || "Please enter student code" })],
-      gpa: [onlyFor(["Student"], { message: t("pleaseEnterGPA") || "Please enter GPA" }), gpaRule(t)],
+      name: [{ required: true, message: "Vui lòng nhập họ tên" }],
+      email: [{ required: true, type: "email", message: "Email không hợp lệ" }],
+      role: [{ required: true, message: "Chọn vai trò" }],
+      majorId: [onlyFor(ROLES_WITH_MAJOR, { message: "Chọn chuyên ngành" })],
+      semesterId: [onlyFor(["Student"], { message: "Vui lòng chọn học kỳ" })],
+      studentCode: [onlyFor(["Student"], { message: "Vui lòng nhập mã sinh viên" })],
+      gpa: [onlyFor(["Student"], { message: "Vui lòng nhập Điểm Trung Bình" }), gpaRule()],
     },
   });
 
@@ -88,8 +86,8 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
       const duplicateStudentCode = isStudent && studentCode && existingUsers.some((u) => normalize(u.studentCode) === studentCode);
       if (duplicateEmail || duplicateStudentCode) {
         form.setErrors({
-          ...(duplicateEmail && { email: t("emailAlreadyExists") || "Email already exists." }),
-          ...(duplicateStudentCode && { studentCode: t("studentCodeAlreadyExists") || "StudentCode already exists." }),
+          ...(duplicateEmail && { email: "Email đã tồn tại." }),
+          ...(duplicateStudentCode && { studentCode: "Mã sinh viên đã tồn tại." }),
         });
         return;
       }
@@ -118,15 +116,15 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
         avatarUrl: created.avatarUrl || null,
         displayName: created.displayName || payload.displayName,
         majorId: created.majorId || payload.majorId || null,
-        isActive: typeof created.isActive === "boolean" ? created.isActive : values.status === (t("Active") || "Active"),
+        isActive: typeof created.isActive === "boolean" ? created.isActive : values.status === ("Hoạt Động"),
         raw: created,
       });
-      notify.success(t("addUserSuccess") || "User created successfully");
+      notify.success("Thêm người dùng thành công.");
       form.resetFields();
       onClose?.();
     } catch (error) {
-      if (isValidationError(error) || applyConflictError(error, form, t)) return;
-      notify.error(t("addUserFailed") || "Failed to create user", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again");
+      if (isValidationError(error) || applyConflictError(error, form)) return;
+      notify.error("Thêm người dùng thất bại.", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -142,31 +140,30 @@ const EDIT_FIELDS = ["displayName", "email", "role", "isActive", "majorId", "stu
  * studentCode, gpa, semesterId (ba trường cuối chỉ cho Student).
  */
 export const useUserEditForm = ({ open, onClose, user, onSave }) => {
-  const { t } = useTranslation();
   const { majors, isLoading: majorsLoading } = useMajors({ enabled: open });
   const { semesters, isLoading: semestersLoading } = useSemesters({ enabled: open });
   const [submitting, setSubmitting] = useState(false);
   const form = useFormState({
     initialValues: {},
     rules: {
-      displayName: [{ required: true, message: t("pleaseEnterDisplayName") || "Please enter display name" }],
+      displayName: [{ required: true, message: "Vui lòng nhập tên hiển thị" }],
       email: [
-        { required: true, message: t("pleaseEnterEmail") || "Please enter email" },
-        { type: "email", message: t("invalidEmail") || "Invalid email" },
+        { required: true, message: "Vui lòng nhập email" },
+        { type: "email", message: "Email không hợp lệ" },
       ],
-      role: [{ required: true, message: t("selectARole") || "Select a role" }],
-      majorId: [{ required: true, message: t("pleaseEnterMajor") || "Please enter major" }],
-      studentCode: [onlyFor(["Student"], { message: t("pleaseEnterStudentCode") || "Please enter student code" })],
+      role: [{ required: true, message: "Chọn vai trò" }],
+      majorId: [{ required: true, message: "Vui lòng nhập chuyên ngành" }],
+      studentCode: [onlyFor(["Student"], { message: "Vui lòng nhập mã sinh viên" })],
       gpa: [
-        onlyFor(["Student"], { message: t("pleaseEnterGPA") || "Please enter GPA" }),
+        onlyFor(["Student"], { message: "Vui lòng nhập Điểm Trung Bình" }),
         {
           validator: (value, values) =>
             values.role === "Student" && value !== "" && value != null && !/^[0-9](\.[0-9]{1,2})?$/.test(String(value))
-              ? t("gpaInvalid") || "GPA must be between 0 and 10"
+              ? "Điểm Trung Bình phải từ 0.0 đến 4.0"
               : undefined,
         },
       ],
-      semesterId: [onlyFor(["Student"], { message: t("pleaseSelectSemester") || "Please select semester" })],
+      semesterId: [onlyFor(["Student"], { message: "Vui lòng chọn học kỳ" })],
     },
   });
 
@@ -212,7 +209,7 @@ export const useUserEditForm = ({ open, onClose, user, onSave }) => {
       const body = Object.fromEntries(EDIT_FIELDS.map((field) => [field, values[field]]));
       if (body.gpa !== "" && body.gpa != null) body.gpa = Number(body.gpa);
       const payload = (await userApi.adminUpdate(user?.raw?.userId || user?.key || user?.id, body)).data;
-      notify.success(t("userUpdatedSuccess") || "User updated successfully");
+      notify.success("Đã cập nhật người dùng");
 
       const updated = {
         ...user,
@@ -234,8 +231,8 @@ export const useUserEditForm = ({ open, onClose, user, onSave }) => {
       onSave?.(updated);
       onClose?.();
     } catch (error) {
-      if (applyConflictError(error, form, t)) return;
-      notify.error(t("userUpdateFailed") || "Failed to update user", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again");
+      if (applyConflictError(error, form)) return;
+      notify.error("Cập nhật thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }

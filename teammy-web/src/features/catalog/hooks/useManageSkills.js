@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { majorApi } from "@/features/catalog/api/majorApi";
 import { skillApi } from "@/features/catalog/api/skillApi";
 import { moveNewItemsFirst, toList } from "@/shared/utils/collection";
@@ -18,7 +17,6 @@ const getSkillId = (skill) => String(skill?.token);
  * Form: { token, role, major (tên chuyên ngành), aliases: string[] }.
  */
 export const useManageSkills = () => {
-  const { t } = useTranslation();
   const [skillList, setSkillList] = useState([]);
   const [majorList, setMajorList] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +38,7 @@ export const useManageSkills = () => {
     [skillList],
   );
 
-  const required = { required: true, message: t("required") || "Required" };
+  const required = { required: true, message: "Bắt buộc" };
   const form = useFormState({
     initialValues: { token: "", role: "", major: undefined, aliases: [] },
     rules: {
@@ -54,7 +52,7 @@ export const useManageSkills = () => {
                 if (!value) return undefined;
                 const next = String(value).trim().toLowerCase();
                 return rows.some((s) => String(s.token).trim().toLowerCase() === next)
-                  ? t("tokenExists") || "Token already exists"
+                  ? "Bí kíp đã tồn tại"
                   : undefined;
               },
             },
@@ -70,7 +68,7 @@ export const useManageSkills = () => {
       setMajorList(putDefaultMajorFirst(list));
       return list;
     } catch {
-      notify.error(t("failedLoadMajors") || "Failed to load majors");
+      notify.error("Không thể tải chuyên ngành");
     }
     return [];
   };
@@ -80,7 +78,7 @@ export const useManageSkills = () => {
     try {
       setSkillList(toList((await skillApi.list(params)).data));
     } catch {
-      notify.error(t("failedLoadSkills") || "Failed to load skills");
+      notify.error("Tải kĩ năng thất bại");
     } finally {
       setLoading(false);
     }
@@ -142,18 +140,18 @@ export const useManageSkills = () => {
       if (editingSkill) {
         const payload = (await skillApi.update(editingSkill.token, body)).data;
         const updated = (Array.isArray(payload) ? payload[0] : payload) || { ...editingSkill, ...body };
-        notify.success(t("updated") || "Updated successfully");
+        notify.success("Backlog đã cập nhật");
         setSkillList((prev) => prev.map((s) => (s.token === editingSkill.token ? updated : s)));
       } else {
         const createBody = { token: values.token, ...body };
         const payload = (await skillApi.create(createBody)).data;
         const created = (Array.isArray(payload) ? payload[0] : payload) || createBody;
-        notify.success(t("created") || "Created successfully");
+        notify.success("Tạo lúc");
         setSkillList((prev) => [created, ...prev]);
       }
       setIsModalOpen(false);
     } catch (error) {
-      if (!isValidationError(error)) notify.error(t("saveFailedSkill") || "Failed to save skill");
+      if (!isValidationError(error)) notify.error("Lưu kĩ năng thất bại");
     } finally {
       setSaving(false);
     }
@@ -161,26 +159,26 @@ export const useManageSkills = () => {
 
   const remove = async (skill) => {
     const ok = await confirm({
-      title: t("confirmDelete")?.replace("{name}", skill.token) || `Delete ${skill.token}?`,
-      content: t("confirmDeleteContent") || "This action cannot be undone. Do you want to continue?",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác nhận xóa"?.replace("{name}", skill.token) || `Delete ${skill.token}?`,
+      content: "Hành động này không thể hoàn tác. Bạn có muốn tiếp tục?",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await skillApi.remove(skill.token);
-      notify.success(t("deleted") || "Deleted successfully");
+      notify.success("Đã xóa thành công");
       await fetchSkills(currentQuery());
     } catch {
-      notify.error(t("deleteFailed") || "Failed to delete skill");
+      notify.error("Xóa thất bại");
     }
   };
 
   const template = useFileDownload(skillApi.downloadTemplate, "TeammySkillsTemplate.xlsx");
   const excelImport = useExcelImport({
     importFile: skillApi.importFile,
-    failedMessage: t("importFailed") || "Failed to import skills",
+    failedMessage: "Nhập thất bại",
     onImported: async () => {
       const knownIds = new Set(skillList.map(getSkillId));
       await fetchSkills(currentQuery());

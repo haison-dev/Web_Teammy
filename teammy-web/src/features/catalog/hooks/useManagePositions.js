@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { majorApi } from "@/features/catalog/api/majorApi";
 import { positionApi } from "@/features/catalog/api/positionApi";
 import { moveNewItemsFirst, toList } from "@/shared/utils/collection";
@@ -18,7 +17,6 @@ const getPositionId = (position) => String(position?.positionId ?? position?.id)
  * Hàng hiển thị: { key, positionId, positionName, majorId, majorName, raw }.
  */
 export const useManagePositions = () => {
-  const { t } = useTranslation();
   const [positionList, setPositionList] = useState([]);
   const [majorList, setMajorList] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -26,7 +24,7 @@ export const useManagePositions = () => {
   const [filters, setFilters] = useState({ search: "", majorId: "" });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState(null);
-  const required = [{ required: true, message: t("required") || "Required" }];
+  const required = [{ required: true, message: "Bắt buộc" }];
   const form = useFormState({ initialValues: { name: "", majorId: undefined }, rules: { majorId: required, name: required } });
 
   const fetchMajors = async () => {
@@ -35,7 +33,7 @@ export const useManagePositions = () => {
       setMajorList(putDefaultMajorFirst(list));
       return list;
     } catch {
-      notify.error(t("failedLoadMajors") || "Failed to load majors");
+      notify.error("Không thể tải chuyên ngành");
     }
     return [];
   };
@@ -46,7 +44,7 @@ export const useManagePositions = () => {
       const res = await positionApi.list(majorId ? { majorId } : undefined);
       setPositionList(toList(res.data));
     } catch {
-      notify.error(t("failedLoadPositions") || "Failed to load positions");
+      notify.error("Không tải được danh sách vị trí");
     } finally {
       setLoading(false);
     }
@@ -127,7 +125,7 @@ export const useManagePositions = () => {
         const res = await positionApi.update(editingPosition.positionId, body);
         const payload = res.data;
         const updated = (Array.isArray(payload) ? payload[0] : payload) || { ...editingPosition, ...body };
-        notify.success(t("updated") || "Updated successfully");
+        notify.success("Backlog đã cập nhật");
         setPositionList((prev) =>
           prev.map((p) =>
             (p.positionId ?? p.id) === (editingPosition.positionId ?? editingPosition.id)
@@ -139,7 +137,7 @@ export const useManagePositions = () => {
         const res = await positionApi.create(body);
         const payload = res.data;
         const created = (Array.isArray(payload) ? payload[0] : payload) || { positionId: Date.now(), ...body };
-        notify.success(t("created") || "Created successfully");
+        notify.success("Tạo lúc");
         setPositionList((prev) => [
           {
             ...created,
@@ -154,7 +152,7 @@ export const useManagePositions = () => {
       if (isValidationError(error)) return;
       const apiMessage = getErrorMessage(error);
       if (apiMessage) form.setErrors({ name: apiMessage });
-      else notify.error(t("saveFailed") || "Failed to save position");
+      else notify.error("Lưu thất bại");
     } finally {
       setSaving(false);
     }
@@ -162,26 +160,26 @@ export const useManagePositions = () => {
 
   const remove = async (position) => {
     const ok = await confirm({
-      title: t("confirmDelete")?.replace("{name}", position.positionName) || `Delete ${position.positionName}?`,
-      content: t("confirmDeleteContent") || "This action cannot be undone. Do you want to continue?",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xác nhận xóa"?.replace("{name}", position.positionName) || `Delete ${position.positionName}?`,
+      content: "Hành động này không thể hoàn tác. Bạn có muốn tiếp tục?",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
     try {
       await positionApi.remove(position.positionId);
-      notify.success(t("deleted") || "Deleted successfully");
+      notify.success("Đã xóa thành công");
       await fetchPositions(filters.majorId);
     } catch {
-      notify.error(t("deleteFailed") || "Failed to delete position");
+      notify.error("Xóa thất bại");
     }
   };
 
   const template = useFileDownload(positionApi.downloadTemplate, "TeammyPositionsTemplate.xlsx");
   const excelImport = useExcelImport({
     importFile: positionApi.importFile,
-    failedMessage: t("importFailed") || "Failed to import positions",
+    failedMessage: "Nhập thất bại",
     onImported: async () => {
       const knownIds = new Set(positionList.map(getPositionId));
       await fetchPositions(filters.majorId);

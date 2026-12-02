@@ -1,6 +1,5 @@
 ﻿import { useCallback, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { useSemesters } from "@/features/semesters/hooks/useSemesters";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -44,9 +43,8 @@ export const PHASE_LABELS = { 1: "Phase 1", 2: "Phase 2", 3: "Phase 3" };
  * Form học kỳ: { season, year, startDate, endDate } (ngày dạng "YYYY-MM-DD").
  */
 export const useManageSemesters = () => {
-  const { t } = useTranslation();
   const { semesters, isLoading: loading, refetch: fetchSemesters } = useSemesters({
-    onError: () => notify.error(t("error") || "Error", t("failedToFetchSemesters") || "Failed to fetch semesters"),
+    onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
@@ -63,9 +61,9 @@ export const useManageSemesters = () => {
   const form = useFormState({
     initialValues: { season: undefined, year: "", startDate: "", endDate: "" },
     rules: {
-      season: [{ required: true, message: t("pleaseSelectSeason") || "Please select season" }],
+      season: [{ required: true, message: "Vui lòng chọn mùa" }],
       year: [
-        { required: true, message: t("pleaseEnterYear") || "Please enter year" },
+        { required: true, message: "Vui lòng nhập năm" },
         {
           validator: (value, values) => {
             if (!value || !values.season) return undefined;
@@ -78,32 +76,32 @@ export const useManageSemesters = () => {
                 (!currentSemesterId || s.semesterId !== currentSemesterId),
             );
             return isDuplicate
-              ? t("semesterAlreadyExists") || `Semester ${values.season} ${yearNum} already exists`
+              ? `Học kỳ ${values.season} ${yearNum} đã tồn tại`
               : undefined;
           },
         },
       ],
       startDate: [
-        { required: true, message: t("pleaseSelectStartDate") || "Please select start date" },
+        { required: true, message: "Vui lòng chọn ngày bắt đầu" },
         {
           validator: (value, values) => {
             if (!value) return undefined;
             const year = Number(values.year);
-            if (year && dayjs(value).year() !== year) return t("startDateMustBeInYear") || `Start date must be in year ${year}`;
-            if (dayjs(value).isBefore(dayjs(), "day")) return t("startDateCannotBeInThePast") || "Start date cannot be a past date";
+            if (year && dayjs(value).year() !== year) return `Ngày bắt đầu phải trong năm ${year}`;
+            if (dayjs(value).isBefore(dayjs(), "day")) return "Ngày bắt đầu không được ở quá khứ";
             return undefined;
           },
         },
       ],
       endDate: [
-        { required: true, message: t("pleaseSelectEndDate") || "Please select end date" },
+        { required: true, message: "Vui lòng chọn ngày kết thúc" },
         {
           validator: (value, values) => {
             if (!value) return undefined;
             const year = Number(values.year);
-            if (year && dayjs(value).year() !== year) return t("endDateMustBeInYear") || `End date must be in year ${year}`;
+            if (year && dayjs(value).year() !== year) return `Ngày kết thúc phải trong năm ${year}`;
             if (values.startDate && dayjs(value).isBefore(dayjs(values.startDate), "day")) {
-              return t("endDateCannotBeBeforeStartDate") || "End date cannot be before start date";
+              return "Ngày kết thúc không thể trước ngày bắt đầu";
             }
             return undefined;
           },
@@ -116,13 +114,13 @@ export const useManageSemesters = () => {
   const beforeSemesterStart = {
     validator: (value) =>
       value && selectedSemester?.startDate && dayjs(value).isAfter(dayjs(selectedSemester.startDate), "day")
-        ? t("dateMustBeBeforeSemesterStart") || "Date must be before semester start date"
+        ? "Ngày phải trước ngày bắt đầu học kỳ"
         : undefined,
   };
   const notBefore = (startField) => ({
     validator: (value, values) =>
       value && values[startField] && dayjs(value).isBefore(dayjs(values[startField]), "day")
-        ? t("endDateCannotBeBeforeStartDate") || "End date cannot be before start date"
+        ? "Ngày kết thúc không thể trước ngày bắt đầu"
         : undefined,
   });
   const policyForm = useFormState({
@@ -189,7 +187,7 @@ export const useManageSemesters = () => {
       });
       setIsPolicyModalOpen(true);
     } catch {
-      notify.error(t("error") || "Error", t("failedToFetchPolicy") || "Failed to fetch policy");
+      notify.error("Lỗi", "Không thể tải chính sách");
     }
   };
 
@@ -211,16 +209,16 @@ export const useManageSemesters = () => {
       };
       if (modalMode === "create") {
         await semesterApi.create(payload);
-        notify.success(t("success") || "Success", t("semesterCreated") || "Semester created successfully");
+        notify.success("Thành công", "Tạo học kỳ thành công");
       } else {
         await semesterApi.update(selectedSemester.semesterId, payload);
-        notify.success(t("success") || "Success", t("semesterUpdated") || "Semester updated successfully");
+        notify.success("Thành công", "Cập nhật học kỳ thành công");
       }
       setIsModalOpen(false);
       fetchSemesters();
       form.resetFields();
     } catch {
-      notify.error(t("error") || "Error", t("failedToSaveSemester") || "Failed to save semester");
+      notify.error("Lỗi", "Không thể lưu học kỳ");
     } finally {
       setSavingSemester(false);
     }
@@ -241,7 +239,7 @@ export const useManageSemesters = () => {
         desiredGroupSizeMin: Number(values.desiredGroupSizeMin),
         desiredGroupSizeMax: Number(values.desiredGroupSizeMax),
       });
-      notify.success(t("success") || "Success", t("policyUpdated") || "Policy updated successfully");
+      notify.success("Thành công", "Cập nhật chính sách thành công");
       setIsPolicyModalOpen(false);
       policyForm.resetFields();
       fetchSemesters();
