@@ -34,6 +34,7 @@ const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePag
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
 const MessagesPage = lazy(() => import("@/features/chat/pages/MessagesPage"));
 
+const TodayPage = lazy(() => import("@/features/todos/pages/TodayPage"));
 const MyGroupsPage = lazy(() => import("@/features/groups/pages/MyGroupsPage"));
 const GroupDetailPage = lazy(() => import("@/features/groups/pages/GroupDetailPage"));
 const UnauthorizedPage = lazy(() => import("@/features/auth/pages/UnauthorizedPage"));
@@ -73,6 +74,7 @@ const routes = [
         // requireProfile: sinh viên phải hoàn thiện hồ sơ trước khi dùng các trang này.
         element: <MainLayout requireProfile />,
         children: [
+          { path: "/today", element: <TodayPage /> },
           { path: "/discover", element: <DiscoverTopicsPage /> },
           { path: "/forum", element: <ForumPage /> },
           { path: "/my-group", element: <MyGroupsPage /> },

@@ -17,7 +17,7 @@ export const isStaffRole = (role) => STAFF_ROLES.includes(normalizeRole(role));
 
 // Trang đầu tiên sau khi đăng nhập, theo vai trò.
 const HOME_PATHS = {
-  student: "/forum",
+  student: "/today",
   admin: "/admin/dashboard",
   mentor: "/mentor/dashboard",
   moderator: "/moderator/dashboard",

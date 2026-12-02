@@ -1,144 +1,63 @@
-import { GaugeIcon, UsersIcon, SearchIcon, SettingsIcon, HouseIcon, BellIcon, HistoryIcon, FileTextIcon, UserIcon, TagsIcon, LightbulbIcon, ChartColumnIcon, MessageSquareIcon, CalendarIcon } from "lucide-react";
+﻿import {
+  BellRing,
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  FileBarChart,
+  History,
+  Home,
+  Library,
+  MailOpen,
+  MessageSquare,
+  Newspaper,
+  Users,
+} from "lucide-react";
 
-export const getRoleMenus = (role) => {
-  const roleMenus = {
-    mentor: [
-      {
-        key: "dashboard",
-        label: "Bảng điều khiển",
-        path: "/mentor/dashboard",
-        icon: <ChartColumnIcon size="1em" />,
-      },
-      {
-        key: "discover",
-        label: "Khám Phá",
-        path: "/mentor/discover",
-        icon: <HouseIcon size="1em" />,
-      },
-      {
-        key: "invitations",
-        label: "Lời mời",
-        path: "/mentor/invitations",
-        icon: <BellIcon size="1em" />,
-      },
-      {
-        key: "my-topics",
-        label: "Chủ Đề",
-        path: "/mentor/my-topics",
-        icon: <TagsIcon size="1em" />,
-      },
-      {
-        key: "my-groups",
-        label: "Nhóm Của Tôi",
-        path: "/mentor/my-groups",
-        icon: <UsersIcon size="1em" />,
-      },
-      {
-        key: "chat",
-        label: "Tin nhắn",
-        path: "/mentor/messages",
-        icon: <MessageSquareIcon size="1em" />,
-      },
-      // {
-      //   key: "notifications",
-      //   label: "Thông Báo",
-      //   path: "/mentor/notifications",
-      //   icon: <BellIcon size="1em" />,
-      // },
-    ],
-    admin: [
-      {
-        key: "c",
-        label: "Bảng điều khiển",
-        path: "/admin/dashboard",
-        icon: <HouseIcon size="1em" />,
-      },
-      {
-        key: "users",
-        label: "Quản Lý Người Dùng",
-        path: "/admin/users",
-        icon: <UsersIcon size="1em" />,
-      },
-      {
-        key: "majors",
-        label: "Quản Lý Chuyên Ngành",
-        path: "/admin/majors",
-        icon: <TagsIcon size="1em" />,
-      },
-      {
-        key: "positions",
-        label: "Quản Lý Vị Trí",
-        path: "/admin/positions",
-        icon: <SettingsIcon size="1em" />,
-      },
-      {
-        key: "skills",
-        label: "Quản lý kĩ năng",
-        path: "/admin/skills",
-        icon: <LightbulbIcon size="1em" />,
-      },
-      {
-        key: "semesters",
-        label: "Quản Lý Học Kỳ",
-        path: "/admin/semesters",
-        icon: <CalendarIcon size="1em" />,
-      },
-      {
-        key: "logs",
-        label: "Nhật Ký Kiểm Toán",
-        path: "/admin/logs",
-        icon: <HistoryIcon size="1em" />,
-      },
-      {
-        key: "reports",
-        label: "Báo Cáo",
-        path: "/admin/reports",
-        icon: <FileTextIcon size="1em" />,
-      },
-    ],
-    moderator: [
-      {
-        key: "dashboard",
-        label: "Bảng điều khiển",
-        path: "/moderator/dashboard",
-        icon: <HouseIcon size="1em" />,
-      },
-      {
-        key: "group",
-        label: "Quản Lý Nhóm",
-        path: "/moderator/group",
-        icon: <UsersIcon size="1em" />,
-      },
-      {
-        key: "topic",
-        label: "Quản Lý Chủ Đề",
-        path: "/moderator/topic",
-        icon: <TagsIcon size="1em" />,
-      },
-      {
-        key: "notifications",
-        label: "Thông Báo",
-        path: "/moderator/notifications",
-        icon: <BellIcon size="1em" />,
-      },
-    ],
-    student: [
-      {
-        key: "project",
-        label: "Nhóm Của Tôi",
-        path: "/student/my-group",
-        icon: <GaugeIcon size="1em" />,
-      },
-      {
-        key: "discover",
-        label: "Khám Phá Mentor",
-        path: "/student/discover",
-        icon: <SearchIcon size="1em" />,
-      },
-    ],
-  };
+// Menu trên thanh điều hướng theo vai trò.
+// Mục: { key, label, path, Icon, end?, match?: string[] (tiền tố đường dẫn làm mục sáng lên), children?: Mục[] }
+// Mỗi vai trò mở đầu bằng trang tổng quan "theo việc"; mục có children hiện thành menu thả xuống.
 
-  return role === "mentor"
-    ? roleMenus[role] || []
-    : [...(roleMenus[role] || [])];
+const MENUS = {
+  student: [
+    { key: "today", label: "Việc cần làm", path: "/today", Icon: Home },
+    { key: "group", label: "Nhóm", path: "/my-group", Icon: Users, match: ["/my-group", "/workspace"] },
+    { key: "topics", label: "Đề tài", path: "/discover", Icon: BookOpen },
+    { key: "forum", label: "Diễn đàn", path: "/forum", Icon: Newspaper },
+    { key: "messages", label: "Tin nhắn", path: "/messages", Icon: MessageSquare },
+  ],
+  mentor: [
+    { key: "dashboard", label: "Tổng quan", path: "/mentor/dashboard", Icon: Home },
+    { key: "invitations", label: "Lời mời", path: "/mentor/invitations", Icon: MailOpen },
+    { key: "groups", label: "Nhóm hướng dẫn", path: "/mentor/my-groups", Icon: Users },
+    { key: "topics", label: "Đề tài", path: "/mentor/my-topics", Icon: BookOpen },
+    { key: "discover", label: "Tìm nhóm", path: "/mentor/discover", Icon: Compass },
+    { key: "messages", label: "Tin nhắn", path: "/mentor/messages", Icon: MessageSquare },
+  ],
+  moderator: [
+    { key: "dashboard", label: "Tổng quan", path: "/moderator/dashboard", Icon: Home },
+    { key: "groups", label: "Nhóm", path: "/moderator/group", Icon: Users },
+    { key: "topics", label: "Đề tài", path: "/moderator/topic", Icon: BookOpen, match: ["/moderator/topic", "/moderator/import-topics"] },
+    { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
+  ],
+  admin: [
+    { key: "dashboard", label: "Tổng quan", path: "/admin/dashboard", Icon: Home },
+    { key: "users", label: "Người dùng", path: "/admin/users", Icon: Users, match: ["/admin/users", "/admin/import-users"] },
+    {
+      key: "catalog",
+      label: "Danh mục",
+      Icon: Library,
+      match: ["/admin/majors", "/admin/positions", "/admin/skills"],
+      children: [
+        { key: "majors", label: "Chuyên ngành", path: "/admin/majors", Icon: ClipboardList },
+        { key: "positions", label: "Vị trí", path: "/admin/positions", Icon: ClipboardList },
+        { key: "skills", label: "Kỹ năng", path: "/admin/skills", Icon: ClipboardList },
+      ],
+    },
+    { key: "semesters", label: "Học kỳ", path: "/admin/semesters", Icon: CalendarDays },
+    { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History },
+    { key: "reports", label: "Báo cáo", path: "/admin/reports", Icon: FileBarChart },
+  ],
 };
+
+export const getRoleMenus = (role) => MENUS[role] || [];
