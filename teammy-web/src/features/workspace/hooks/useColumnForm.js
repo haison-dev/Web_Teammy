@@ -1,5 +1,4 @@
 ﻿import { useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useFormState } from "@/shared/hooks/useFormState";
 
 const MAX_POSITION = 1000;
@@ -10,20 +9,19 @@ const MAX_POSITION = 1000;
  * @param columnCount   Số cột hiện có, dùng làm vị trí mặc định.
  */
 export const useColumnForm = ({ createColumn, columnCount = 0 }) => {
-  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const form = useFormState({
     initialValues: { columnName: "", position: "" },
     rules: {
-      columnName: [{ required: true, message: t("pleaseEnterColumnName") || "Please enter column name" }],
+      columnName: [{ required: true, message: "Vui lòng nhập tên cột" }],
       position: [
         {
           validator: (value) => {
             if (value === undefined || value === null || value === "") return undefined;
             const num = Number(value);
-            if (Number.isNaN(num)) return t("positionMustBeNumber") || "Position must be a number";
-            if (num < 0) return t("positionMustBePositive") || "Position must be greater than or equal to 0";
-            if (num > MAX_POSITION) return t("positionTooLarge") || "Position must be less than or equal to 1000";
+            if (Number.isNaN(num)) return "Vị trí phải là một số";
+            if (num < 0) return "Vị trí phải lớn hơn hoặc bằng 0";
+            if (num > MAX_POSITION) return "Vị trí phải nhỏ hơn hoặc bằng 1000";
             return undefined;
           },
         },

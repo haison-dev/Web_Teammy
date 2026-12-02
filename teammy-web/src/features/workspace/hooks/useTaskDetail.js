@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { boardApi } from "@/features/workspace/api/boardApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
@@ -37,7 +36,6 @@ export const formatFileSize = (bytes) => {
  */
 export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMeta = {}, groupId = null, board, onClose, readOnly = false }) => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const [form, setForm] = useState({ title: "", assignees: [], dueDate: "", status: "", priority: "", description: "" });
   const [commentText, setCommentText] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
@@ -77,7 +75,7 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
     setLoadingFiles(true);
     try {
       const res = await boardApi.listTaskFiles(groupId, task.id);
-      setFiles((Array.isArray(res?.data) ? res.data : []).map((file) => toFile(file, { name: t("unknown") || "Unknown" }, task.id)));
+      setFiles((Array.isArray(res?.data) ? res.data : []).map((file) => toFile(file, { name: "Không rõ" }, task.id)));
     } catch {
       setFiles([]);
     } finally {
@@ -167,10 +165,10 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
   const deleteComment = async (commentId) => {
     if (!commentId) return;
     const ok = await confirm({
-      title: t("confirmDeleteComment") || "Delete this comment?",
-      content: t("deleteCommentWarning") || "Are you sure you want to delete this comment? This action cannot be undone.",
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
+      title: "Xóa bình luận này?",
+      content: "Bạn có chắc chắn muốn xóa bình luận này không? Hành động này không thể hoàn tác.",
+      okText: "Xóa",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
@@ -192,26 +190,26 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
           return boardApi.uploadFile(groupId, formData);
         }),
       );
-      notify.success(t("filesUploadedSuccess") || "Files uploaded successfully", undefined, { duration: 2000 });
+      notify.success("Tải lên tệp thành công.", undefined, { duration: 2000 });
       await fetchFiles();
     } catch (error) {
-      notify.info(t("failedUploadFiles") || "Failed to upload files", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again", { duration: 2000 });
+      notify.info("Tải tệp lên thất bại", getErrorMessage(error) || "Vui lòng thử lại.", { duration: 2000 });
     } finally {
       setUploadingFile(false);
     }
   };
 
   const deleteFile = async (fileId) => {
-    const ok = await confirm({ title: t("confirmDeleteFile") || "Delete this file?", okText: t("delete") || "Delete", danger: true });
+    const ok = await confirm({ title: "Xóa tệp này?", okText: "Xóa", danger: true });
     if (!ok) return;
     try {
       const file = files.find((f) => f.id === fileId);
       if (file?.taskId && groupId && task?.id) {
         await boardApi.removeFile(groupId, fileId);
-        notify.success(t("fileDeletedSuccess") || "File deleted successfully", undefined, { duration: 2000 });
+        notify.success("Xóa file thành công", undefined, { duration: 2000 });
       }
     } catch (error) {
-      notify.info(t("failedDeleteFile") || "Failed to delete file", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again", { duration: 2000 });
+      notify.info("Xóa tệp thất bại", getErrorMessage(error) || "Vui lòng thử lại.", { duration: 2000 });
     } finally {
       setFiles((prev) => prev.filter((f) => f.id !== fileId));
     }
@@ -220,7 +218,7 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
   /** Xóa task: người dùng phải gõ đúng "delete" vào ô xác nhận. Trả true khi đã xóa. */
   const deleteTask = (typedConfirmation) => {
     if (String(typedConfirmation || "").toLowerCase() !== "delete") {
-      notify.info(t("validationError") || "Validation Error", t("mustTypeDelete") || "You must type 'delete' to confirm.");
+      notify.info("Lỗi xác thực", "Bạn phải nhập 'delete' để xác nhận.");
       return false;
     }
     board.deleteTask(task.id);
@@ -235,7 +233,7 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
     return {
       userId,
       avatarUrl: comment.avatarUrl || member?.avatarUrl || member?.avatar || member?.photoURL || comment.authorAvatar,
-      displayName: comment.displayName || member?.displayName || member?.name || comment.createdBy || t("user") || "User",
+      displayName: comment.displayName || member?.displayName || member?.name || comment.createdBy || "Người dùng",
     };
   };
 

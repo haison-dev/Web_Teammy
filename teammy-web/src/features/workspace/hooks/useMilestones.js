@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
 import { backlogApi } from "@/features/workspace/api/backlogApi";
 import useMilestoneOverdueActions from "@/features/workspace/hooks/useMilestoneOverdueActions";
@@ -43,7 +42,6 @@ export const isMilestoneItemDone = (item) => ["done", "completed"].includes(Stri
  * Ngày trong form dạng "YYYY-MM-DD".
  */
 export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", refreshToken = 0 }) => {
-  const { t } = useTranslation();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -58,7 +56,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
   const isGroupClosed = String(groupStatus || "").toLowerCase().includes("closed");
   const canEdit = !readOnly && !isGroupClosed;
 
-  const failed = (error) => notify.info(t("actionFailed") || "Action failed", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again.");
+  const failed = (error) => notify.info("Hành động thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
 
   const fetchMilestones = async () => {
     if (!groupId || isGroupClosed) return;
@@ -66,7 +64,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     try {
       setList(toList((await milestoneApi.list(groupId)).data));
     } catch {
-      notify.info(t("error") || "Error", t("failedLoadMilestones") || "Failed to load milestones");
+      notify.info("Lỗi", "Không thể tải cột mốc");
     } finally {
       setLoading(false);
     }
@@ -103,7 +101,6 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     groupId,
     milestone: overdueMilestone,
     isActive: Boolean(overdueMilestone),
-    t,
     onRefresh: fetchMilestones,
     onExtended: (nextDate) => setForm((prev) => ({ ...prev, targetDate: dayjs(nextDate).format("YYYY-MM-DD") })),
   });
@@ -131,11 +128,11 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
   const save = async () => {
     if (!canEdit || !groupId) return;
     if (!form.name.trim()) {
-      notify.info(t("validationError") || "Validation error", t("pleaseEnterTitle") || "Please enter title");
+      notify.info("Lỗi xác thực", "Vui lòng nhập tiêu đề");
       return;
     }
     if (form.targetDate && dayjs(form.targetDate).isBefore(dayjs().startOf("day"))) {
-      notify.info(t("validationError") || "Validation error", t("dueDateCannotBePast") || "Due date cannot be in the past.");
+      notify.info("Lỗi xác thực", "Ngày đến hạn không thể là ngày trong quá khứ.");
       return;
     }
     const payload = {
@@ -150,10 +147,10 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     try {
       if (selectedMilestone) {
         await milestoneApi.update(groupId, getMilestoneId(selectedMilestone), payload);
-        notify.success(t("updated") || "Updated");
+        notify.success("Backlog đã cập nhật");
       } else {
         await milestoneApi.create(groupId, payload);
-        notify.success(t("created") || "Created");
+        notify.success("Tạo lúc");
       }
       setModalOpen(false);
       setSelectedMilestone(null);
@@ -170,12 +167,12 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
     const id = getMilestoneId(item);
     if (!id) return false;
     if (String(typedConfirmation || "").toLowerCase() !== "delete") {
-      notify.info(t("validationError") || "Validation Error", t("mustTypeDelete") || "You must type 'delete' to confirm.");
+      notify.info("Lỗi xác thực", "Bạn phải nhập 'delete' để xác nhận.");
       return false;
     }
     try {
       await milestoneApi.remove(groupId, id);
-      notify.success(t("deleted") || "Deleted");
+      notify.success("Đã xóa thành công");
       fetchMilestones();
     } catch (error) {
       failed(error);
@@ -191,12 +188,12 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
 
   const assign = async () => {
     if (!canEdit || !groupId || !assignMilestoneId || !assignBacklogIds.length) {
-      notify.info(t("validationError") || "Validation error", t("pleaseSelectItems") || "Please select backlog items.");
+      notify.info("Lỗi xác thực", "Vui lòng chọn các mục backlog.");
       return;
     }
     try {
       await milestoneApi.assignBacklogItems(groupId, assignMilestoneId, assignBacklogIds);
-      notify.success(t("updated") || "Updated");
+      notify.success("Backlog đã cập nhật");
       setAssignMilestoneId(null);
       setAssignBacklogIds([]);
       fetchMilestones();
@@ -207,11 +204,11 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
 
   const removeItem = async (milestoneId, backlogItemId) => {
     if (!canEdit || !groupId || !milestoneId || !backlogItemId) return;
-    const ok = await confirm({ title: t("confirm") || "Confirm", content: t("remove") || "Remove?", okText: t("remove") || "Remove", cancelText: t("cancel") || "Cancel" });
+    const ok = await confirm({ title: "Xác nhận", content: "Xóa", okText: "Xóa", cancelText: "Hủy" });
     if (!ok) return;
     try {
       await milestoneApi.removeBacklogItem(groupId, milestoneId, backlogItemId);
-      notify.success(t("deleted") || "Deleted");
+      notify.success("Đã xóa thành công");
       fetchMilestones();
       fetchBacklogOptions();
     } catch (error) {

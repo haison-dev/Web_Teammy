@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { projectReportApi } from "@/features/workspace/api/projectReportApi";
 
 /**
@@ -8,7 +7,6 @@ import { projectReportApi } from "@/features/workspace/api/projectReportApi";
  * metrics: completion %, completed, dueSoon, overdue, remaining. overdueItems: mục backlog chưa xong có hạn tới hôm nay.
  */
 export const useProjectReport = ({ groupId, groupStatus }) => {
-  const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -28,7 +26,7 @@ export const useProjectReport = ({ groupId, groupStatus }) => {
     projectReportApi
       .getProject(groupId)
       .then((res) => setData(res.data))
-      .catch(() => setError(t("failedLoadReport") || "Failed to load report"))
+      .catch(() => setError("Không thể tải báo cáo"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, isGroupClosed]);

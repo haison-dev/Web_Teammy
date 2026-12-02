@@ -121,6 +121,8 @@ export const useWorkspacePage = () => {
 
   return {
     groupId,
+    // Quay lại trang nhóm đang mở không gian làm việc.
+    groupPath: groupId ? `/my-group/${groupId}` : "/my-group",
     activeTab,
     setActiveTab,
     boardView,
