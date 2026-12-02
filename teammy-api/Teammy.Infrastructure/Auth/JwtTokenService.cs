@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Configuration;
@@ -9,6 +9,8 @@ namespace Teammy.Infrastructure.Auth;
 
 public sealed class JwtTokenService(IConfiguration cfg) : ITokenService
 {
+    public TimeSpan AccessTokenLifetime => TimeSpan.FromHours(8);
+
     public string CreateAccessToken(Guid userId, string email, string displayName, string role, TokenSemesterInfo? semester)
     {
         var issuer   = cfg["Auth:Jwt:Issuer"]!;
@@ -38,7 +40,7 @@ public sealed class JwtTokenService(IConfiguration cfg) : ITokenService
             issuer: issuer,
             audience: audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(8),
+            expires: DateTime.UtcNow.Add(AccessTokenLifetime),
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using System.Text.RegularExpressions;
 
 namespace Teammy.Application.Common.Utils;

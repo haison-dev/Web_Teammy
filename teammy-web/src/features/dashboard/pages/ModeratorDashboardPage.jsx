@@ -1,310 +1,115 @@
-import React, { useEffect, useState } from "react";
-import { Card, Badge, Spin, notification, Table, Tag, Select } from "antd";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { topicApi } from "@/features/topics/api/topicApi";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { dashboardApi } from "@/features/dashboard/api/dashboardApi";
-import { CircleAlertIcon, UsersIcon, UserIcon, LightbulbIcon, SirenIcon } from "lucide-react";
-import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
-const { Option } = Select;
+﻿import { Link } from "react-router-dom";
+import { AlertCircle, BookOpen, LayoutDashboard, UserMinus, Users, UsersRound } from "lucide-react";
+import { GROUP_STATUS_TONE, TOPIC_STATUS_TONE, useModeratorDashboard } from "@/features/dashboard/hooks/useModeratorDashboard";
+import { AdminPage, Badge, EmptyBlock, Panel, SelectFilter, StatCard } from "@/shared/components/admin/AdminUi";
 
-const ModeratorDashboardPage = () => {
-  const { t } = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [dashboardData, setDashboardData] = useState(null);
-  const [groups, setGroups] = useState([]);
-  const [topics, setTopics] = useState([]);
-  const [loadingGroups, setLoadingGroups] = useState(false);
-  const [loadingTopics, setLoadingTopics] = useState(false);
-  const { semesters: semesterList, selectedSemesterId, setSelectedSemesterId } =
-    useSemesterSelection({
-      onError: () =>
-        notification.error({
-          message: t("error") || "Error",
-          description: t("failedToFetchSemesters") || "Failed to fetch semesters",
-        }),
-    });
+// Dashboard điều phối viên theo học kỳ: chỉ số, 5 nhóm và 5 đề tài gần đây. Logic: useModeratorDashboard.
 
-  useEffect(() => {
-    fetchGroups();
-    fetchTopics();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedSemesterId) return;
-    fetchDashboardData(selectedSemesterId);
-  }, [selectedSemesterId]);
-
-  const fetchDashboardData = async (semesterId) => {
-    try {
-      setLoading(true);
-      const response = await dashboardApi.getModeratorStats({
-        semesterId,
-      });
-      if (response?.data) setDashboardData(response.data);
-    } catch {
-      notification.error({
-        message: t("error"),
-        description: "Failed to load dashboard statistics",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchGroups = async () => {
-    try {
-      setLoadingGroups(true);
-      const response = await groupApi.list();
-      if (response?.data) setGroups(response.data.slice(0, 5));
-    } catch (error) {
-      console.error("Failed to fetch groups:", error);
-    } finally {
-      setLoadingGroups(false);
-    }
-  };
-
-  const fetchTopics = async () => {
-    try {
-      setLoadingTopics(true);
-      const response = await topicApi.list({ pageSize: 5 });
-      if (response?.data) {
-        const topicsData = Array.isArray(response.data)
-          ? response.data
-          : response.data.items || [];
-        setTopics(topicsData.slice(0, 5));
-      }
-    } catch (error) {
-      console.error("Failed to fetch topics:", error);
-    } finally {
-      setLoadingTopics(false);
-    }
-  };
-
-  const stats = [
-    {
-      title: t("totalGroups") || "Total Groups",
-      value: dashboardData?.totalGroups ?? 0,
-      icon: <UsersIcon size="1em" className="text-white text-xl" />,
-      bg: "from-blue-500 to-cyan-400",
-    },
-    {
-      title: t("groupsMissingTopic") || "Groups Missing Topic",
-      value: dashboardData?.groupsWithoutTopic ?? 0,
-      icon: <LightbulbIcon size="1em" className="text-white text-xl" />,
-      bg: "from-amber-500 to-orange-400",
-    },
-    {
-      title: t("groupsMissingMember") || "Groups Missing Member",
-      value: dashboardData?.groupsWithoutMember ?? 0,
-      icon: <UserIcon size="1em" className="text-white text-xl" />,
-      bg: "from-violet-500 to-fuchsia-400",
-    },
-    {
-      title: t("studentsWithoutGroup") || "Students Without Group",
-      value: dashboardData?.studentsWithoutGroup ?? 0,
-      icon: <SirenIcon size="1em" className="text-white text-xl" />,
-      bg: "from-rose-500 to-red-400",
-    },
-  ];
-
-  const groupColumns = [
-    {
-      title: t("groupName") || "Group Name",
-      dataIndex: "name",
-      key: "name",
-      ellipsis: true,
-    },
-    {
-      title: t("topic") || "Topic",
-      dataIndex: "topic",
-      key: "topic",
-      ellipsis: true,
-      render: (topic) => topic?.title || t("noTopic") || "No Topic",
-    },
-    {
-      title: t("mentors") || "Mentorswwww",
-      dataIndex: "mentor",
-      key: "mentor",
-      render: (m) => m?.displayName || "N/A",
-    },
-    {
-      title: t("Members") || "Members",
-      key: "members",
-      render: (_, r) => `${r.currentMembers || 0}/${r.maxMembers || 0}`,
-    },
-    {
-      title: t("status") || "Status",
-      dataIndex: "status",
-      key: "status",
-      render: (status) => {
-        const s = String(status || "").toLowerCase();
-
-        const map = {
-          recruiting: {
-            badge: "warning",
-            text: t("recruiting") || "Recruiting",
-          },
-          active: {
-            badge: "success",
-            text: t("active") || "Active",
-          },
-          closed: {
-            badge: "error",
-            text: t("closed") || "Closed",
-          },
-        };
-
-        const meta = map[s] || { badge: "default", text: status || "N/A" };
-
-        return <Badge status={meta.badge} text={meta.text} />;
-      },
-    },
-  ];
-
-  const topicColumns = [
-    {
-      title: t("topicName") || "Topic Name",
-      dataIndex: "title",
-      key: "title",
-      ellipsis: true,
-    },
-    { title: t("major") || "Major", dataIndex: "majorName", key: "majorName" },
-    {
-      title: t("mentors") || "Mentors",
-      dataIndex: "mentors",
-      key: "mentors",
-      render: (mentors) =>
-        !mentors || mentors.length === 0
-          ? "N/A"
-          : mentors.map((m) => m.mentorName).join(", "),
-    },
-    {
-      title: t("status") || "Status",
-      dataIndex: "status",
-      key: "status",
-      render: (status) => {
-        const s = String(status || "").toLowerCase();
-
-        const statusType =
-          s === "open" ? "success" : s === "closed" ? "error" : "default";
-        const text =
-          s === "open"
-            ? t("open") || "Open"
-            : s === "closed"
-            ? t("closed") || "Closed"
-            : status || "N/A";
-
-        return <Badge status={statusType} text={text} />;
-      },
-    },
-  ];
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-96">
-        <Spin size="large" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-            Dashboard
-          </h1>
-
-          {dashboardData?.semesterLabel && (
-            <Tag color="geekblue" className="rounded-full px-3 py-1">
-              {dashboardData.semesterLabel}
-            </Tag>
-          )}
-        </div>
-        <Select
-          value={selectedSemesterId}
-          onChange={(value) => setSelectedSemesterId(value)}
-          className="w-60"
-          placeholder={t("selectSemester") || "Select semester"}
-        >
-          {semesterList.map((s) => (
-            <Option key={s.semesterId} value={s.semesterId}>
-              {`${s.season || ""} ${s.year || ""}`.trim()}
-            </Option>
-          ))}
-        </Select>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((item, index) => (
-          <Card
-            key={index}
-            className="shadow-lg border border-gray-100 rounded-lg hover:shadow-2xl transition-all duration-300 ease-in-out transform hover:scale-105"
-            bodyStyle={{ padding: 24 }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-gray-500 text-sm font-medium">
-                  {item.title}
-                </h3>
-                <p className="text-3xl font-bold text-gray-900 mt-2">
-                  {item.value}
-                </p>
-              </div>
-
-              <div
-                className={`shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br ${item.bg}
-                            flex items-center justify-center shadow-md`}
-              >
-                {item.icon}
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        <Card
-          title={
-            <div className="flex items-center gap-2">
-              <UsersIcon size="1em" className="text-blue-500" />
-              <span>{t("recentGroups") || "Recent Groups"}</span>
-            </div>
-          }
-          className="shadow-lg border-gray-100 rounded-lg"
-        >
-          <Table
-            columns={groupColumns}
-            dataSource={groups}
-            loading={loadingGroups}
-            rowKey="id"
-            pagination={false}
-            size="small"
-          />
-        </Card>
-
-        <Card
-          title={
-            <div className="flex items-center gap-2">
-              <LightbulbIcon size="1em" className="text-orange-500" />
-              <span>{t("recentTopics") || "Recent Topics"}</span>
-            </div>
-          }
-          className="shadow-lg border-gray-100 rounded-lg"
-        >
-          <Table
-            columns={topicColumns}
-            dataSource={topics}
-            loading={loadingTopics}
-            rowKey="id"
-            pagination={false}
-            size="small"
-          />
-        </Card>
-      </div>
-    </div>
-  );
+const CARD_STYLES = {
+  totalGroups: { icon: <UsersRound size={20} />, tone: "blue" },
+  groupsMissingTopic: { icon: <BookOpen size={20} />, tone: "amber" },
+  groupsMissingMember: { icon: <UserMinus size={20} />, tone: "violet" },
+  studentsWithoutGroup: { icon: <AlertCircle size={20} />, tone: "rose" },
 };
 
-export default ModeratorDashboardPage;
+const BADGE_TONE = { success: "emerald", warning: "amber", error: "rose", default: "slate" };
+const GROUP_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng" };
+const TOPIC_LABEL = { open: "Mở", closed: "Đóng" };
+
+export default function ModeratorDashboardPage() {
+  const p = useModeratorDashboard();
+
+  return (
+    <AdminPage
+      tone="blue"
+      icon={<LayoutDashboard size={22} />}
+      title="Bảng điều khiển"
+      description="Theo dõi nhóm, đề tài và sinh viên chưa có nhóm trong học kỳ."
+      actions={
+        <SelectFilter
+          value={p.selectedSemesterId ?? ""}
+          onChange={p.setSelectedSemesterId}
+          options={p.semesters.map((s) => ({ value: s.semesterId, label: `${s.season} ${s.year}${s.isActive ? " (đang hoạt động)" : ""}` }))}
+          label="Học kỳ"
+          className="w-56"
+        />
+      }
+    >
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {p.cards.map((c) => {
+          const s = CARD_STYLES[c.key] || { icon: <Users size={20} />, tone: "slate" };
+          return <StatCard key={c.key} icon={s.icon} tone={s.tone} label={c.title} value={p.loading ? "…" : c.value} />;
+        })}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel
+          tone="violet"
+          title="Nhóm gần đây"
+          icon={<UsersRound size={16} />}
+          padded={false}
+          aside={
+            <Link to="/moderator/group" className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+              Xem tất cả
+            </Link>
+          }
+        >
+          {p.loadingGroups ? (
+            <p className="px-5 py-10 text-center text-sm text-ink-faint">Đang tải...</p>
+          ) : p.groups.length === 0 ? (
+            <EmptyBlock icon={<UsersRound size={22} />} title="Chưa có nhóm" />
+          ) : (
+            <ul className="divide-y divide-line dark:divide-line">
+              {p.groups.map((g) => (
+                <li key={g.id || g.name} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink">{g.name}</p>
+                    <p className="truncate text-sm text-ink-faint dark:text-ink-faint">
+                      {g.topic?.title || "Chưa có đề tài"} · {g.mentor?.displayName || "Chưa có mentor"}
+                    </p>
+                  </div>
+                  <span className="text-sm font-semibold text-ink-soft dark:text-ink-faint">
+                    {g.currentMembers}/{g.maxMembers}
+                  </span>
+                  <Badge tone={BADGE_TONE[GROUP_STATUS_TONE[g.status]] || "slate"}>{GROUP_LABEL[g.status] || g.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          tone="amber"
+          title="Đề tài gần đây"
+          icon={<BookOpen size={16} />}
+          padded={false}
+          aside={
+            <Link to="/moderator/topic" className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+              Xem tất cả
+            </Link>
+          }
+        >
+          {p.loadingTopics ? (
+            <p className="px-5 py-10 text-center text-sm text-ink-faint">Đang tải...</p>
+          ) : p.topics.length === 0 ? (
+            <EmptyBlock icon={<BookOpen size={22} />} title="Chưa có đề tài" />
+          ) : (
+            <ul className="divide-y divide-line dark:divide-line">
+              {p.topics.map((t) => (
+                <li key={t.topicId || t.id || t.title} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink">{t.title}</p>
+                    <p className="truncate text-sm text-ink-faint dark:text-ink-faint">
+                      {t.majorName || "—"} · {(t.mentors || []).map((m) => m.mentorName).join(", ") || "Chưa có mentor"}
+                    </p>
+                  </div>
+                  <Badge tone={BADGE_TONE[TOPIC_STATUS_TONE[t.status]] || "slate"}>{TOPIC_LABEL[t.status] || t.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </AdminPage>
+  );
+}

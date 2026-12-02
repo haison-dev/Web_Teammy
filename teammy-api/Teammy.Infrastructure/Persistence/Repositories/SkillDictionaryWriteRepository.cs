@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
@@ -14,60 +14,60 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
     public Task<bool> TokenExistsAsync(string token, CancellationToken ct)
     {
         var normalizedToken = token.Trim();
-        return _db.skill_dictionaries.AnyAsync(x => x.token == normalizedToken, ct);
+        return _db.SkillDictionaries.AnyAsync(x => x.Token == normalizedToken, ct);
     }
 
     public async Task CreateAsync(string token, string role, string major, IReadOnlyList<string> aliases, CancellationToken ct)
     {
-        var entity = new skill_dictionary
+        var entity = new SkillDictionary
         {
-            token = token,
-            role = role,
-            major = major,
-            skill_aliases = aliases
-                .Select(alias => new skill_alias
+            Token = token,
+            Role = role,
+            Major = major,
+            SkillAliases = aliases
+                .Select(alias => new SkillAlias
                 {
-                    alias = alias,
-                    token = token
+                    Alias = alias,
+                    Token = token
                 })
                 .ToList()
         };
 
-        _db.skill_dictionaries.Add(entity);
+        _db.SkillDictionaries.Add(entity);
         await SaveAsync(ct);
     }
 
     public async Task UpdateAsync(string token, string role, string major, IReadOnlyList<string> aliases, CancellationToken ct)
     {
-        var entity = await _db.skill_dictionaries
-            .Include(x => x.skill_aliases)
-            .FirstOrDefaultAsync(x => x.token == token, ct)
+        var entity = await _db.SkillDictionaries
+            .Include(x => x.SkillAliases)
+            .FirstOrDefaultAsync(x => x.Token == token, ct)
             ?? throw new NotFoundException("Không tìm thấy kỹ năng.");
 
-        entity.role = role;
-        entity.major = major;
+        entity.Role = role;
+        entity.Major = major;
 
         var desired = new HashSet<string>(aliases, System.StringComparer.OrdinalIgnoreCase);
 
-        var existing = entity.skill_aliases.ToList();
+        var existing = entity.SkillAliases.ToList();
         foreach (var alias in existing)
         {
-            if (!desired.Contains(alias.alias))
-                _db.skill_aliases.Remove(alias);
+            if (!desired.Contains(alias.Alias))
+                _db.SkillAliases.Remove(alias);
         }
 
         var existingSet = existing
-            .Select(x => x.alias)
+            .Select(x => x.Alias)
             .ToHashSet(System.StringComparer.OrdinalIgnoreCase);
 
         foreach (var alias in desired)
         {
             if (!existingSet.Contains(alias))
             {
-                entity.skill_aliases.Add(new skill_alias
+                entity.SkillAliases.Add(new SkillAlias
                 {
-                    alias = alias,
-                    token = token
+                    Alias = alias,
+                    Token = token
                 });
             }
         }
@@ -77,15 +77,15 @@ public sealed class SkillDictionaryWriteRepository : ISkillDictionaryWriteReposi
 
     public async Task DeleteAsync(string token, CancellationToken ct)
     {
-        var entity = await _db.skill_dictionaries
-            .Include(x => x.skill_aliases)
-            .FirstOrDefaultAsync(x => x.token == token, ct);
+        var entity = await _db.SkillDictionaries
+            .Include(x => x.SkillAliases)
+            .FirstOrDefaultAsync(x => x.Token == token, ct);
 
         if (entity is null)
             return;
 
-        _db.skill_aliases.RemoveRange(entity.skill_aliases);
-        _db.skill_dictionaries.Remove(entity);
+        _db.SkillAliases.RemoveRange(entity.SkillAliases);
+        _db.SkillDictionaries.Remove(entity);
         await _db.SaveChangesAsync(ct);
     }
 

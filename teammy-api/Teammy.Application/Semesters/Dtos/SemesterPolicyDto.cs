@@ -1,4 +1,4 @@
-namespace Teammy.Application.Semesters.Dtos;
+﻿namespace Teammy.Application.Semesters.Dtos;
 
 public sealed record SemesterPolicyDto(
     DateOnly TeamSelfSelectStart,

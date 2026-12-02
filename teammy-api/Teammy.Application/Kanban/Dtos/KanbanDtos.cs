@@ -1,4 +1,4 @@
-namespace Teammy.Application.Kanban.Dtos;
+﻿namespace Teammy.Application.Kanban.Dtos;
 
 public sealed record BoardVm(
     Guid BoardId, Guid GroupId, string BoardName, IReadOnlyList<ColumnVm> Columns

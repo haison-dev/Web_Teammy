@@ -1,4 +1,4 @@
-namespace Teammy.Application.Activity.Dtos;
+﻿namespace Teammy.Application.Activity.Dtos;
 
 public sealed record ActivityLogDto(
     Guid ActivityId,

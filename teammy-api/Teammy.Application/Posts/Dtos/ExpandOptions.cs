@@ -1,4 +1,4 @@
-namespace Teammy.Application.Posts.Dtos;
+﻿namespace Teammy.Application.Posts.Dtos;
 
 [System.Flags]
 public enum ExpandOptions

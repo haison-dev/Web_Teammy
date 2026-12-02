@@ -1,4 +1,4 @@
-namespace Teammy.Application.Invitations.Dtos;
+﻿namespace Teammy.Application.Invitations.Dtos;
 
 public sealed record InvitationListItemDto(
     Guid   InvitationId,
@@ -47,4 +47,16 @@ public sealed record InvitationRealtimeDto(
     Guid InvitedBy,
     Guid? TopicId,
     string? TopicTitle
+);
+
+/// <summary>Đơn ứng tuyển mới gửi realtime cho trưởng nhóm (sự kiện "PendingUpdated", trong mảng candidates).</summary>
+public sealed record ApplicationRealtimeDto(
+    Guid Id,
+    Guid UserId,
+    string UserName,
+    string UserEmail,
+    string? UserAvatar,
+    string? Message,
+    string Status,
+    DateTime AppliedAt
 );

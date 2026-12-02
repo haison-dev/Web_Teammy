@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 namespace Teammy.Application.Auth.Services;
 
 public static class PasswordPolicy

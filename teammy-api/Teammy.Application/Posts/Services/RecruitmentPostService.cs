@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Common.Utils;
@@ -16,6 +16,7 @@ public sealed class RecruitmentPostService(
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
     IInvitationNotifier invitationNotifier,
+    IUserReadOnlyQueries userQueries,
     IUnitOfWork unitOfWork) : IRecruitmentPostService
 {
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateRecruitmentPostRequest req, CancellationToken ct)
@@ -187,8 +188,6 @@ public sealed class RecruitmentPostService(
         return posts.Where(Matches).ToList();
     }
 
-    private const string RecruitmentApplicationType = "recruitment_post_application";
-
     public async Task ApplyAsync(Guid postId, Guid userId, string? message, CancellationToken ct)
     {
         var owner = await queries.GetPostOwnerAsync(postId, ct);
@@ -207,12 +206,12 @@ public sealed class RecruitmentPostService(
             if (string.Equals(status, "accepted", StringComparison.OrdinalIgnoreCase))
                 throw new ConflictException($"Đơn ứng tuyển của bạn đã được chấp nhận.");
             await repo.ReactivateApplicationAsync(appId, message, ct);
-            await BroadcastRecruitmentApplicationAsync(owner.GroupId.Value, userId, appId, ct);
+            await BroadcastRecruitmentApplicationAsync(owner.GroupId.Value, userId, appId, message, ct);
             await invitationNotifier.NotifyGroupPendingAsync(owner.GroupId.Value, ct);
             return;
         }
         var candidateId = await repo.CreateApplicationAsync(postId, userId, null, userId, message, ct);
-        await BroadcastRecruitmentApplicationAsync(owner.GroupId.Value, userId, candidateId, ct);
+        await BroadcastRecruitmentApplicationAsync(owner.GroupId.Value, userId, candidateId, message, ct);
         await invitationNotifier.NotifyGroupPendingAsync(owner.GroupId.Value, ct);
     }
 
@@ -353,7 +352,9 @@ public sealed class RecruitmentPostService(
         return app;
     }
 
-    private async Task BroadcastRecruitmentApplicationAsync(Guid groupId, Guid applicantUserId, Guid applicationId, CancellationToken ct)
+    // Gửi đơn mới tới từng trưởng nhóm kèm tên, ảnh, lời nhắn để chuông thông báo hiển thị được ngay.
+    // Trước đây gửi InvitationCreated nên phía client tưởng là lời mời (nút chấp nhận gọi sai API) và không có tên người gửi.
+    private async Task BroadcastRecruitmentApplicationAsync(Guid groupId, Guid applicantUserId, Guid applicationId, string? message, CancellationToken ct)
     {
         var leaders = await groupQueries.ListActiveMembersAsync(groupId, ct);
         var leaderIds = leaders
@@ -363,22 +364,19 @@ public sealed class RecruitmentPostService(
         if (leaderIds.Count == 0) return;
 
         var group = await groupQueries.GetGroupAsync(groupId, ct);
-        var groupName = group?.Name;
-        var dto = new InvitationRealtimeDto(
+        var applicant = await userQueries.GetProfileAsync(applicantUserId, ct);
+        var dto = new ApplicationRealtimeDto(
             applicationId,
-            groupId,
-            groupName,
-            RecruitmentApplicationType,
-            "pending",
-            DateTime.UtcNow,
             applicantUserId,
-            null,
-            null);
+            applicant?.DisplayName ?? "Sinh viên",
+            applicant?.Email ?? string.Empty,
+            applicant?.AvatarUrl,
+            message,
+            "pending",
+            DateTime.UtcNow);
 
         foreach (var leaderId in leaderIds)
-        {
-            await invitationNotifier.NotifyInvitationCreatedAsync(leaderId, dto, ct);
-        }
+            await invitationNotifier.NotifyApplicationReceivedAsync(leaderId, groupId, group?.Name, dto, ct);
     }
 
     private static string? SerializeSkills(List<string>? skills)

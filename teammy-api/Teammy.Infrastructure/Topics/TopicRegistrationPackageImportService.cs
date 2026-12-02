@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Teammy.Application.Auth.Dtos;
 using Teammy.Application.Common.Interfaces;
@@ -13,26 +13,26 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
 
     public async Task<CurrentUserDto?> GetCurrentUserAsync(Guid userId, CancellationToken ct)
     {
-        var user = await _db.users.AsNoTracking()
-            .Include(u => u.major)
-            .FirstOrDefaultAsync(u => u.user_id == userId, ct);
+        var user = await _db.Users.AsNoTracking()
+            .Include(u => u.Major)
+            .FirstOrDefaultAsync(u => u.UserId == userId, ct);
 
         if (user is null) return null;
 
-        var roles = await (from ur in _db.user_roles.AsNoTracking()
-                           join r in _db.roles.AsNoTracking() on ur.role_id equals r.role_id
-                           where ur.user_id == userId
-                           select new UserRoleDto(ur.role_id, r.name))
+        var roles = await (from ur in _db.UserRoles.AsNoTracking()
+                           join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+                           where ur.UserId == userId
+                           select new UserRoleDto(ur.RoleId, r.Name))
             .ToListAsync(ct);
 
         var primaryRole = roles.Count > 0 ? roles[0].Name : "student";
 
         JsonElement? skills = null;
-        if (!string.IsNullOrWhiteSpace(user.skills))
+        if (!string.IsNullOrWhiteSpace(user.Skills))
         {
             try
             {
-                using var doc = JsonDocument.Parse(user.skills);
+                using var doc = JsonDocument.Parse(user.Skills);
                 skills = doc.RootElement.Clone();
             }
             catch (JsonException)
@@ -41,75 +41,75 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             }
         }
 
-        var major = user.major is null
+        var major = user.Major is null
             ? null
-            : new MajorSummaryDto(user.major.major_id, user.major.major_name);
+            : new MajorSummaryDto(user.Major.MajorId, user.Major.MajorName);
 
         CurrentUserSemesterDto? semester = null;
-        var currentSemesterId = await _db.student_semesters.AsNoTracking()
-            .Where(s => s.user_id == user.user_id && s.is_current)
-            .Select(s => (Guid?)s.semester_id)
+        var currentSemesterId = await _db.StudentSemesters.AsNoTracking()
+            .Where(s => s.UserId == user.UserId && s.IsCurrent)
+            .Select(s => (Guid?)s.SemesterId)
             .FirstOrDefaultAsync(ct);
 
         if (currentSemesterId.HasValue)
         {
-            var sem = await _db.semesters.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.semester_id == currentSemesterId.Value, ct);
+            var sem = await _db.Semesters.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SemesterId == currentSemesterId.Value, ct);
             if (sem is not null)
             {
                 semester = new CurrentUserSemesterDto(
-                    sem.semester_id,
-                    sem.season ?? string.Empty,
-                    sem.year ?? 0,
-                    sem.start_date ?? default,
-                    sem.end_date ?? default,
-                    sem.is_active);
+                    sem.SemesterId,
+                    sem.Season ?? string.Empty,
+                    sem.Year ?? 0,
+                    sem.StartDate ?? default,
+                    sem.EndDate ?? default,
+                    sem.IsActive);
             }
         }
 
         return new CurrentUserDto(
-            user.user_id,
-            user.email!,
-            user.display_name!,
-            user.avatar_url,
-            user.email_verified,
-            user.skills_completed,
-            user.is_active,
+            user.UserId,
+            user.Email!,
+            user.DisplayName!,
+            user.AvatarUrl,
+            user.EmailVerified,
+            user.SkillsCompleted,
+            user.IsActive,
             primaryRole,
             roles,
-            user.phone,
-            user.student_code,
-            user.gender,
-            user.major_id,
+            user.Phone,
+            user.StudentCode,
+            user.Gender,
+            user.MajorId,
             major,
             semester,
             skills,
-            user.created_at,
-            user.updated_at,
-            user.portfolio_url
+            user.CreatedAt,
+            user.UpdatedAt,
+            user.PortfolioUrl
         );
     }
 
     public async Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct)
     {
         var query =
-            from u in _db.users
-            join m in _db.majors on u.major_id equals m.major_id into mj
+            from u in _db.Users
+            join m in _db.Majors on u.MajorId equals m.MajorId into mj
             from m in mj.DefaultIfEmpty()
-            join p in _db.position_lists on u.desired_position_id equals p.position_id into pj
+            join p in _db.PositionLists on u.DesiredPositionId equals p.PositionId into pj
             from p in pj.DefaultIfEmpty()
-            where u.user_id == userId
-            select new { User = u, MajorName = m.major_name, DesiredPositionName = p.position_name };
+            where u.UserId == userId
+            select new { User = u, MajorName = m.MajorName, DesiredPositionName = p.PositionName };
 
         var row = await query.AsNoTracking().FirstOrDefaultAsync(ct);
         if (row is null) return null;
 
         JsonElement? skills = null;
-        if (!string.IsNullOrWhiteSpace(row.User.skills))
+        if (!string.IsNullOrWhiteSpace(row.User.Skills))
         {
             try
             {
-                using var doc = JsonDocument.Parse(row.User.skills);
+                using var doc = JsonDocument.Parse(row.User.Skills);
                 skills = doc.RootElement.Clone();
             }
             catch (JsonException)
@@ -119,21 +119,21 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
         }
 
         return new UserProfileDto(
-            row.User.user_id,
-            row.User.email!,
-            row.User.display_name!,
-            row.User.phone,
-            row.User.gender,
-            row.User.student_code,
-            row.User.major_id,
+            row.User.UserId,
+            row.User.Email!,
+            row.User.DisplayName!,
+            row.User.Phone,
+            row.User.Gender,
+            row.User.StudentCode,
+            row.User.MajorId,
             row.MajorName,
-            row.User.gpa,
-            row.User.desired_position_id,
+            row.User.Gpa,
+            row.User.DesiredPositionId,
             row.DesiredPositionName,
             skills,
-            row.User.skills_completed,
-            row.User.avatar_url,
-            row.User.portfolio_url
+            row.User.SkillsCompleted,
+            row.User.AvatarUrl,
+            row.User.PortfolioUrl
         );
     }
 
@@ -152,29 +152,29 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
         var statuses = new[] { "pending", "member", "leader" };
 
         var q =
-            from u in _db.users.AsNoTracking()
-            join ur in _db.user_roles.AsNoTracking() on u.user_id equals ur.user_id into urj
+            from u in _db.Users.AsNoTracking()
+            join ur in _db.UserRoles.AsNoTracking() on u.UserId equals ur.UserId into urj
             from ur in urj.DefaultIfEmpty()
-            join r in _db.roles.AsNoTracking() on ur.role_id equals r.role_id into rj
+            join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId into rj
             from r in rj.DefaultIfEmpty()
-            where u.is_active
-            where !majorId.HasValue || u.major_id == majorId
-            where !requireStudentRole || (r != null && r.name == "student")
+            where u.IsActive
+            where !majorId.HasValue || u.MajorId == majorId
+            where !requireStudentRole || (r != null && r.Name == "student")
             where string.IsNullOrEmpty(term)
-                  || EF.Functions.Like(u.email, "%" + term + "%")
-                  || EF.Functions.Like(u.display_name!, "%" + term + "%")
-            orderby u.display_name
+                  || EF.Functions.Like(u.Email, "%" + term + "%")
+                  || EF.Functions.Like(u.DisplayName!, "%" + term + "%")
+            orderby u.DisplayName
             select new UserSearchDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url,
-                u.email_verified,
-                u.major_id,
-                _db.group_members.Any(m =>
-                    m.user_id == u.user_id
-                    && m.semester_id == semesterId
-                    && statuses.Contains(m.status))
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl,
+                u.EmailVerified,
+                u.MajorId,
+                _db.GroupMembers.Any(m =>
+                    m.UserId == u.UserId
+                    && m.SemesterId == semesterId
+                    && statuses.Contains(m.Status))
             );
 
         var result = await q.Distinct().Take(limit).ToListAsync(ct);
@@ -184,43 +184,43 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
     public async Task<IReadOnlyList<AdminUserListItemDto>> GetAllForAdminAsync(CancellationToken ct)
     {
         var q =
-            from u in _db.users
-            join ur in _db.user_roles on u.user_id equals ur.user_id into urj
+            from u in _db.Users
+            join ur in _db.UserRoles on u.UserId equals ur.UserId into urj
             from ur in urj.DefaultIfEmpty()
-            join r in _db.roles on ur.role_id equals r.role_id into rj
+            join r in _db.Roles on ur.RoleId equals r.RoleId into rj
             from r in rj.DefaultIfEmpty()
-            join m in _db.majors on u.major_id equals m.major_id into mj
+            join m in _db.Majors on u.MajorId equals m.MajorId into mj
             from m in mj.DefaultIfEmpty()
-            join ss in _db.student_semesters on u.user_id equals ss.user_id into ssj
-            from ss in ssj.Where(x => x.is_current).DefaultIfEmpty()
-            join s in _db.semesters on ss.semester_id equals s.semester_id into sj
+            join ss in _db.StudentSemesters on u.UserId equals ss.UserId into ssj
+            from ss in ssj.Where(x => x.IsCurrent).DefaultIfEmpty()
+            join s in _db.Semesters on ss.SemesterId equals s.SemesterId into sj
             from s in sj.DefaultIfEmpty()
-            orderby u.created_at descending
+            orderby u.CreatedAt descending
             select new AdminUserListItemDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url,
-                r.name ?? "student",
-                u.email_verified,
-                u.is_active,
-                u.major_id,
-                m.major_name,
-                u.student_code,
-                u.gender,
-                u.gpa,
-                s == null ? null : s.semester_id,
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl,
+                r.Name ?? "student",
+                u.EmailVerified,
+                u.IsActive,
+                u.MajorId,
+                m.MajorName,
+                u.StudentCode,
+                u.Gender,
+                u.Gpa,
+                s == null ? null : s.SemesterId,
                 s == null
                     ? null
                     : new AdminUserSemesterDto(
-                        s.semester_id,
-                        s.season ?? string.Empty,
-                        s.year ?? 0,
-                        s.start_date ?? default,
-                        s.end_date ?? default,
-                        s.is_active),
-                u.created_at,
-                u.portfolio_url
+                        s.SemesterId,
+                        s.Season ?? string.Empty,
+                        s.Year ?? 0,
+                        s.StartDate ?? default,
+                        s.EndDate ?? default,
+                        s.IsActive),
+                u.CreatedAt,
+                u.PortfolioUrl
             );
 
         return await q.AsNoTracking().ToListAsync(ct);
@@ -229,44 +229,44 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
     public async Task<AdminUserDetailDto?> GetAdminDetailAsync(Guid userId, CancellationToken ct)
     {
         var q =
-            from u in _db.users
-            join ur in _db.user_roles on u.user_id equals ur.user_id into urj
+            from u in _db.Users
+            join ur in _db.UserRoles on u.UserId equals ur.UserId into urj
             from ur in urj.DefaultIfEmpty()
-            join r in _db.roles on ur.role_id equals r.role_id into rj
+            join r in _db.Roles on ur.RoleId equals r.RoleId into rj
             from r in rj.DefaultIfEmpty()
-            join m in _db.majors on u.major_id equals m.major_id into mj
+            join m in _db.Majors on u.MajorId equals m.MajorId into mj
             from m in mj.DefaultIfEmpty()
-            join ss in _db.student_semesters on u.user_id equals ss.user_id into ssj
-            from ss in ssj.Where(x => x.is_current).DefaultIfEmpty()
-            join s in _db.semesters on ss.semester_id equals s.semester_id into sj
+            join ss in _db.StudentSemesters on u.UserId equals ss.UserId into ssj
+            from ss in ssj.Where(x => x.IsCurrent).DefaultIfEmpty()
+            join s in _db.Semesters on ss.SemesterId equals s.SemesterId into sj
             from s in sj.DefaultIfEmpty()
-            where u.user_id == userId
+            where u.UserId == userId
             select new AdminUserDetailDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url,
-                r.name ?? "student",
-                u.email_verified,
-                u.is_active,
-                u.major_id,
-                m.major_name,
-                u.student_code,
-                u.gender,
-                u.gpa,
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl,
+                r.Name ?? "student",
+                u.EmailVerified,
+                u.IsActive,
+                u.MajorId,
+                m.MajorName,
+                u.StudentCode,
+                u.Gender,
+                u.Gpa,
                 s == null
                     ? null
                     : new AdminUserSemesterDto(
-                        s.semester_id,
-                        s.season ?? string.Empty,
-                        s.year ?? 0,
-                        s.start_date ?? default,
-                        s.end_date ?? default,
-                        s.is_active),
-                u.skills_completed,
-                u.created_at,
-                u.updated_at,
-                u.portfolio_url
+                        s.SemesterId,
+                        s.Season ?? string.Empty,
+                        s.Year ?? 0,
+                        s.StartDate ?? default,
+                        s.EndDate ?? default,
+                        s.IsActive),
+                u.SkillsCompleted,
+                u.CreatedAt,
+                u.UpdatedAt,
+                u.PortfolioUrl
             );
 
         return await q.AsNoTracking().FirstOrDefaultAsync(ct);
@@ -274,42 +274,42 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
     public async Task<AdminUserDetailDto?> GetByStudentCodeAsync(string studentCode, CancellationToken ct)
     {
         var q =
-            from u in _db.users.AsNoTracking()
-            join ur in _db.user_roles.AsNoTracking() on u.user_id equals ur.user_id
-            join r in _db.roles.AsNoTracking() on ur.role_id equals r.role_id
-            join m in _db.majors on u.major_id equals m.major_id into mj
+            from u in _db.Users.AsNoTracking()
+            join ur in _db.UserRoles.AsNoTracking() on u.UserId equals ur.UserId
+            join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+            join m in _db.Majors on u.MajorId equals m.MajorId into mj
             from m in mj.DefaultIfEmpty()
-            join ss in _db.student_semesters.AsNoTracking() on u.user_id equals ss.user_id into ssj
-            from ss in ssj.Where(x => x.is_current).DefaultIfEmpty()
-            join s in _db.semesters.AsNoTracking() on ss.semester_id equals s.semester_id into sj
+            join ss in _db.StudentSemesters.AsNoTracking() on u.UserId equals ss.UserId into ssj
+            from ss in ssj.Where(x => x.IsCurrent).DefaultIfEmpty()
+            join s in _db.Semesters.AsNoTracking() on ss.SemesterId equals s.SemesterId into sj
             from s in sj.DefaultIfEmpty()
-            where u.student_code == studentCode
+            where u.StudentCode == studentCode
             select new AdminUserDetailDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url,
-                r.name ?? "student",
-                u.email_verified,
-                u.is_active,
-                u.major_id,
-                m.major_name,
-                u.student_code,
-                u.gender,
-                u.gpa,
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl,
+                r.Name ?? "student",
+                u.EmailVerified,
+                u.IsActive,
+                u.MajorId,
+                m.MajorName,
+                u.StudentCode,
+                u.Gender,
+                u.Gpa,
                 s == null
                     ? null
                     : new AdminUserSemesterDto(
-                        s.semester_id,
-                        s.season ?? string.Empty,
-                        s.year ?? 0,
-                        s.start_date ?? default,
-                        s.end_date ?? default,
-                        s.is_active),
-                u.skills_completed,
-                u.created_at,
-                u.updated_at,
-                u.portfolio_url
+                        s.SemesterId,
+                        s.Season ?? string.Empty,
+                        s.Year ?? 0,
+                        s.StartDate ?? default,
+                        s.EndDate ?? default,
+                        s.IsActive),
+                u.SkillsCompleted,
+                u.CreatedAt,
+                u.UpdatedAt,
+                u.PortfolioUrl
             );
 
         return await q.AsNoTracking().FirstOrDefaultAsync(ct);
@@ -321,27 +321,27 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             return Task.FromResult<Guid?>(null);
 
         var normalized = email.Trim().ToLowerInvariant();
-        return _db.users.AsNoTracking()
-            .Where(u => u.email != null && u.email.ToLower() == normalized)
-            .Select(u => (Guid?)u.user_id)
+        return _db.Users.AsNoTracking()
+            .Where(u => u.Email != null && u.Email.ToLower() == normalized)
+            .Select(u => (Guid?)u.UserId)
             .FirstOrDefaultAsync(ct);
     }
     public async Task<IReadOnlyList<AdminMajorStatsDto>> GetMajorStatsAsync(Guid semesterId, CancellationToken ct)
     {
         var activeStatuses = new[] { "member", "leader" };
 
-        var majors = await _db.majors.AsNoTracking()
-            .OrderBy(m => m.major_name)
-            .Select(m => new { m.major_id, Name = m.major_name ?? "Unknown" })
+        var majors = await _db.Majors.AsNoTracking()
+            .OrderBy(m => m.MajorName)
+            .Select(m => new { m.MajorId, Name = m.MajorName ?? "Unknown" })
             .ToListAsync(ct);
 
         if (majors.Count == 0)
             return Array.Empty<AdminMajorStatsDto>();
 
         var groupsByMajor = await (
-            from g in _db.groups.AsNoTracking()
-            where g.semester_id == semesterId && g.major_id != null
-            group g by g.major_id!.Value into gg
+            from g in _db.Groups.AsNoTracking()
+            where g.SemesterId == semesterId && g.MajorId != null
+            group g by g.MajorId!.Value into gg
             select new
             {
                 MajorId = gg.Key,
@@ -349,11 +349,11 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             }).ToDictionaryAsync(x => x.MajorId, x => x.Count, ct);
 
         var studentBase =
-            from u in _db.users.AsNoTracking()
-            join ur in _db.user_roles.AsNoTracking() on u.user_id equals ur.user_id
-            join r in _db.roles.AsNoTracking() on ur.role_id equals r.role_id
-            where r.name == "student" && u.major_id != null
-            select new { u.user_id, MajorId = u.major_id!.Value };
+            from u in _db.Users.AsNoTracking()
+            join ur in _db.UserRoles.AsNoTracking() on u.UserId equals ur.UserId
+            join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+            where r.Name == "student" && u.MajorId != null
+            select new { u.UserId, MajorId = u.MajorId!.Value };
 
         var studentsByMajor = await (
             from s in studentBase
@@ -361,32 +361,32 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             select new
             {
                 MajorId = sg.Key,
-                Count = sg.Select(x => x.user_id).Distinct().Count()
+                Count = sg.Select(x => x.UserId).Distinct().Count()
             }).ToDictionaryAsync(x => x.MajorId, x => x.Count, ct);
 
-        var members = _db.group_members
+        var members = _db.GroupMembers
             .AsNoTracking()
-            .Where(m => m.semester_id == semesterId && activeStatuses.Contains(m.status));
+            .Where(m => m.SemesterId == semesterId && activeStatuses.Contains(m.Status));
 
         var studentsWithoutGroup = await (
             from s in studentBase
-            join gm in members on s.user_id equals gm.user_id into gmj
+            join gm in members on s.UserId equals gm.UserId into gmj
             from gm in gmj.DefaultIfEmpty()
             where gm == null
             group s by s.MajorId into sg
             select new
             {
                 MajorId = sg.Key,
-                Count = sg.Select(x => x.user_id).Distinct().Count()
+                Count = sg.Select(x => x.UserId).Distinct().Count()
             }).ToDictionaryAsync(x => x.MajorId, x => x.Count, ct);
 
         var result = majors
             .Select(m => new AdminMajorStatsDto(
-                m.major_id,
+                m.MajorId,
                 m.Name,
-                groupsByMajor.TryGetValue(m.major_id, out var gCount) ? gCount : 0,
-                studentsByMajor.TryGetValue(m.major_id, out var sCount) ? sCount : 0,
-                studentsWithoutGroup.TryGetValue(m.major_id, out var swgCount) ? swgCount : 0))
+                groupsByMajor.TryGetValue(m.MajorId, out var gCount) ? gCount : 0,
+                studentsByMajor.TryGetValue(m.MajorId, out var sCount) ? sCount : 0,
+                studentsWithoutGroup.TryGetValue(m.MajorId, out var swgCount) ? swgCount : 0))
             .ToList();
 
         return result;

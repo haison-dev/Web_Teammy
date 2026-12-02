@@ -1,4 +1,4 @@
-namespace Teammy.Application.Dashboard.Dtos;
+﻿namespace Teammy.Application.Dashboard.Dtos;
 
 public sealed record DashboardStatsDto(
     int TotalUsers,

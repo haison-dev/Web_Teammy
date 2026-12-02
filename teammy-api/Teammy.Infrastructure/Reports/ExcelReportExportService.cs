@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Activity.Dtos;
@@ -229,69 +229,69 @@ public sealed class ExcelReportExportService(
         var groupNameMap = groups.ToDictionary(g => g.Id, g => g.Name);
 
         var taskRows = await (
-            from t in db.tasks.AsNoTracking()
-            join c in db.columns.AsNoTracking() on t.column_id equals c.column_id into cc
+            from t in db.Tasks.AsNoTracking()
+            join c in db.Columns.AsNoTracking() on t.ColumnId equals c.ColumnId into cc
             from c in cc.DefaultIfEmpty()
-            join b in db.boards.AsNoTracking() on c.board_id equals b.board_id into bb
+            join b in db.Boards.AsNoTracking() on c.BoardId equals b.BoardId into bb
             from b in bb.DefaultIfEmpty()
-            where groupIds.Contains(t.group_id)
+            where groupIds.Contains(t.GroupId)
             select new
             {
-                t.task_id,
-                t.group_id,
-                t.column_id,
-                ColumnName = c != null ? c.column_name : null,
-                BoardId = b != null ? (Guid?)b.board_id : null,
-                t.title,
-                t.description,
-                t.status,
-                t.priority,
-                t.due_date,
-                t.created_at,
-                t.updated_at
+                t.TaskId,
+                t.GroupId,
+                t.ColumnId,
+                ColumnName = c != null ? c.ColumnName : null,
+                BoardId = b != null ? (Guid?)b.BoardId : null,
+                t.Title,
+                t.Description,
+                t.Status,
+                t.Priority,
+                t.DueDate,
+                t.CreatedAt,
+                t.UpdatedAt
             }
         ).ToListAsync(ct);
 
         if (request.StartDateUtc.HasValue || request.EndDateUtc.HasValue)
         {
             taskRows = taskRows
-                .Where(t => MatchesDate(t.created_at, request))
+                .Where(t => MatchesDate(t.CreatedAt, request))
                 .ToList();
         }
 
-        var taskIds = taskRows.Select(t => t.task_id).ToList();
+        var taskIds = taskRows.Select(t => t.TaskId).ToList();
         var assignees = await (
-            from a in db.task_assignments.AsNoTracking()
-            join u in db.users.AsNoTracking() on a.user_id equals u.user_id
-            where taskIds.Contains(a.task_id)
-            select new { a.task_id, u.display_name, u.email }
+            from a in db.TaskAssignments.AsNoTracking()
+            join u in db.Users.AsNoTracking() on a.UserId equals u.UserId
+            where taskIds.Contains(a.TaskId)
+            select new { a.TaskId, u.DisplayName, u.Email }
         ).ToListAsync(ct);
 
         var assigneeMap = assignees
-            .GroupBy(x => x.task_id)
+            .GroupBy(x => x.TaskId)
             .ToDictionary(
                 g => g.Key,
-                g => string.Join(", ", g.Select(x => x.display_name ?? x.email).Where(x => !string.IsNullOrWhiteSpace(x)))
+                g => string.Join(", ", g.Select(x => x.DisplayName ?? x.Email).Where(x => !string.IsNullOrWhiteSpace(x)))
             );
 
         var row = 2;
-        foreach (var t in taskRows.OrderBy(t => groupNameMap.TryGetValue(t.group_id, out var name) ? name : string.Empty)
-                                  .ThenBy(t => t.created_at))
+        foreach (var t in taskRows.OrderBy(t => groupNameMap.TryGetValue(t.GroupId, out var name) ? name : string.Empty)
+                                  .ThenBy(t => t.CreatedAt))
         {
-            ws.Cell(row, 1).Value = t.task_id.ToString();
-            ws.Cell(row, 2).Value = t.group_id.ToString();
-            ws.Cell(row, 3).Value = groupNameMap.TryGetValue(t.group_id, out var gname) ? gname : "-";
+            ws.Cell(row, 1).Value = t.TaskId.ToString();
+            ws.Cell(row, 2).Value = t.GroupId.ToString();
+            ws.Cell(row, 3).Value = groupNameMap.TryGetValue(t.GroupId, out var gname) ? gname : "-";
             ws.Cell(row, 4).Value = t.BoardId?.ToString() ?? "-";
-            ws.Cell(row, 5).Value = t.column_id.ToString();
+            ws.Cell(row, 5).Value = t.ColumnId.ToString();
             ws.Cell(row, 6).Value = t.ColumnName ?? "-";
-            ws.Cell(row, 7).Value = t.title;
-            ws.Cell(row, 8).Value = t.description ?? "-";
-            ws.Cell(row, 9).Value = t.status ?? "-";
-            ws.Cell(row, 10).Value = t.priority ?? "-";
-            ws.Cell(row, 11).Value = t.due_date?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            ws.Cell(row, 12).Value = assigneeMap.TryGetValue(t.task_id, out var list) ? list : string.Empty;
-            ws.Cell(row, 13).Value = t.created_at.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            ws.Cell(row, 14).Value = t.updated_at.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            ws.Cell(row, 7).Value = t.Title;
+            ws.Cell(row, 8).Value = t.Description ?? "-";
+            ws.Cell(row, 9).Value = t.Status ?? "-";
+            ws.Cell(row, 10).Value = t.Priority ?? "-";
+            ws.Cell(row, 11).Value = t.DueDate?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            ws.Cell(row, 12).Value = assigneeMap.TryGetValue(t.TaskId, out var list) ? list : string.Empty;
+            ws.Cell(row, 13).Value = t.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            ws.Cell(row, 14).Value = t.UpdatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             row++;
         }
 

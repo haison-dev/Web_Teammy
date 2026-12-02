@@ -1,7 +1,16 @@
-root = true
+﻿root = true
+
+# Mọi file: UTF-8 có BOM, xuống dòng CRLF
+[*]
+charset = utf-8-bom
+end_of_line = crlf
+
+# Ngoại lệ: BOM và CRLF làm hỏng biến môi trường và shell script
+[{.env,.env.*,*.sh}]
+charset = utf-8
+end_of_line = lf
 
 [*.cs]
-charset = utf-8
 indent_style = space
 indent_size = 4
 trim_trailing_whitespace = true

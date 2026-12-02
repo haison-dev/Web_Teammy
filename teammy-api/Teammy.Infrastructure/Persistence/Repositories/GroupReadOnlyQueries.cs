@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
@@ -9,7 +9,7 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQueries
 {
     public async Task<Guid?> GetActiveSemesterIdAsync(CancellationToken ct)
-        => await db.semesters.Where(s => s.is_active).Select(s => (Guid?)s.semester_id).FirstOrDefaultAsync(ct);
+        => await db.Semesters.Where(s => s.IsActive).Select(s => (Guid?)s.SemesterId).FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<GroupSummaryDto>> ListGroupsAsync(
        string? status, Guid? majorId, Guid? topicId, CancellationToken ct)
@@ -17,63 +17,63 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
         var activeStatuses = new[] { "member", "leader" };
 
         var q =
-            from g in db.groups.AsNoTracking()
-            join s in db.semesters.AsNoTracking()
-                on g.semester_id equals s.semester_id
-            join t in db.topics.AsNoTracking()
-                on g.topic_id equals t.topic_id into topicJoin
+            from g in db.Groups.AsNoTracking()
+            join s in db.Semesters.AsNoTracking()
+                on g.SemesterId equals s.SemesterId
+            join t in db.Topics.AsNoTracking()
+                on g.TopicId equals t.TopicId into topicJoin
             from t in topicJoin.DefaultIfEmpty()
-            join m in db.majors.AsNoTracking()
-                on g.major_id equals m.major_id into majorJoin
+            join m in db.Majors.AsNoTracking()
+                on g.MajorId equals m.MajorId into majorJoin
             from m in majorJoin.DefaultIfEmpty()
-            join u in db.users.AsNoTracking()
-                on g.mentor_id equals u.user_id into mentorJoin
+            join u in db.Users.AsNoTracking()
+                on g.MentorId equals u.UserId into mentorJoin
             from u in mentorJoin.DefaultIfEmpty()
             select new { g, s, t, m, u};
 
         if (!string.IsNullOrWhiteSpace(status))
-            q = q.Where(x => x.g.status == status);
+            q = q.Where(x => x.g.Status == status);
 
         if (majorId.HasValue)
-            q = q.Where(x => x.g.major_id == majorId.Value);
+            q = q.Where(x => x.g.MajorId == majorId.Value);
 
         if (topicId.HasValue)
-            q = q.Where(x => x.g.topic_id == topicId.Value);
+            q = q.Where(x => x.g.TopicId == topicId.Value);
 
         var list = await q
             .Select(x => new GroupSummaryDto(
-                x.g.group_id,
+                x.g.GroupId,
                 new SemesterDto(
-                    x.s.semester_id,
-                    x.s.season,
-                    x.s.year,
-                    x.s.start_date,
-                    x.s.end_date,
-                    x.s.is_active
+                    x.s.SemesterId,
+                    x.s.Season,
+                    x.s.Year,
+                    x.s.StartDate,
+                    x.s.EndDate,
+                    x.s.IsActive
                 ),
-                x.g.name,
-                x.g.description,
-                x.g.status,
-                x.g.max_members,
+                x.g.Name,
+                x.g.Description,
+                x.g.Status,
+                x.g.MaxMembers,
                 x.t == null ? null : new TopicDto(
-                    x.t.topic_id,
-                    x.t.title,
-                    x.t.description
+                    x.t.TopicId,
+                    x.t.Title,
+                    x.t.Description
                 ),
                 x.m == null ? null : new MajorDto(
-                    x.m.major_id,
-                    x.m.major_name
+                    x.m.MajorId,
+                    x.m.MajorName
                 ),
                     x.u == null ? null : new MentorDto(
-                      x.u.user_id,
-                     x.u.display_name,
-                      x.u.avatar_url,
-                      x.u.email
+                      x.u.UserId,
+                     x.u.DisplayName,
+                      x.u.AvatarUrl,
+                      x.u.Email
     ),
-                db.group_members.Count(m =>
-                    m.group_id == x.g.group_id &&
-                    activeStatuses.Contains(m.status)),
-                ParseSkills(x.g.skills)
+                db.GroupMembers.Count(m =>
+                    m.GroupId == x.g.GroupId &&
+                    activeStatuses.Contains(m.Status)),
+                ParseSkills(x.g.Skills)
             ))
             .ToListAsync(ct);
 
@@ -84,43 +84,43 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
     public async Task<GroupDetailDto?> GetGroupAsync(Guid id, CancellationToken ct)
     {
         var activeStatuses = new[] { "member", "leader" };
-        return await db.groups.AsNoTracking()
-            .Where(g => g.group_id == id)
+        return await db.Groups.AsNoTracking()
+            .Where(g => g.GroupId == id)
             .Select(g => new GroupDetailDto(
-                g.group_id,
-                g.semester_id,
-                g.name,
-                g.description,
-                g.status,
-                g.max_members,
-                g.topic_id,
-                g.major_id,
-                db.group_members.Count(m => m.group_id == g.group_id && activeStatuses.Contains(m.status)),
-                ParseSkills(g.skills),
-                g.mentor_ids
+                g.GroupId,
+                g.SemesterId,
+                g.Name,
+                g.Description,
+                g.Status,
+                g.MaxMembers,
+                g.TopicId,
+                g.MajorId,
+                db.GroupMembers.Count(m => m.GroupId == g.GroupId && activeStatuses.Contains(m.Status)),
+                ParseSkills(g.Skills),
+                g.MentorIds
             ))
             .FirstOrDefaultAsync(ct);
     }
 
     public Task<bool> IsLeaderAsync(Guid groupId, Guid userId, CancellationToken ct)
-        => db.group_members.AsNoTracking().AnyAsync(x => x.group_id == groupId && x.user_id == userId && x.status == "leader", ct);
+        => db.GroupMembers.AsNoTracking().AnyAsync(x => x.GroupId == groupId && x.UserId == userId && x.Status == "leader", ct);
 
     public Task<bool> HasActiveMembershipInSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct)
-        => db.group_members.AsNoTracking().AnyAsync(x => x.user_id == userId && x.semester_id == semesterId && (x.status == "pending" || x.status == "member" || x.status == "leader"), ct);
+        => db.GroupMembers.AsNoTracking().AnyAsync(x => x.UserId == userId && x.SemesterId == semesterId && (x.Status == "pending" || x.Status == "member" || x.Status == "leader"), ct);
 
     public async Task<(int MaxMembers, int ActiveCount)> GetGroupCapacityAsync(Guid groupId, CancellationToken ct)
     {
-        var g = await db.groups.AsNoTracking().FirstOrDefaultAsync(x => x.group_id == groupId, ct)
+        var g = await db.Groups.AsNoTracking().FirstOrDefaultAsync(x => x.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        var activeCount = await db.group_members.AsNoTracking().CountAsync(x => x.group_id == groupId && (x.status == "member" || x.status == "leader"), ct);
-        return (g.max_members, activeCount);
+        var activeCount = await db.GroupMembers.AsNoTracking().CountAsync(x => x.GroupId == groupId && (x.Status == "member" || x.Status == "leader"), ct);
+        return (g.MaxMembers, activeCount);
     }
 
     public async Task<Guid?> GetLeaderGroupIdAsync(Guid userId, Guid semesterId, CancellationToken ct)
     {
-        var groupId = await db.group_members.AsNoTracking()
-            .Where(m => m.user_id == userId && m.semester_id == semesterId && m.status == "leader")
-            .Select(m => (Guid?)m.group_id)
+        var groupId = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.UserId == userId && m.SemesterId == semesterId && m.Status == "leader")
+            .Select(m => (Guid?)m.GroupId)
             .FirstOrDefaultAsync(ct);
         return groupId;
     }
@@ -134,23 +134,23 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
         Guid? semId = semesterId;
         if (!semId.HasValue)
         {
-            semId = await db.student_semesters.AsNoTracking()
-                .Where(s => s.user_id == userId && s.is_current)
-                .Select(s => (Guid?)s.semester_id)
+            semId = await db.StudentSemesters.AsNoTracking()
+                .Where(s => s.UserId == userId && s.IsCurrent)
+                .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
         if (!semId.HasValue)
         {
-            semId = await db.student_semesters.AsNoTracking()
-                .Where(s => s.user_id == userId && s.is_current)
-                .Select(s => (Guid?)s.semester_id)
+            semId = await db.StudentSemesters.AsNoTracking()
+                .Where(s => s.UserId == userId && s.IsCurrent)
+                .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
         }
 
         if (!semId.HasValue)
         {
-            semId = await db.semesters.AsNoTracking()
-                .Where(s => s.is_active)
-                .Select(s => (Guid?)s.semester_id)
+            semId = await db.Semesters.AsNoTracking()
+                .Where(s => s.IsActive)
+                .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
         }
         }
@@ -163,17 +163,17 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
         if (semId.HasValue)
         {
             memberGroups = await (
-                from m in db.group_members.AsNoTracking()
-                join g in db.groups.AsNoTracking() on m.group_id equals g.group_id
-                where m.user_id == userId && g.semester_id == semId.Value
+                from m in db.GroupMembers.AsNoTracking()
+                join g in db.Groups.AsNoTracking() on m.GroupId equals g.GroupId
+                where m.UserId == userId && g.SemesterId == semId.Value
                 select new MyGroupDto(
-                    g.group_id,
-                    g.semester_id,
-                    g.name,
-                    g.status,
-                    g.max_members,
-                    db.group_members.Count(x => x.group_id == g.group_id && activeStatuses.Contains(x.status)),
-                    m.status
+                    g.GroupId,
+                    g.SemesterId,
+                    g.Name,
+                    g.Status,
+                    g.MaxMembers,
+                    db.GroupMembers.Count(x => x.GroupId == g.GroupId && activeStatuses.Contains(x.Status)),
+                    m.Status
                 )
             ).ToListAsync(ct);
         }
@@ -181,17 +181,17 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
         if (hasExplicitSemesterId && semId.HasValue)
         {
             mentorGroups = await (
-                from g in db.groups.AsNoTracking()
-                where g.semester_id == semId.Value
-                      && (g.mentor_id == userId
-                          || (g.mentor_ids != null && g.mentor_ids.Contains(userId)))
+                from g in db.Groups.AsNoTracking()
+                where g.SemesterId == semId.Value
+                      && (g.MentorId == userId
+                          || (g.MentorIds != null && g.MentorIds.Contains(userId)))
                 select new MyGroupDto(
-                    g.group_id,
-                    g.semester_id,
-                    g.name,
-                    g.status,
-                    g.max_members,
-                    db.group_members.Count(x => x.group_id == g.group_id && activeStatuses.Contains(x.status)),
+                    g.GroupId,
+                    g.SemesterId,
+                    g.Name,
+                    g.Status,
+                    g.MaxMembers,
+                    db.GroupMembers.Count(x => x.GroupId == g.GroupId && activeStatuses.Contains(x.Status)),
                     "mentor"
                 )
             ).ToListAsync(ct);
@@ -199,16 +199,16 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
         else
         {
             mentorGroups = await (
-                from g in db.groups.AsNoTracking()
-                where g.mentor_id == userId
-                      || (g.mentor_ids != null && g.mentor_ids.Contains(userId))
+                from g in db.Groups.AsNoTracking()
+                where g.MentorId == userId
+                      || (g.MentorIds != null && g.MentorIds.Contains(userId))
                 select new MyGroupDto(
-                    g.group_id,
-                    g.semester_id,
-                    g.name,
-                    g.status,
-                    g.max_members,
-                    db.group_members.Count(x => x.group_id == g.group_id && activeStatuses.Contains(x.status)),
+                    g.GroupId,
+                    g.SemesterId,
+                    g.Name,
+                    g.Status,
+                    g.MaxMembers,
+                    db.GroupMembers.Count(x => x.GroupId == g.GroupId && activeStatuses.Contains(x.Status)),
                     "mentor"
                 )
             ).ToListAsync(ct);
@@ -225,113 +225,113 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
     }
     public async Task<GroupMentorDto?> GetMentorAsync(Guid groupId, CancellationToken ct)
     {
-        var info = await db.groups.AsNoTracking()
-            .Where(g => g.group_id == groupId)
-            .Select(g => new { g.mentor_id, g.mentor_ids })
+        var info = await db.Groups.AsNoTracking()
+            .Where(g => g.GroupId == groupId)
+            .Select(g => new { g.MentorId, g.MentorIds })
             .FirstOrDefaultAsync(ct);
         if (info is null)
             return null;
 
-        Guid? mentorId = info.mentor_id;
-        if (!mentorId.HasValue && info.mentor_ids is { Length: > 0 })
-            mentorId = info.mentor_ids[0];
+        Guid? mentorId = info.MentorId;
+        if (!mentorId.HasValue && info.MentorIds is { Length: > 0 })
+            mentorId = info.MentorIds[0];
         if (!mentorId.HasValue)
             return null;
 
-        return await db.users.AsNoTracking()
-            .Where(u => u.user_id == mentorId.Value)
+        return await db.Users.AsNoTracking()
+            .Where(u => u.UserId == mentorId.Value)
             .Select(u => new GroupMentorDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url))
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl))
             .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<GroupMentorDto>> GetMentorsAsync(Guid groupId, CancellationToken ct)
     {
-        var info = await db.groups.AsNoTracking()
-            .Where(g => g.group_id == groupId)
-            .Select(g => new { g.mentor_id, g.mentor_ids })
+        var info = await db.Groups.AsNoTracking()
+            .Where(g => g.GroupId == groupId)
+            .Select(g => new { g.MentorId, g.MentorIds })
             .FirstOrDefaultAsync(ct);
         if (info is null)
             return Array.Empty<GroupMentorDto>();
 
         var ids = new List<Guid>();
-        if (info.mentor_ids is { Length: > 0 })
-            ids.AddRange(info.mentor_ids);
-        if (info.mentor_id.HasValue)
-            ids.Add(info.mentor_id.Value);
+        if (info.MentorIds is { Length: > 0 })
+            ids.AddRange(info.MentorIds);
+        if (info.MentorId.HasValue)
+            ids.Add(info.MentorId.Value);
         if (ids.Count == 0)
             return Array.Empty<GroupMentorDto>();
 
         var distinctIds = ids.Distinct().ToList();
-        var mentors = await db.users.AsNoTracking()
-            .Where(u => distinctIds.Contains(u.user_id))
+        var mentors = await db.Users.AsNoTracking()
+            .Where(u => distinctIds.Contains(u.UserId))
             .Select(u => new GroupMentorDto(
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url))
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl))
             .ToListAsync(ct);
         return mentors;
     }
     public async Task<IReadOnlyList<Teammy.Application.Groups.Dtos.GroupMemberDto>> ListActiveMembersAsync(Guid groupId, CancellationToken ct)
     {
-        var members = await (from m in db.group_members.AsNoTracking()
-                             join u in db.users.AsNoTracking() on m.user_id equals u.user_id
-                             where m.group_id == groupId && (m.status == "member" || m.status == "leader")
-                             orderby m.status descending, m.joined_at
+        var members = await (from m in db.GroupMembers.AsNoTracking()
+                             join u in db.Users.AsNoTracking() on m.UserId equals u.UserId
+                             where m.GroupId == groupId && (m.Status == "member" || m.Status == "leader")
+                             orderby m.Status descending, m.JoinedAt
                              select new { Member = m, User = u }).ToListAsync(ct);
 
-        var memberIds = members.Select(x => x.Member.group_member_id).ToList();
-        var rolesLookup = await db.group_member_roles.AsNoTracking()
-            .Where(r => memberIds.Contains(r.group_member_id))
-            .GroupBy(r => r.group_member_id)
+        var memberIds = members.Select(x => x.Member.GroupMemberId).ToList();
+        var rolesLookup = await db.GroupMemberRoles.AsNoTracking()
+            .Where(r => memberIds.Contains(r.GroupMemberId))
+            .GroupBy(r => r.GroupMemberId)
             .Select(g => new
             {
                 GroupMemberId = g.Key,
                 Role = g
-                    .OrderByDescending(r => r.assigned_at)
-                    .Select(r => r.role_name)
+                    .OrderByDescending(r => r.AssignedAt)
+                    .Select(r => r.RoleName)
                     .FirstOrDefault()
             })
             .ToDictionaryAsync(x => x.GroupMemberId, x => x.Role, ct);
 
         return members.Select(x => new Teammy.Application.Groups.Dtos.GroupMemberDto(
-            x.User.user_id,
-            x.User.email!,
-            x.User.display_name!,
-            x.Member.status,
-            x.Member.joined_at,
-            x.User.avatar_url,
-            rolesLookup.TryGetValue(x.Member.group_member_id, out var role) ? role : null)).ToList();
+            x.User.UserId,
+            x.User.Email!,
+            x.User.DisplayName!,
+            x.Member.Status,
+            x.Member.JoinedAt,
+            x.User.AvatarUrl,
+            rolesLookup.TryGetValue(x.Member.GroupMemberId, out var role) ? role : null)).ToList();
     }
 
     public Task<bool> IsActiveMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
-        => db.group_members.AsNoTracking()
-            .AnyAsync(m => m.group_id == groupId
-                           && m.user_id == userId
-                           && (m.status == "member" || m.status == "leader"), ct);
+        => db.GroupMembers.AsNoTracking()
+            .AnyAsync(m => m.GroupId == groupId
+                           && m.UserId == userId
+                           && (m.Status == "member" || m.Status == "leader"), ct);
 
     public Task<bool> IsMentorAsync(Guid groupId, Guid userId, CancellationToken ct)
-        => db.groups.AsNoTracking()
-            .AnyAsync(g => g.group_id == groupId
-                           && (g.mentor_id == userId
-                               || (g.mentor_ids != null && g.mentor_ids.Contains(userId))), ct);
+        => db.Groups.AsNoTracking()
+            .AnyAsync(g => g.GroupId == groupId
+                           && (g.MentorId == userId
+                               || (g.MentorIds != null && g.MentorIds.Contains(userId))), ct);
     public async Task<Teammy.Application.Groups.Dtos.UserGroupCheckDto> CheckUserGroupAsync(Guid userId, Guid? semesterId, bool includePending, CancellationToken ct)
     {
         Guid? semId = semesterId;
         if (!semId.HasValue)
         {
-            semId = await db.student_semesters.AsNoTracking()
-                .Where(s => s.user_id == userId && s.is_current)
-                .Select(s => (Guid?)s.semester_id)
+            semId = await db.StudentSemesters.AsNoTracking()
+                .Where(s => s.UserId == userId && s.IsCurrent)
+                .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
             if (!semId.HasValue)
-                semId = await db.semesters.AsNoTracking()
-                    .Where(s => s.is_active)
-                    .Select(s => (Guid?)s.semester_id)
+                semId = await db.Semesters.AsNoTracking()
+                    .Where(s => s.IsActive)
+                    .Select(s => (Guid?)s.SemesterId)
                     .FirstOrDefaultAsync(ct);
         }
 
@@ -340,97 +340,97 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
 
         var statuses = includePending ? new[] { "pending", "member", "leader" } : new[] { "member", "leader" };
 
-        var row = await db.group_members.AsNoTracking()
-            .Where(m => m.user_id == userId && m.semester_id == semId.Value && statuses.Contains(m.status))
-            .Select(m => new { m.group_id, m.status })
+        var row = await db.GroupMembers.AsNoTracking()
+            .Where(m => m.UserId == userId && m.SemesterId == semId.Value && statuses.Contains(m.Status))
+            .Select(m => new { m.GroupId, m.Status })
             .FirstOrDefaultAsync(ct);
 
         return row is null
             ? new Teammy.Application.Groups.Dtos.UserGroupCheckDto(false, semId.Value, null, null)
-            : new Teammy.Application.Groups.Dtos.UserGroupCheckDto(true, semId.Value, row.group_id, row.status);
+            : new Teammy.Application.Groups.Dtos.UserGroupCheckDto(true, semId.Value, row.GroupId, row.Status);
     }
 
     public Task<(Guid SemesterId, string? Season, int? Year, DateOnly? StartDate, DateOnly? EndDate, bool IsActive)?> GetSemesterAsync(Guid semesterId, CancellationToken ct)
-        => db.semesters.AsNoTracking()
-            .Where(s => s.semester_id == semesterId)
-            .Select(s => new ValueTuple<Guid, string?, int?, DateOnly?, DateOnly?, bool>(s.semester_id, s.season, s.year, s.start_date, s.end_date, s.is_active))
+        => db.Semesters.AsNoTracking()
+            .Where(s => s.SemesterId == semesterId)
+            .Select(s => new ValueTuple<Guid, string?, int?, DateOnly?, DateOnly?, bool>(s.SemesterId, s.Season, s.Year, s.StartDate, s.EndDate, s.IsActive))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string?, int?, DateOnly?, DateOnly?, bool>?)null : t.Result, ct);
     public Task<(Guid TopicId, string Title,string? Description, string Status, Guid CreatedBy, DateTime? CreatedAt)?> GetTopicAsync(Guid topicId, CancellationToken ct)
-        => db.topics.AsNoTracking()
-            .Where(t => t.topic_id == topicId)
-            .Select(t => new ValueTuple<Guid, string, string?, string, Guid, DateTime?>(t.topic_id, t.title, t.description, t.status, t.created_by, t.created_at))
+        => db.Topics.AsNoTracking()
+            .Where(t => t.TopicId == topicId)
+            .Select(t => new ValueTuple<Guid, string, string?, string, Guid, DateTime?>(t.TopicId, t.Title, t.Description, t.Status, t.CreatedBy, t.CreatedAt))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string, string?, string, Guid, DateTime?>?)null : t.Result, ct);
 
     public async Task<(int MinSize, int MaxSize)> GetGroupSizePolicyAsync(Guid semesterId, CancellationToken ct)
     {
-        var policy = await db.semester_policies.AsNoTracking()
-            .Where(p => p.semester_id == semesterId)
-            .Select(p => new { p.desired_group_size_min, p.desired_group_size_max })
+        var policy = await db.SemesterPolicies.AsNoTracking()
+            .Where(p => p.SemesterId == semesterId)
+            .Select(p => new { p.DesiredGroupSizeMin, p.DesiredGroupSizeMax })
             .FirstOrDefaultAsync(ct);
         if (policy is null)
             return (4, 6);
-        var min = policy.desired_group_size_min <= 0 ? 4 : policy.desired_group_size_min;
-        var max = policy.desired_group_size_max < min ? min : policy.desired_group_size_max;
+        var min = policy.DesiredGroupSizeMin <= 0 ? 4 : policy.DesiredGroupSizeMin;
+        var max = policy.DesiredGroupSizeMax < min ? min : policy.DesiredGroupSizeMax;
         return (min, max);
     }
     public Task<(Guid MajorId, string MajorName)?> GetMajorAsync(Guid majorId, CancellationToken ct)
-        => db.majors.AsNoTracking()
-            .Where(m => m.major_id == majorId)
-            .Select(m => new ValueTuple<Guid, string>(m.major_id, m.major_name))
+        => db.Majors.AsNoTracking()
+            .Where(m => m.MajorId == majorId)
+            .Select(m => new ValueTuple<Guid, string>(m.MajorId, m.MajorName))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string>?)null : t.Result, ct);
 
     public Task<bool> GroupNameExistsAsync(Guid semesterId, string name, Guid? excludeGroupId, CancellationToken ct)
-        => db.groups.AsNoTracking()
-            .AnyAsync(g => g.semester_id == semesterId && g.name == name && (!excludeGroupId.HasValue || g.group_id != excludeGroupId.Value), ct);
+        => db.Groups.AsNoTracking()
+            .AnyAsync(g => g.SemesterId == semesterId && g.Name == name && (!excludeGroupId.HasValue || g.GroupId != excludeGroupId.Value), ct);
 
     public async Task<IReadOnlyList<Teammy.Application.Groups.Dtos.GroupPendingItemDto>> GetUnifiedPendingAsync(Guid groupId, CancellationToken ct)
     {
         var apps = await (
-            from c in db.candidates.AsNoTracking()
-            join p in db.recruitment_posts.AsNoTracking() on c.post_id equals p.post_id
-            join u in db.users.AsNoTracking() on c.applicant_user_id equals u.user_id
-            where p.group_id == groupId && c.status == "pending" && c.applicant_user_id != null
-            orderby c.created_at descending
+            from c in db.Candidates.AsNoTracking()
+            join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
+            join u in db.Users.AsNoTracking() on c.ApplicantUserId equals u.UserId
+            where p.GroupId == groupId && c.Status == "pending" && c.ApplicantUserId != null
+            orderby c.CreatedAt descending
             select new Teammy.Application.Groups.Dtos.GroupPendingItemDto(
                 "application",
-                c.candidate_id,
-                p.post_id,
-                u.user_id,
-                u.email!,
-                u.display_name!,
-                u.avatar_url,
-                c.created_at,
-                c.message,
+                c.CandidateId,
+                p.PostId,
+                u.UserId,
+                u.Email!,
+                u.DisplayName!,
+                u.AvatarUrl,
+                c.CreatedAt,
+                c.Message,
                 null,
                 null,
                 null)
         ).ToListAsync(ct);
 
         var invs = await (
-            from i in db.invitations.AsNoTracking()
-            join u in db.users.AsNoTracking() on i.invitee_user_id equals u.user_id into uu
+            from i in db.Invitations.AsNoTracking()
+            join u in db.Users.AsNoTracking() on i.InviteeUserId equals u.UserId into uu
             from u in uu.DefaultIfEmpty()
-            join t in db.topics.AsNoTracking() on i.topic_id equals t.topic_id into tt
+            join t in db.Topics.AsNoTracking() on i.TopicId equals t.TopicId into tt
             from t in tt.DefaultIfEmpty()
-            where i.group_id == groupId && i.status == "pending"
-                  && (i.topic_id == null || i.responded_at != null)
-            orderby i.created_at descending
+            where i.GroupId == groupId && i.Status == "pending"
+                  && (i.TopicId == null || i.RespondedAt != null)
+            orderby i.CreatedAt descending
             select new Teammy.Application.Groups.Dtos.GroupPendingItemDto(
-                i.topic_id != null ? "mentor_invitation" : "invitation",
-                i.invitation_id,
+                i.TopicId != null ? "mentor_invitation" : "invitation",
+                i.InvitationId,
                 null,
-                i.invitee_user_id,
-                u != null ? u.email! : string.Empty,
-                u != null ? u.display_name! : string.Empty,
-                u != null ? u.avatar_url : null,
-                i.created_at,
-                i.message,
-                i.topic_id,
-                t != null ? t.title : null,
-                i.responded_at)
+                i.InviteeUserId,
+                u != null ? u.Email! : string.Empty,
+                u != null ? u.DisplayName! : string.Empty,
+                u != null ? u.AvatarUrl : null,
+                i.CreatedAt,
+                i.Message,
+                i.TopicId,
+                t != null ? t.Title : null,
+                i.RespondedAt)
         ).ToListAsync(ct);
 
         var combined = apps
@@ -503,38 +503,38 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
 
     private async Task<GroupPendingItemDto?> CreateMentorReminderAsync(Guid groupId, CancellationToken ct)
     {
-        var info = await db.groups.AsNoTracking()
-            .Where(g => g.group_id == groupId)
+        var info = await db.Groups.AsNoTracking()
+            .Where(g => g.GroupId == groupId)
             .Select(g => new
             {
-                g.group_id,
-                g.topic_id,
-                g.mentor_id,
-                g.mentor_ids,
-                g.max_members,
-                g.updated_at
+                g.GroupId,
+                g.TopicId,
+                g.MentorId,
+                g.MentorIds,
+                g.MaxMembers,
+                g.UpdatedAt
             })
             .FirstOrDefaultAsync(ct);
 
-        var hasMentor = info?.mentor_id.HasValue == true
-            || (info?.mentor_ids is { Length: > 0 });
+        var hasMentor = info?.MentorId.HasValue == true
+            || (info?.MentorIds is { Length: > 0 });
 
-        if (info is null || !info.topic_id.HasValue || !hasMentor)
+        if (info is null || !info.TopicId.HasValue || !hasMentor)
             return null;
 
         var activeStatuses = new[] { "member", "leader" };
-        var activeCount = await db.group_members.AsNoTracking()
-            .CountAsync(m => m.group_id == groupId && activeStatuses.Contains(m.status), ct);
-        if (activeCount >= info.max_members)
+        var activeCount = await db.GroupMembers.AsNoTracking()
+            .CountAsync(m => m.GroupId == groupId && activeStatuses.Contains(m.Status), ct);
+        if (activeCount >= info.MaxMembers)
             return null;
 
-        var topicTitle = await db.topics.AsNoTracking()
-            .Where(t => t.topic_id == info.topic_id.Value)
-            .Select(t => t.title)
+        var topicTitle = await db.Topics.AsNoTracking()
+            .Where(t => t.TopicId == info.TopicId.Value)
+            .Select(t => t.Title)
             .FirstOrDefaultAsync(ct);
 
-        var missing = info.max_members - activeCount;
-        var message = $"Mentor đã xác nhận nhưng nhóm mới có {activeCount}/{info.max_members} thành viên. Cần tuyển thêm {missing} thành viên.";
+        var missing = info.MaxMembers - activeCount;
+        var message = $"Mentor đã xác nhận nhưng nhóm mới có {activeCount}/{info.MaxMembers} thành viên. Cần tuyển thêm {missing} thành viên.";
 
         return new GroupPendingItemDto(
             "member_reminder",
@@ -544,9 +544,9 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             string.Empty,
             string.Empty,
             null,
-            info.updated_at,
+            info.UpdatedAt,
             message,
-            info.topic_id,
+            info.TopicId,
             topicTitle,
             null);
     }

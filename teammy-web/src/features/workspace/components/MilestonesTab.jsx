@@ -1,891 +1,287 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
-import {
-  Plus,
-  MoreVertical,
-  Calendar,
-  Trash2,
-  Edit2,
-  Link,
-  Target,
-  CheckCircle2,
-  Circle,
-  AlertTriangle,
-} from "lucide-react";
-import {
-  Button,
-  DatePicker,
-  Dropdown,
-  Input,
-  Modal,
-  Select,
-  notification,
-  Progress,
-} from "antd";
-import dayjs from "dayjs";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import useMilestoneOverdueActions from "@/features/workspace/hooks/useMilestoneOverdueActions";
-import ResolveOverdueModal from "./ResolveOverdueModal";
-import { backlogApi } from "@/features/workspace/api/backlogApi";
-import { milestoneApi } from "@/features/workspace/api/milestoneApi";
-import { getErrorMessage } from "@/shared/api/apiError";
-import { toList } from "@/shared/utils/collection";
+﻿import { useState } from "react";
+import { AlertTriangle, CalendarClock, ChevronDown, Flag, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/components/Modal";
+import { MILESTONE_STATUSES, getMilestoneId, getMilestoneOverdueInfo, getMilestoneProgress, isMilestoneItemDone, useMilestones } from "@/features/workspace/hooks/useMilestones";
+import { EmptyState } from "@/features/workspace/components/WorkspaceBits";
+import { formatDate } from "@/features/workspace/utils/workspaceUi";
 
-const formatDate = (value) => {
-  if (!value) return "--";
-  const d = dayjs(value);
-  return d.isValid() ? d.format("DD/MM/YYYY") : "--";
+// Quản lý cột mốcủa nhóm. Chỉ trưởng nhóm được thêm, sửa, xóa, gán mục backlog và gia hạn (backend trả 403 với người khác).
+// Logic: useMilestones.
+
+const STATUS = {
+  planned: { label: "Dự kiến", chip: "bg-sunken text-ink-soft" },
+  in_progress: { label: "Đang thực hiện", chip: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" },
+  done: { label: "Hoàn thành", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
 };
 
-const getMilestoneProgress = (item) => ({
-  percent: Number(item?.completionPercent || 0),
-  done: Number(item?.completedItems || 0),
-  total: Number(item?.totalItems || 0),
-});
-
-const getMilestoneOverdueInfo = (item) => {
-  if (!item) return { isOverdue: false, incompleteCount: 0 };
-  const { done, total } = getMilestoneProgress(item);
-  const incompleteCount = Math.max(0, total - done);
-  const isOverdue =
-    item.isOverdue ||
-    (item.targetDate &&
-      dayjs(item.targetDate).isBefore(dayjs().startOf("day")) &&
-      incompleteCount > 0);
-  return { isOverdue, incompleteCount };
-};
-
-const isMilestoneOverdueForMove = (item) => {
-  if (!item) return false;
-  if (item.isOverdue) return true;
-  if (!item.targetDate) return false;
-  const dueDate = dayjs(item.targetDate);
-  return dueDate.isValid() && dueDate.isBefore(dayjs().startOf("day"));
-};
-
-const getOverdueDays = (item) => {
-  if (!item?.targetDate) return 0;
-  const due = dayjs(item.targetDate).startOf("day");
-  if (!due.isValid()) return 0;
-  const days = dayjs().startOf("day").diff(due, "day");
-  return Math.max(0, days);
-};
-
-export default function MilestonesTab({
-  groupId,
-  readOnly = false,
-  groupStatus = "",
-  refreshToken = 0,
-}) {
-  const { t } = useTranslation();
-  const [list, setList] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [selectedMilestone, setSelectedMilestone] = useState(null);
-  const [assignMilestoneId, setAssignMilestoneId] = useState(null);
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    targetDate: null,
-    status: "planned",
-    completedAt: null,
-  });
-  const [backlogOptions, setBacklogOptions] = useState([]);
-  const [assignBacklogIds, setAssignBacklogIds] = useState([]);
-  const [expandedMilestoneId, setExpandedMilestoneId] = useState(null);
-  const [overdueDetailsOpenId, setOverdueDetailsOpenId] = useState(null);
-  const [resolveModalOpen, setResolveModalOpen] = useState(false);
-  const [resolveMilestone, setResolveMilestone] = useState(null);
-  const [overdueMilestone, setOverdueMilestone] = useState(null);
-  const fetchedRef = useRef(null);
-
-  const isGroupClosed = () => {
-    if (!groupStatus) return false;
-    const statusLower = (groupStatus || "").toLowerCase();
-    return statusLower.includes("closed");
-  };
-
-  const fetchMilestones = async () => {
-    if (!groupId || isGroupClosed()) return;
-    setLoading(true);
-    try {
-      const res = await milestoneApi.list(groupId);
-      const payload = res.data;
-      const items = toList(payload);
-      setList(items);
-    } catch {
-
-      notification.info({
-        message: t("error") || "Error",
-        description: t("failedLoadMilestones") || "Failed to load milestones",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchBacklogOptions = async () => {
-    if (!groupId || isGroupClosed()) return;
-    try {
-      const res = await backlogApi.list(groupId);
-      const payload = res.data;
-      const items = toList(payload);
-      const options = items
-        .filter((item) => (item.status || "").toLowerCase() !== "ready")
-        .map((item) => ({
-          value: item.backlogItemId || item.id || item._id,
-          label: item.title || "Backlog item",
-        }));
-      setBacklogOptions(options);
-    } catch {
-      // Danh sách gợi ý không tải được thì để trống, không chặn thao tác khác.
-    }
-  };
-
-  useEffect(() => {
-    if (!groupId || isGroupClosed()) return;
-    fetchedRef.current = groupId;
-    fetchMilestones();
-    fetchBacklogOptions();
-  }, [groupId, groupStatus, refreshToken]);
-
-  const resetForm = () => {
-    setForm({
-      name: "",
-      description: "",
-      targetDate: null,
-      status: "planned",
-      completedAt: null,
-    });
-    setSelectedMilestone(null);
-  };
-
-  const openCreate = () => {
-    if (readOnly) return;
-    resetForm();
-    setModalOpen(true);
-  };
-
-  const openEdit = (item) => {
-    if (readOnly) return;
-    setSelectedMilestone(item);
-    setForm({
-      name: item?.name || "",
-      description: item?.description || "",
-      targetDate: item?.targetDate ? dayjs(item.targetDate) : null,
-      status: item?.status || "planned",
-      completedAt: item?.completedAt ? dayjs(item.completedAt) : null,
-    });
-    setModalOpen(true);
-  };
-
-  const toggleMilestoneDetails = (milestoneId) => {
-    setExpandedMilestoneId((prev) =>
-      prev === milestoneId ? null : milestoneId
-    );
-  };
-
-  const {
-    overdueActions,
-    overdueLoading,
-    overdueError,
-    extendDate,
-    extendLoading,
-    fetchOverdueActions,
-    handleExtendMilestone,
-    setExtendDate,
-  } = useMilestoneOverdueActions({
-    groupId,
-    milestone: overdueMilestone,
-    isActive: Boolean(overdueMilestone),
-    t,
-    onRefresh: fetchMilestones,
-    onExtended: (nextDate) =>
-      setForm((prev) => ({ ...prev, targetDate: nextDate })),
-  });
-
-  useEffect(() => {
-    if (!resolveModalOpen && !overdueDetailsOpenId) {
-      setOverdueMilestone(null);
-      return;
-    }
-    const activeId = resolveModalOpen
-      ? resolveMilestone?.milestoneId || resolveMilestone?.id
-      : overdueDetailsOpenId;
-    if (!activeId) return;
-    const nextMilestone =
-      list.find(
-        (item) =>
-          String(item.milestoneId || item.id) === String(activeId)
-      ) || resolveMilestone;
-    setOverdueMilestone(nextMilestone || null);
-  }, [resolveModalOpen, overdueDetailsOpenId, resolveMilestone, list]);
-
-  const handleMoveSuccess = () => {
-    fetchOverdueActions();
-    fetchMilestones();
-  };
-
-  const openResolveModal = (item) => {
-    setResolveMilestone(item);
-    setResolveModalOpen(true);
-    setOverdueMilestone(item);
-  };
-
-  const toggleOverdueDetails = (item) => {
-    const id = item?.milestoneId || item?.id;
-    if (!id) return;
-    setOverdueMilestone(item);
-    setOverdueDetailsOpenId((prev) => (prev === id ? null : id));
-  };
-
-  const handleSave = async () => {
-    if (readOnly || !groupId || isGroupClosed()) return;
-    if (!form.name.trim()) {
-      notification.info({
-        message: t("validationError") || "Validation error",
-        description: t("pleaseEnterTitle") || "Please enter title",
-      });
-      return;
-    }
-
-    // Validate target date: cannot be in the past
-    if (form.targetDate && dayjs(form.targetDate).isBefore(dayjs().startOf("day"))) {
-      notification.info({
-        message: t("validationError") || "Validation error",
-        description: t("dueDateCannotBePast") || "Due date cannot be in the past.",
-      });
-      return;
-    }
-
-    const payload = {
-      name: form.name.trim(),
-      description: (form.description || "").trim(),
-      targetDate: form.targetDate ? dayjs(form.targetDate).format("YYYY-MM-DD") : null,
-    };
-    if (selectedMilestone) {
-      payload.status = form.status || "planned";
-      payload.completedAt = form.completedAt ? dayjs(form.completedAt).toISOString() : null;
-    }
-    try {
-      if (selectedMilestone) {
-        const id = selectedMilestone.milestoneId || selectedMilestone.id;
-        await milestoneApi.update(groupId, id, payload);
-        notification.success({ message: t("updated") || "Updated" });
-      } else {
-        await milestoneApi.create(groupId, payload);
-        notification.success({ message: t("created") || "Created" });
-      }
-      setModalOpen(false);
-      resetForm();
-      fetchMilestones();
-    } catch (err) {
-
-      notification.info({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(err) || t("pleaseTryAgain") || "Please try again.",
-      });
-    }
-  };
-
-  const handleDelete = (item) => {
-    if (readOnly || isGroupClosed()) return;
-    const id = item?.milestoneId || item?.id;
-    if (!id) return;
-    let inputValue = "";
-    Modal.confirm({
-      title: t("delete") || "Delete",
-      content: (
-        <div className="space-y-2">
-          <p className="text-sm text-gray-600">
-            {t("typeDeleteToConfirm") || "Type 'delete' to confirm."}
-          </p>
-          <Input
-            placeholder={t("deletePlaceholder") || "delete"}
-            onChange={(ev) => {
-              inputValue = ev.target.value;
-            }}
-          />
-        </div>
-      ),
-      okText: t("delete") || "Delete",
-      cancelText: t("cancel") || "Cancel",
-      onOk: async () => {
-        if (inputValue.toLowerCase() !== "delete") {
-          notification.info({
-            message: t("validationError") || "Validation Error",
-            description: t("mustTypeDelete") || "You must type 'delete' to confirm.",
-          });
-          return Promise.reject();
-        }
-        try {
-          await milestoneApi.remove(groupId, id);
-          notification.success({ message: t("deleted") || "Deleted" });
-          fetchMilestones();
-        } catch (err) {
-
-          notification.info({
-            message: t("actionFailed") || "Action failed",
-            description: getErrorMessage(err) || t("pleaseTryAgain") || "Please try again.",
-          });
-        }
-      },
-    });
-  };
-
-  const openAssign = (item) => {
-    if (readOnly) return;
-    setAssignMilestoneId(item?.milestoneId || item?.id);
-    setAssignBacklogIds([]);
-    setAssignModalOpen(true);
-  };
-
-  const handleAssign = async () => {
-    if (readOnly || !groupId || !assignMilestoneId || !assignBacklogIds.length || isGroupClosed()) {
-      notification.info({
-        message: t("validationError") || "Validation error",
-        description: t("pleaseSelectItems") || "Please select backlog items.",
-      });
-      return;
-    }
-    try {
-      await milestoneApi.assignBacklogItems(groupId, assignMilestoneId, assignBacklogIds);
-      notification.success({ message: t("updated") || "Updated" });
-      setAssignModalOpen(false);
-      setAssignBacklogIds([]);
-      fetchMilestones();
-    } catch (err) {
-
-      notification.info({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(err) || t("pleaseTryAgain") || "Please try again.",
-      });
-    }
-  };
-
-  const handleRemoveItem = (milestoneId, backlogItemId) => {
-    if (readOnly || isGroupClosed()) return;
-    if (!groupId || !milestoneId || !backlogItemId) return;
-    Modal.confirm({
-      title: t("confirm") || "Confirm",
-      content: t("remove") || "Remove?",
-      okText: t("remove") || "Remove",
-      cancelText: t("cancel") || "Cancel",
-      onOk: async () => {
-        try {
-          await milestoneApi.removeBacklogItem(groupId, milestoneId, backlogItemId);
-          notification.success({ message: t("deleted") || "Deleted" });
-          fetchMilestones();
-          fetchBacklogOptions();
-        } catch (err) {
-
-          notification.info({
-            message: t("actionFailed") || "Action failed",
-            description: getErrorMessage(err) || t("pleaseTryAgain") || "Please try again.",
-          });
-        }
-      },
-    });
-  };
-
-  const listToShow = useMemo(() => list || [], [list]);
-
-  const isTaskDone = (item) => {
-    const st = (item.status || "").toLowerCase();
-    return st === "done" || st === "completed";
-  };
-
-  const statusBadge = (status) => {
-    const key = (status || "").toLowerCase();
-    const colorClass =
-      key === "done" || key === "completed"
-        ? "bg-emerald-100 text-emerald-700"
-        : key === "in_progress"
-        ? "bg-blue-100 text-blue-700"
-        : "bg-gray-100 text-gray-700";
-    return (
-      <span className={`text-xs px-2 py-1 rounded-full ${colorClass}`}>
-        {status || "planned"}
-      </span>
-    );
-  };
-
+function MilestoneFormModal({ m }) {
+  const editing = Boolean(m.selectedMilestone);
   return (
-    <div className="space-y-4 px-2 sm:px-0">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Target className="w-5 h-5 text-blue-600" />
-            <h3 className="text-xl font-semibold text-gray-900">
-              {t("milestones") || "Milestones"}
-            </h3>
-          </div>
-          <p className="text-sm text-gray-500">
-            {listToShow.length} {t("items") || "items"}
-          </p>
-        </div>
-        {!readOnly && (
-          <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
-            {t("newMilestone") || "New Milestone"}
-          </Button>
-        )}
-      </div>
-
-      {loading ? (
-        <div className="text-sm text-gray-500">{t("loading") || "Loading..."}</div>
-      ) : listToShow.length ? (
-        <div className="space-y-4">
-          {listToShow.map((item) => {
-            const mId = item.milestoneId || item.id;
-            const assignedItems = item.items || [];
-            const progress = getMilestoneProgress(item);
-            const { isOverdue: isOverdueFlag, incompleteCount } =
-              getMilestoneOverdueInfo(item);
-            const overdueDays = getOverdueDays(item);
-            const isDetailsOpen = overdueDetailsOpenId === mId;
-            const hasOverdueData =
-              overdueMilestone &&
-              String(overdueMilestone.milestoneId || overdueMilestone.id) ===
-                String(mId);
-            const isExpanded = expandedMilestoneId === mId;
-            return (
-              <div
-                key={mId}
-                className="border border-gray-200 rounded-2xl p-5 bg-white shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div
-                    className="space-y-3 flex-1 cursor-pointer"
-                    onClick={() => toggleMilestoneDetails(mId)}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-lg font-semibold text-gray-900">
-                        {item.name || "Untitled milestone"}
-                      </h4>
-                    </div>
-                    {item.description && (
-                      <p className="text-sm text-gray-600 whitespace-pre-line">
-                        {item.description}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-2 text-sm text-gray-600">
-                      <Calendar className="w-4 h-4 text-gray-400" />
-                      <span>{formatDate(item.targetDate)}</span>
-                      {statusBadge(item.status)}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-sm font-semibold text-gray-700">
-                        <span>{t("progress") || "Progress"}</span>
-                        <span>{progress.percent}%</span>
-                      </div>
-                      <Progress percent={progress.percent} showInfo={false} />
-                      <p className="text-xs text-gray-500">
-                        {progress.done}/{progress.total} {t("items") || "items"} {t("done") || "done"}
-                      </p>
-                    </div>
-                  </div>
-                  {!readOnly && (
-                    <Dropdown
-                      trigger={["click"]}
-                      menu={{
-                        items: [
-                          {
-                            key: "assign",
-                            label: (
-                              <span className="flex items-center gap-2">
-                                <Link size={14} /> {t("assignBacklog") || "Assign backlog"}
-                              </span>
-                            ),
-                            onClick: () => openAssign(item),
-                          },
-                          {
-                            key: "edit",
-                            label: (
-                              <span className="flex items-center gap-2">
-                                <Edit2 size={14} /> {t("edit") || "Edit"}
-                              </span>
-                            ),
-                            onClick: () => openEdit(item),
-                          },
-                          {
-                            key: "delete",
-                            label: (
-                              <span className="flex items-center gap-2 text-red-600">
-                                <Trash2 size={14} /> {t("delete") || "Delete"}
-                              </span>
-                            ),
-                            danger: true,
-                            onClick: () => handleDelete(item),
-                          },
-                        ],
-                      }}
-                    >
-                      <Button
-                        shape="circle"
-                        icon={<MoreVertical size={16} />}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </Dropdown>
-                  )}
-                </div>
-
-                {isOverdueFlag && (
-                  <div
-                    className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex items-center gap-2 text-xs text-amber-800">
-                      <AlertTriangle className="w-4 h-4 text-amber-500" />
-                      <span className="font-semibold">{t("overdue") || "Overdue"}</span>
-                      <span>•</span>
-                      <span>
-                        {incompleteCount}{" "}
-                        {incompleteCount === 1
-                          ? t("itemIncomplete") || "item incomplete"
-                          : t("itemsIncomplete") || "items incomplete"}
-                      </span>
-                      <span>•</span>
-                      <span>
-                        {overdueDays}{" "}
-                        {overdueDays === 1
-                          ? t("dayLate") || "day late"
-                          : t("daysLate") || "days late"}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="small"
-                        type="primary"
-                        onClick={() => openResolveModal(item)}
-                      >
-                        {t("resolveOverdue") || "Resolve overdue"}
-                      </Button>
-                      <Button
-                        size="small"
-                        type="link"
-                        onClick={() => toggleOverdueDetails(item)}
-                      >
-                        {isDetailsOpen
-                          ? t("hideDetails") || "Hide details"
-                          : t("viewDetails") || "View details"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {isOverdueFlag && isDetailsOpen && (
-                  <div className="mt-3 rounded-lg border border-gray-100 bg-white">
-                    <div className="border-b border-gray-100 px-3 py-2 text-xs font-semibold uppercase text-gray-500">
-                      {t("overdueItemsList") || "Overdue items list"}
-                    </div>
-                    {overdueLoading && hasOverdueData ? (
-                      <div className="px-3 py-3 text-xs text-gray-500">
-                        {t("loading") || "Loading..."}
-                      </div>
-                    ) : overdueError && hasOverdueData ? (
-                      <div className="flex items-center justify-between px-3 py-3 text-xs text-red-600">
-                        <span>{overdueError}</span>
-                        <Button size="small" type="link" onClick={fetchOverdueActions}>
-                          {t("retry") || "Retry"}
-                        </Button>
-                      </div>
-                    ) : hasOverdueData &&
-                      Array.isArray(overdueActions?.overdueBacklogItems) &&
-                      overdueActions.overdueBacklogItems.length > 0 ? (
-                      <div className="max-h-52 overflow-y-auto">
-                        <div className="grid grid-cols-12 gap-2 bg-gray-50 px-3 py-2 text-[11px] font-semibold uppercase text-gray-500">
-                          <span className="col-span-5">{t("title") || "Title"}</span>
-                          <span className="col-span-3">{t("dueDate") || "Due date"}</span>
-                          <span className="col-span-2">{t("status") || "Status"}</span>
-                          <span className="col-span-2">{t("column") || "Column"}</span>
-                        </div>
-                        {overdueActions.overdueBacklogItems.map((overItem) => (
-                          <div
-                            key={overItem.backlogItemId || overItem.title}
-                            className="grid grid-cols-12 gap-2 border-t border-gray-100 px-3 py-2 text-sm text-gray-700"
-                          >
-                            <span className="col-span-5 truncate">
-                              {overItem.title || t("untitledTask") || "Untitled task"}
-                            </span>
-                            <span className="col-span-3 text-gray-600">
-                              {formatDate(overItem.dueDate)}
-                            </span>
-                            <span className="col-span-2 text-gray-600">
-                              {overItem.status || "--"}
-                            </span>
-                            <span className="col-span-2 text-gray-600">
-                              {overItem.columnName || "--"}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-3 text-xs text-gray-500">
-                        {t("noOverdueTasks") || "No overdue tasks"}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {isExpanded && (
-                  <div className="mt-4 border-t border-gray-100 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-600">
-                      <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
-                        <p className="text-xs uppercase text-gray-400">
-                          {t("description") || "Description"}
-                        </p>
-                        <p className="mt-1 text-gray-800">
-                          {item.description || t("noDescription") || "No description"}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
-                        <p className="text-xs uppercase text-gray-400">
-                          {t("targetDate") || "Target date"}
-                        </p>
-                        <p className="mt-1 text-gray-800">
-                          {formatDate(item.targetDate)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4">
-                      <p className="text-xs font-semibold text-gray-600 flex items-center gap-1">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        {t("backlogItems") || "Backlog items"}
-                      </p>
-                      {assignedItems.length > 0 ? (
-                        <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-gray-200">
-                          <div className="grid grid-cols-12 gap-2 bg-gray-50 px-3 py-2 text-[11px] font-semibold uppercase text-gray-500">
-                            <span className="col-span-6">{t("title") || "Title"}</span>
-                            <span className="col-span-3">{t("dueDate") || "Due date"}</span>
-                            <span className="col-span-3">{t("status") || "Status"}</span>
-                          </div>
-                          <ul className="divide-y divide-gray-100 text-sm text-gray-700">
-                            {assignedItems.map((bi) => {
-                              const done = isTaskDone(bi);
-                              const backlogId = bi.backlogItemId || bi.id || bi._id;
-                              const dueDateValue =
-                                bi.dueDate ||
-                                bi.deadline ||
-                                bi.targetDate ||
-                                bi.endDate ||
-                                null;
-                              const isOverdue =
-                                dueDateValue &&
-                                dayjs(dueDateValue).isValid() &&
-                                dayjs(dueDateValue).isBefore(dayjs().startOf("day")) &&
-                                !done;
-                              return (
-                                <li
-                                  key={backlogId}
-                                  className="grid grid-cols-12 items-center gap-2 px-3 py-2"
-                                >
-                                  <div className="col-span-6 flex items-center gap-2">
-                                    {done ? (
-                                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                                    ) : (
-                                      <Circle className="w-4 h-4 text-gray-300" />
-                                    )}
-                                    <span className={done ? "text-gray-800" : "text-gray-700"}>
-                                      {bi.title || t("newItem") || "Backlog item"}
-                                    </span>
-                                  </div>
-                                  <span className="col-span-3 text-gray-600">
-                                    {formatDate(dueDateValue)}
-                                  </span>
-                                  <div className="col-span-3 flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-gray-600">
-                                        {bi.status || "--"}
-                                      </span>
-                                      {isOverdue && (
-                                        <span className="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700">
-                                          {t("overdue") || "Overdue"}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {!readOnly && (
-                                      <Button
-                                        size="small"
-                                        type="text"
-                                        danger
-                                        onClick={() => handleRemoveItem(mId, backlogId)}
-                                      >
-                                        {t("remove") || "Remove"}
-                                      </Button>
-                                    )}
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-xs text-gray-500">
-                          {t("noItems") || "No items yet."}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-6 p-6 bg-gray-50 rounded-xl text-center border border-dashed border-gray-200">
-          <p className="text-gray-600">
-            {t("milestonesPlaceholder") || "Milestones view coming soon"}
-          </p>
-        </div>
-      )}
-
-      {!readOnly && (
-      <Modal
-        title={
-          selectedMilestone
-            ? t("editMilestone") || "Edit Milestone"
-            : t("createMilestone") || "Create Milestone"
-        }
-        open={modalOpen}
-        onOk={handleSave}
-        onCancel={() => {
-          setModalOpen(false);
-          resetForm();
-        }}
-        okText={t("save") || "Save"}
-        cancelText={t("cancel") || "Cancel"}
-        destroyOnClose
-      >
-        <div className="space-y-3">
-          <div>
-            <label className="text-sm text-gray-700 mb-1 block">
-              {t("title") || "Title"}
+    <Modal
+      open={m.modalOpen}
+      onClose={m.closeModal}
+      title={editing ? "Sửa cột mốc" : "Thêm cột mốc"}
+      footer={
+        <>
+          <button type="button" onClick={m.closeModal} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={m.save} className={BUTTON_PRIMARY}>
+            Lưu
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <label className="block text-sm font-semibold text-ink-soft dark:text-ink-faint">
+          Tên cột mốc
+          <input autoFocus className={INPUT_CLASS} value={m.form.name} onChange={(e) => m.setField("name", e.target.value)} />
+        </label>
+        <label className="block text-sm font-semibold text-ink-soft dark:text-ink-faint">
+          Mô tả
+          <textarea rows={3} className={INPUT_CLASS} value={m.form.description} onChange={(e) => m.setField("description", e.target.value)} />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold text-ink-soft dark:text-ink-faint">
+            Hạn
+            <input type="date" className={INPUT_CLASS} value={m.form.targetDate} onChange={(e) => m.setField("targetDate", e.target.value)} />
+          </label>
+          {editing && (
+            <label className="block text-sm font-semibold text-ink-soft dark:text-ink-faint">
+              Trạng thái
+              <select className={INPUT_CLASS} value={m.form.status} onChange={(e) => m.setField("status", e.target.value)}>
+                {MILESTONE_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS[s]?.label || s}
+                  </option>
+                ))}
+              </select>
             </label>
-            <Input
-              value={form.name}
-              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder={t("enterTitle") || "Enter title"}
-            />
-          </div>
-          <div>
-            <label className="text-sm text-gray-700 mb-1 block">
-              {t("description") || "Description"}
-            </label>
-            <Input.TextArea
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-              placeholder={t("enterDescription") || "Enter description"}
-            />
-          </div>
-          <div>
-            <label className="text-sm text-gray-700 mb-1 block">
-              {t("targetDate") || "Target date"}
-            </label>
-            <DatePicker
-              className="w-full"
-              value={form.targetDate}
-              inputReadOnly
-              disabledDate={(current) => current && current < dayjs().startOf("day")}
-              onChange={(value) => setForm((prev) => ({ ...prev, targetDate: value }))}
-            />
-          </div>
-          {selectedMilestone && (
-            <>
-              <div>
-                <label className="text-sm text-gray-700 mb-1 block">
-                  {t("status") || "Status"}
-                </label>
-                <Select
-                  value={form.status}
-                  onChange={(value) => setForm((prev) => ({ ...prev, status: value }))}
-                  options={[
-                    { value: "planned", label: "Planned" },
-                    { value: "in_progress", label: "In Progress" },
-                    { value: "done", label: "Done" },
-                  ]}
-                  className="w-full"
-                />
-              </div>
-              <div>
-                <label className="text-sm text-gray-700 mb-1 block">
-                  {t("completedAt") || "Completed at"}
-                </label>
-                <DatePicker
-                  className="w-full"
-                  value={form.completedAt}
-                  inputReadOnly
-                  disabledDate={(current) =>
-                    current && current < dayjs().startOf("day")
-                  }
-                  onChange={(value) => setForm((prev) => ({ ...prev, completedAt: value }))}
-                />
-              </div>
-            </>
           )}
         </div>
-      </Modal>
-      )}
-
-      {!readOnly && resolveMilestone && (
-        <ResolveOverdueModal
-          open={resolveModalOpen}
-          onCancel={() => {
-            setResolveModalOpen(false);
-            setResolveMilestone(null);
-          }}
-          groupId={groupId}
-          milestone={resolveMilestone}
-          milestoneOptions={(list || [])
-            .filter((m) => (m.milestoneId || m.id) !== (resolveMilestone.milestoneId || resolveMilestone.id))
-            .filter((m) => !isMilestoneOverdueForMove(m))
-            .map((m) => ({
-              value: m.milestoneId || m.id,
-              label: `${m.name || "Milestone"} - ${formatDate(m.targetDate)}`,
-            }))}
-          t={t}
-          overdueActions={overdueActions}
-          overdueLoading={overdueLoading}
-          extendDate={extendDate}
-          extendLoading={extendLoading}
-          setExtendDate={setExtendDate}
-          onExtend={handleExtendMilestone}
-          onMoved={handleMoveSuccess}
-        />
-      )}
-
-      {!readOnly && (
-        <Modal
-          title={t("assignBacklog") || "Assign Backlog"}
-          open={assignModalOpen}
-          onOk={handleAssign}
-          onCancel={() => setAssignModalOpen(false)}
-          okText={t("save") || "Save"}
-          cancelText={t("cancel") || "Cancel"}
-          destroyOnClose
-        >
-          <div className="space-y-3">
-            <label className="text-sm text-gray-700 mb-1 block">
-              {t("backlogItems") || "Backlog items"}
-            </label>
-            <Select
-              mode="multiple"
-              className="w-full"
-              value={assignBacklogIds}
-              onChange={setAssignBacklogIds}
-              options={backlogOptions}
-              placeholder={t("selectItems") || "Select items"}
-            />
-            <p className="text-xs text-gray-500">
-              {t("assignBacklogHint") || "Select backlog items to link with this milestone."}
-            </p>
-          </div>
-        </Modal>
-      )}
-    </div>
+      </div>
+    </Modal>
   );
 }
 
+function AssignModal({ m }) {
+  const toggle = (value) =>
+    m.setAssignBacklogIds(m.assignBacklogIds.includes(value) ? m.assignBacklogIds.filter((id) => id !== value) : [...m.assignBacklogIds, value]);
+  return (
+    <Modal
+      open={m.assignOpen}
+      onClose={m.closeAssign}
+      title="Gán mục backlog vào cột mốc"
+      footer={
+        <>
+          <button type="button" onClick={m.closeAssign} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={m.assign} disabled={m.assignBacklogIds.length === 0} className={BUTTON_PRIMARY}>
+            Gán {m.assignBacklogIds.length > 0 ? `(${m.assignBacklogIds.length})` : ""}
+          </button>
+        </>
+      }
+    >
+      {m.backlogOptions.length === 0 ? (
+        <p className="text-sm text-ink-faint">Không còn mục backlog nào để gán. Hãy thêmục ở tab Backlog.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {m.backlogOptions.map((opt) => (
+            <li key={opt.value}>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm hover:bg-sunken">
+                <input type="checkbox" className="h-4 w-4" checked={m.assignBacklogIds.includes(opt.value)} onChange={() => toggle(opt.value)} />
+                <span className="font-medium text-ink">{opt.label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
 
+function ExtendModal({ m }) {
+  const o = m.overdue;
+  const target = m.resolveMilestone;
+  return (
+    <Modal
+      open={Boolean(target)}
+      onClose={m.closeResolve}
+      title={`Gia hạn: ${target?.name || ""}`}
+      size="max-w-md"
+      footer={
+        <>
+          <button type="button" onClick={m.closeResolve} className={BUTTON_SECONDARY}>
+            Đóng
+          </button>
+          <button
+            type="button"
+            disabled={o.extendLoading || !o.extendDate}
+            onClick={async () => {
+              if (await o.handleExtendMilestone()) m.closeResolve();
+            }}
+            className={BUTTON_PRIMARY}
+          >
+            {o.extendLoading ? "Đang lưu..." : "Gia hạn"}
+          </button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-ink-soft dark:text-ink-faint">Cột mốc đã quá hạn. Chọn ngày hạn mới để tiếp tục thực hiện.</p>
+      <input type="date" className={INPUT_CLASS} value={o.extendDate || ""} onChange={(e) => o.setExtendDate(e.target.value || null)} />
+      {o.overdueError && <p className="mt-2 text-xs text-rose-600">{o.overdueError}</p>}
+    </Modal>
+  );
+}
+
+export default function MilestonesTab({ page }) {
+  const m = useMilestones({ groupId: page.groupId, readOnly: !page.canManageStructure, groupStatus: page.groupStatus });
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [typed, setTyped] = useState("");
+  const canEdit = m.canEdit;
+
+  return (
+    <section className="card-raised overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
+        <div className="flex items-center gap-3">
+          <span className="icon-tile h-9 w-9 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            <Flag size={18} />
+          </span>
+          <div>
+            <h2 className="font-display text-lg font-bold text-ink">Cột mốc</h2>
+            <p className="text-sm text-ink-faint dark:text-ink-faint">
+              {m.milestones.length} cột mốc{!canEdit && !page.isReadOnly && " · chỉ trưởng nhóm được chỉnh sửa"}
+            </p>
+          </div>
+        </div>
+        {canEdit && (
+          <button type="button" onClick={m.openCreate} className="btn-primary px-4 py-2 text-sm">
+            <Plus size={16} /> Thêm cột mốc
+          </button>
+        )}
+      </div>
+
+      {m.loading ? (
+        <p className="px-6 py-14 text-center text-sm text-ink-faint">Đang tải cột mốc...</p>
+      ) : m.milestones.length === 0 ? (
+        <EmptyState icon={<Flag size={22} />} title="Chưa có cột mốc">
+          {canEdit ? "Tạo cột mốc cho từng giai đoạn của đồ án, rồi gán các mục backlog vào." : "Trưởng nhóm sẽ tạo cácột mốc cho dự án."}
+        </EmptyState>
+      ) : (
+        <ul className="divide-y divide-line dark:divide-line">
+          {m.milestones.map((item) => {
+            const id = getMilestoneId(item);
+            const status = STATUS[String(item.status || "planned").toLowerCase()] || STATUS.planned;
+            const progress = getMilestoneProgress(item);
+            const overdue = getMilestoneOverdueInfo(item);
+            const expanded = m.expandedMilestoneId === id;
+            const items = item.items || [];
+            return (
+              <li key={id} className="px-4 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-base font-bold text-ink">{item.name}</h3>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${status.chip}`}>{status.label}</span>
+                  {overdue.isOverdue && (
+                    <span className="flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                      <AlertTriangle size={12} /> Quá hạn {overdue.overdueDays} ngày
+                    </span>
+                  )}
+                  <span className="ml-auto flex items-center gap-1.5 text-sm font-semibold text-ink-faint">
+                    <CalendarClock size={14} /> {formatDate(item.targetDate) || "Chưa đặt hạn"}
+                  </span>
+                </div>
+                {item.description && <p className="mt-1 text-sm leading-6 text-ink-soft dark:text-ink-faint">{item.description}</p>}
+
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+                    <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" style={{ width: `${Math.min(100, progress.percent)}%` }} />
+                  </div>
+                  <span className="text-xs font-bold text-ink-soft dark:text-ink-faint">
+                    {progress.done}/{progress.total} · {Math.round(progress.percent)}%
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => m.toggleDetails(id)} aria-expanded={expanded} className="btn-outline px-3 py-1 text-xs">
+                    <ChevronDown size={14} className={expanded ? "rotate-180" : ""} /> {items.length} mục
+                  </button>
+                  {canEdit && (
+                    <>
+                      <button type="button" onClick={() => m.openAssign(item)} className="btn-outline px-3 py-1 text-xs">
+                        <ListPlus size={14} /> Gán mục backlog
+                      </button>
+                      {overdue.isOverdue && (
+                        <button type="button" onClick={() => m.openResolve(item)} className="btn-primary px-3 py-1 text-xs">
+                          Gia hạn
+                        </button>
+                      )}
+                      <button type="button" onClick={() => m.openEdit(item)} aria-label="Sửa" className="ml-auto rounded-lg p-1.5 text-ink-faint hover:bg-sunken">
+                        <Pencil size={15} />
+                      </button>
+                      <button type="button" onClick={() => setDeleteTarget(item)} aria-label="Xóa" className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950">
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {expanded && (
+                  <ul className="mt-3 divide-y divide-line rounded-xl border border-line dark:divide-line">
+                    {items.length === 0 && <li className="px-3 py-3 text-sm text-ink-faint">Chưa có mục nào.</li>}
+                    {items.map((it) => (
+                      <li key={it.backlogItemId} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                        <span className={`min-w-0 flex-1 truncate font-medium ${isMilestoneItemDone(it) ? "text-ink-faint line-through" : "text-ink"}`}>{it.title}</span>
+                        <span className="rounded-md bg-sunken px-2 py-0.5 text-xs font-bold uppercase text-ink-soft dark:text-ink-faint">{it.columnName || it.status}</span>
+                        {canEdit && (
+                          <button type="button" onClick={() => m.removeItem(id, it.backlogItemId)} aria-label="Gỡ khỏi cột mốc" className="text-ink-faint hover:text-rose-600">
+                            <X size={15} />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <MilestoneFormModal m={m} />
+      <AssignModal m={m} />
+      <ExtendModal m={m} />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Xóa cột mốc"
+        size="max-w-md"
+        footer={
+          <>
+            <button type="button" onClick={() => setDeleteTarget(null)} className={BUTTON_SECONDARY}>
+              Hủy
+            </button>
+            <button
+              type="button"
+              className="btn-danger px-5 py-2 text-sm"
+              onClick={async () => {
+                if (await m.remove(deleteTarget, typed)) {
+                  setDeleteTarget(null);
+                  setTyped("");
+                }
+              }}
+            >
+              Xóa
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-soft dark:text-ink-faint">
+          Gõ <b>delete</b> để xóa cột mốc &quot;{deleteTarget?.name}&quot;. Các mục backlog vẫn được giữ lại.
+        </p>
+        <input className={INPUT_CLASS} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="delete" />
+      </Modal>
+    </section>
+  );
+}

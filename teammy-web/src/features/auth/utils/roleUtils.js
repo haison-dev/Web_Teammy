@@ -1,4 +1,4 @@
-// Vai trò từ backend có thể là mảng, chuỗi phân tách bằng dấu phẩy hoặc có tiền tố "ROLE_".
+﻿// Vai trò từ backend có thể là mảng, chuỗi phân tách bằng dấu phẩy hoặc có tiền tố "ROLE_".
 export const normalizeRole = (role) =>
   String((Array.isArray(role) ? role[0] : role) || "")
     .toLowerCase()
@@ -15,7 +15,9 @@ export const STAFF_ROLES = Object.freeze(["admin", "moderator", "mentor"]);
 
 export const isStaffRole = (role) => STAFF_ROLES.includes(normalizeRole(role));
 
+// Trang đầu tiên sau khi đăng nhập, theo vai trò.
 const HOME_PATHS = {
+  student: "/today",
   admin: "/admin/dashboard",
   mentor: "/mentor/dashboard",
   moderator: "/moderator/dashboard",

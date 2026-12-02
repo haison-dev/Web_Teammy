@@ -1,5 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Auth.Dtos;
 using Teammy.Application.Auth.Services;
@@ -7,12 +8,25 @@ using Teammy.Application.Auth.Services;
 namespace Teammy.Api.Controllers;
 
 [Route("api/auth")]
-public sealed class AuthController(IAuthService service) : BaseApiController
+public sealed class AuthController(IAuthService service, AuthCookieWriter cookie) : BaseApiController
 {
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<ResponseData<LoginResponse>>> Login([FromBody] LoginRequest request, CancellationToken ct)
-        => Success(await service.LoginAsync(request, ct));
+    {
+        var result = await service.LoginAsync(request, ct);
+        cookie.Write(Response, result.AccessToken, result.ExpiresIn);
+        return Success(result.User);
+    }
+
+    // Xóa cookie đăng nhập. Cho phép gọi khi chưa đăng nhập để luôn dọn được cookie hết hạn.
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    public ActionResult<ResponseData<object>> Logout()
+    {
+        cookie.Clear(Response);
+        return Success();
+    }
 
     [HttpGet("me")]
     [Authorize]

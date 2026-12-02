@@ -1,4 +1,4 @@
-namespace Teammy.Application.Users.Dtos;
+﻿namespace Teammy.Application.Users.Dtos;
 
 public sealed record AdminCreateUserRequest(
     string Email,

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Common;

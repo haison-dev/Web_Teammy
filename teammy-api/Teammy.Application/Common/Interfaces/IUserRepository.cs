@@ -1,4 +1,4 @@
-using Teammy.Domain.Users;
+﻿using Teammy.Domain.Users;
 
 namespace Teammy.Application.Common.Interfaces;
 

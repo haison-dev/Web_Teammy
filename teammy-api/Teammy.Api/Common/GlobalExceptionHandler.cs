@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Diagnostics;
+﻿using Microsoft.AspNetCore.Diagnostics;
 using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Common;

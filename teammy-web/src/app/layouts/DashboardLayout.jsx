@@ -1,52 +1,27 @@
-import React, { useState } from "react";
-import { Layout } from "antd";
-import DashboardSidebar from "./DashboardSidebar";
-import DashboardHeader from "./DashboardHeader";
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { useAuthStore } from "@/features/auth/store/authStore";
+﻿import { Outlet } from "react-router-dom";
+import AppShell from "./AppShell";
+import { getRoleMenus } from "./roleMenus";
+import { useSession } from "./hooks/useSession";
+import { useDashboardHeader } from "./hooks/useDashboardHeader";
+import NotificationList from "./NotificationList";
+import { getHomePath } from "@/features/auth/utils/roleUtils";
 
-const { Content } = Layout;
-
-const DashboardLayout = ({ role }) => {
-  const [collapsed, setCollapsed] = useState(false);
-  const logout = useAuthStore((state) => state.logout);
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const isMessagesPage = location.pathname.includes("/messages");
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
+// Layout của mentor, điều phối viên và quản trị viên. Cùng khung AppShell với sinh viên, chỉ khác menu và thông báo.
+export default function DashboardLayout({ role }) {
+  const { userInfo, signOut } = useSession();
+  const { avatarUrl, notifications, unreadCount, markAllRead } = useDashboardHeader();
 
   return (
-    <Layout className="h-screen overflow-hidden">
-      {" "}
-      <DashboardSidebar
-        role={role}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((v) => !v)}
-        onLogout={handleLogout}
-      />
-      <Layout className="flex flex-col h-screen">
-        <DashboardHeader
-          role={role}
-          collapsed={collapsed}
-          onToggle={() => setCollapsed((v) => !v)}
-        />
-
-        <Content
-          className={`overflow-y-auto bg-white ${!isMessagesPage ? "p-8" : ""}`}
-          style={{
-            height: "calc(100vh - 64px)",
-          }}
-        >
-          <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
+    <AppShell
+      menus={getRoleMenus(role)}
+      homePath={getHomePath(role)}
+      profilePath="/profile"
+      userInfo={{ ...userInfo, avatarUrl: avatarUrl || userInfo?.avatarUrl }}
+      role={role}
+      onSignOut={() => signOut("/login")}
+      bell={{ count: unreadCount, onOpen: markAllRead, content: <NotificationList items={notifications} /> }}
+    >
+      <Outlet />
+    </AppShell>
   );
-};
-
-export default DashboardLayout;
+}

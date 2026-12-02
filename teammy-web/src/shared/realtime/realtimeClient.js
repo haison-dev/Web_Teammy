@@ -1,4 +1,4 @@
-import * as signalR from "@microsoft/signalr";
+﻿import * as signalR from "@microsoft/signalr";
 import { API_ORIGIN } from "@/shared/config/env";
 import logger from "@/shared/utils/logger";
 
@@ -22,12 +22,7 @@ class RealtimeClient {
   retryTimer = null;
   connected = false;
   statusListeners = new Set();
-  getToken = () => null;
   listeners = new Map(REALTIME_EVENTS.map((event) => [event, new Set()]));
-
-  configure({ getToken }) {
-    this.getToken = getToken;
-  }
 
   // Nhiều nơi gọi cùng lúc phải dùng chung một lần kết nối.
   start() {
@@ -43,9 +38,8 @@ class RealtimeClient {
 
   async connect() {
     const connection = new signalR.HubConnectionBuilder()
-      .withUrl(`${API_ORIGIN}/groupChatHub`, {
-        accessTokenFactory: () => this.getToken() || "",
-      })
+      // Xác thực bằng cookie HttpOnly nên phải gửi kèm cookie; không còn truyền token qua URL.
+      .withUrl(`${API_ORIGIN}/groupChatHub`, { withCredentials: true })
       .withAutomaticReconnect([0, 0, 3000, 5000, 10000, 30000])
       .configureLogging(signalR.LogLevel.Warning)
       .build();
