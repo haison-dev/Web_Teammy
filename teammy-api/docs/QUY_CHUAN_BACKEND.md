@@ -74,6 +74,12 @@ Teammy.Application/
 - Đăng ký trong `Application/DependencyInjection.cs`: `services.AddScoped<IXxxService, XxxService>();`
 - Toàn bộ nghiệp vụ nằm ở service: kiểm tra dữ liệu, kiểm tra quyền theo dữ liệu, điều phối repository,
   ghép dữ liệu trả về.
+- Kiểm tra quyền theo nhóm (hoặc đối tượng cha) thì mọi ID con trong yêu cầu (công việc, cột, bình luận,
+  hạng mục backlog, người được gán...) cũng phải được xác nhận là thuộc đúng nhóm đó. Không tìm thấy trong
+  nhóm thì báo `NotFoundException`.
+- Thao tác ghi gồm nhiều bước hoặc nhiều repository được bọc trong `IUnitOfWork.ExecuteAsync`. Kiểm tra dữ
+  liệu xong mới mở transaction; gửi thông báo realtime sau khi transaction hoàn tất.
+- Ngày giờ nhận từ client đi qua `UtcTime.ToUtc`. Giá trị không kèm múi giờ được coi là UTC.
 - Service trả về DTO có kiểu rõ ràng. Không trả `object`, kiểu ẩn danh, entity của EF hay `ResponseData<T>`.
 - Service không biết gì về HTTP (không dùng `HttpContext`, `IFormFile`, mã trạng thái).
   Với tệp tải lên, service nhận `Stream`.
@@ -102,11 +108,14 @@ public sealed class MajorService(IMajorReadOnlyQueries queries) : IMajorService
 
 - Repository và query chỉ lo đọc, ghi dữ liệu. **Không đặt quy tắc nghiệp vụ mới trong repository.**
 - Truy vấn chỉ đọc dùng `AsNoTracking()`.
-- Thao tác ghi nhiều bước phải nằm trong một transaction.
+- Thao tác ghi nhiều bước phải nằm trong một transaction. Repository tự mở transaction bằng
+  `db.BeginOwnedTransactionAsync(ct)` để dùng chung transaction khi service đã mở `IUnitOfWork`.
+  Không gọi thẳng `db.Database.BeginTransactionAsync`.
 - Không để method trong interface mà không nơi nào gọi.
 
-> **Nợ kỹ thuật hiện có:** một số repository cũ (Kanban, ProjectTracking, Group, Topic, Major, Position)
-> vẫn tự kiểm tra nghiệp vụ và ném exception. Khi sửa các chức năng đó, hãy chuyển phần kiểm tra lên service.
+> **Nợ kỹ thuật hiện có:** các repository Group, Topic, Major, Position, ProjectTracking, Chat,
+> GroupFeedback, Invitation, RecruitmentPost, SkillDictionary và User vẫn còn tự kiểm tra nghiệp vụ và ném
+> exception. Khi sửa các chức năng đó, hãy chuyển phần kiểm tra lên service. Kanban đã được chuyển xong.
 
 ## 6. Controller
 
@@ -117,6 +126,11 @@ public sealed class MajorService(IMajorReadOnlyQueries queries) : IMajorService
 - Nhận tệp bằng `OpenUpload(file)`, trả tệp Excel bằng `Excel(bytes, tênTệp)`.
 - Mỗi action phải ghi rõ `[Authorize]`, `[Authorize(Roles = "...")]` hoặc `[AllowAnonymous]`
   (đặt trên action hoặc trên cả controller). Không được tắt quyền bằng cách comment lại.
+- `[AllowAnonymous]` chỉ dùng cho đăng nhập và danh mục chung (chuyên ngành, học kỳ, kỹ năng).
+  API trả thông tin cá nhân như email phải yêu cầu đăng nhập.
+- SignalR hub theo cùng quy tắc: trước khi cho kết nối vào một nhóm SignalR (`Groups.AddToGroupAsync`) hoặc
+  phát sự kiện tới nhóm đó, hub phải gọi service để kiểm tra quyền. Lỗi nghiệp vụ được `AppExceptionHubFilter`
+  chuyển thành `HubException`, nên hub không cần `try/catch`.
 
 ```csharp
 [Route("api/majors")]
@@ -240,7 +254,13 @@ Comment dùng để giải thích **vì sao** hoặc điều không nhìn thấy
 ## 11. Bảo mật và cấu hình
 
 - Không đưa mật khẩu, khóa bí mật, connection string có mật khẩu vào source. Máy local dùng
-  `dotnet user-secrets`; server dùng biến môi trường.
+  `dotnet user-secrets`; server dùng biến môi trường. Ứng dụng dừng khởi động nếu thiếu `Auth:Jwt:Key`
+  (tối thiểu 32 byte) hoặc `Cors:AllowedOrigins`.
+- Access token nằm trong cookie `HttpOnly` (`Auth:Cookie`), không trả trong body và không nhận qua query string.
+  Bản deploy dùng `SameSite=None; Secure` (frontend và API khác site); local dùng `Lax` và tắt `Secure` vì chạy HTTP.
+  `CsrfProtectionMiddleware` bắt buộc header `X-Requested-With` cho yêu cầu ghi dùng cookie và kiểm tra `Origin`
+  (kể cả khi mở SignalR). Header `Authorization: Bearer` vẫn được chấp nhận cho Swagger và công cụ test.
+- CORS chỉ cho phép các địa chỉ khai báo trong `Cors:AllowedOrigins`. Swagger chỉ bật ở môi trường Development.
 - Mật khẩu luôn lưu dạng hash qua `IPasswordService`.
 - Xóa hoặc đổi tên một khóa cấu hình thì phải tìm **mọi cách đọc** khóa đó (`cfg[...]`,
   `configuration[...]`, `GetValue`, `GetSection`) trước khi xóa.
@@ -251,6 +271,16 @@ Comment dùng để giải thích **vì sao** hoặc điều không nhìn thấy
 - Không để lại code, `using`, cấu hình, thành viên private không dùng. Không giữ code đã comment lại.
 - Không chép lặp logic. Logic dùng ở từ hai nơi thì tách ra nơi dùng chung (ví dụ `ISpreadsheetService`).
 - Không thêm endpoint giữ chỗ chỉ trả "chưa làm".
+
+### Encoding
+
+- Mọi file mã nguồn và tài liệu lưu dạng **UTF-8 có BOM**, xuống dòng **CRLF**.
+- Khi sửa file, giữ nguyên BOM và CRLF. Không lưu lại thành UTF-8 không BOM, không đổi sang LF,
+  không để một file lẫn cả CRLF và LF.
+- Công cụ hoặc script ghi file phải chỉ rõ UTF-8 có BOM và CRLF, không dựa vào mặc định của công cụ.
+- Ngoại lệ: `.env`, `.env.*` và `*.sh` lưu UTF-8 **không BOM**, xuống dòng **LF**. BOM làm sai tên biến đầu tiên
+  trong `.env` và làm hỏng dòng `#!` của shell script; CRLF làm bash báo lỗi `$'\r'`.
+- `.editorconfig` đã khai báo sẵn các quy tắc này.
 
 ## 13. Các bước thêm một chức năng mới
 
@@ -275,19 +305,11 @@ dotnet ef migrations has-pending-model-changes --project Teammy.Infrastructure -
 Yêu cầu:
 
 - [ ] Build không lỗi và không phát sinh cảnh báo mới.
-### Encoding
-
-- Mọi file mã nguồn và tài liệu lưu dạng **UTF-8 có BOM**, xuống dòng **CRLF**.
-- Khi sửa file, giữ nguyên BOM và CRLF. Không lưu lại thành UTF-8 không BOM, không đổi sang LF,
-  không để một file lẫn cả CRLF và LF.
-- Công cụ hoặc script ghi file phải chỉ rõ UTF-8 có BOM và CRLF, không dựa vào mặc định của công cụ.
-- Ngoại lệ: `.env`, `.env.*` và `*.sh` lưu UTF-8 **không BOM**, xuống dòng **LF**. BOM làm sai tên biến đầu tiên
-  trong `.env` và làm hỏng dòng `#!` của shell script; CRLF làm bash báo lỗi `$'\r'`.
-- `.editorconfig` đã khai báo sẵn các quy tắc này.
-
 - [ ] Lệnh kiểm tra style không báo gì.
 - [ ] Model không còn thay đổi chưa có migration.
 - [ ] Controller chỉ gọi interface service, không `try/catch`, mỗi action ghi rõ quyền.
+- [ ] ID con trong yêu cầu (công việc, cột, bình luận...) được kiểm tra thuộc đúng nhóm đã kiểm tra quyền.
+- [ ] Ghi nhiều bước nằm trong `IUnitOfWork.ExecuteAsync`; thông báo realtime gửi sau khi ghi xong.
 - [ ] Mọi JSON trả về là `ResponseData<T>`.
 - [ ] Thông báo lỗi và comment viết bằng tiếng Việt.
 - [ ] File đã sửa vẫn là UTF-8 có BOM, xuống dòng CRLF.
