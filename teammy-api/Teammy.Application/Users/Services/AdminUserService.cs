@@ -1,4 +1,4 @@
-using System.Net.Mail;
+﻿using System.Net.Mail;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Users.Dtos;

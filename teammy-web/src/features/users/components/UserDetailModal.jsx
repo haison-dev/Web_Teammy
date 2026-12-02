@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Modal, Tag, Avatar, Divider, Spin } from "antd";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { MailIcon, PhoneIcon, BookIcon, IdCardIcon, UserIcon } from "lucide-react";

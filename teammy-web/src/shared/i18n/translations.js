@@ -1,4 +1,4 @@
-export const translations = {
+﻿export const translations = {
   EN: {
     // Navbar
     findProjects: "Find Projects",

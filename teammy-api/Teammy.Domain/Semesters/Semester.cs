@@ -1,4 +1,4 @@
-namespace Teammy.Domain.Semesters;
+﻿namespace Teammy.Domain.Semesters;
 
 public sealed class Semester
 {

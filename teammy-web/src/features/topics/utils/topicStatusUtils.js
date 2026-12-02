@@ -1,4 +1,4 @@
-export const STATUS_TAG_STYLES = {
+﻿export const STATUS_TAG_STYLES = {
   open: {
     base: "bg-green-100 text-green-700",
     border: "border border-green-200",

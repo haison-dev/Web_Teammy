@@ -1,4 +1,4 @@
-// src/components/kanban/TaskCard.jsx
+﻿// src/components/kanban/TaskCard.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";

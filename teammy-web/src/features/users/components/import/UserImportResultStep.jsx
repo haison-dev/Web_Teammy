@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Result, Button } from "antd";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useNavigate } from "react-router-dom";

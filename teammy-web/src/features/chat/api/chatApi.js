@@ -1,4 +1,4 @@
-import { httpClient } from "@/shared/api/httpClient";
+﻿import { httpClient } from "@/shared/api/httpClient";
 import { ApiError } from "@/shared/api/apiError";
 
 const sessionUrl = (sessionId) => `/chat/sessions/${sessionId}/messages`;

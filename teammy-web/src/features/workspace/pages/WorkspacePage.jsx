@@ -1,4 +1,4 @@
-// src/pages/Workspace.jsx
+﻿// src/pages/Workspace.jsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DndContext,

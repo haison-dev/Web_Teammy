@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Exceptions;
+﻿namespace Teammy.Application.Common.Exceptions;
 
 /// <summary>
 /// Lỗi nằm trong dự kiến và được hiển thị cho người dùng. Thông báo được trả về client nên không được

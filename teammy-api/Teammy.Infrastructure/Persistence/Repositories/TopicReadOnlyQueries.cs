@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Topics.Dtos;

@@ -1,4 +1,4 @@
-using Teammy.Application.ProjectTracking.Dtos;
+﻿using Teammy.Application.ProjectTracking.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;
 

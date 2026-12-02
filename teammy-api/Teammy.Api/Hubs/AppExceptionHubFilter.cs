@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.SignalR;
+﻿using Microsoft.AspNetCore.SignalR;
 using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Hubs;

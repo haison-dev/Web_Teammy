@@ -1,4 +1,4 @@
-using Teammy.Domain.Users;
+﻿using Teammy.Domain.Users;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Mapping;

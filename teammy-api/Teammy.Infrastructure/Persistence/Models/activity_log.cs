@@ -1,4 +1,4 @@
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 public class activity_log
 {

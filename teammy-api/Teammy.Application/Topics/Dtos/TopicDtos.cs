@@ -1,4 +1,4 @@
-namespace Teammy.Application.Topics.Dtos;
+﻿namespace Teammy.Application.Topics.Dtos;
 
 public sealed record TopicMentorDto(
     Guid   MentorId,

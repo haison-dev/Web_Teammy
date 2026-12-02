@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Dtos;
+﻿namespace Teammy.Application.Common.Dtos;
 
 public sealed record ImportErrorDto(int Row, string Message);
 

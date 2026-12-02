@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { notification } from "antd";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useMajors } from "@/features/catalog/hooks/useMajors";

@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Interfaces;
+﻿namespace Teammy.Application.Common.Interfaces;
 
 public interface ITokenService
 {

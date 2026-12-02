@@ -1,4 +1,4 @@
-# Quy chuẩn kiến trúc backend TEAMMY
+﻿# Quy chuẩn kiến trúc backend TEAMMY
 
 Tài liệu này áp dụng cho mọi thay đổi trong `teammy-api`. Tính năng mới phải viết theo đúng các quy chuẩn
 dưới đây. Khi sửa code cũ chưa đúng quy chuẩn, hãy chỉnh phần đang sửa cho đúng.
@@ -272,8 +272,19 @@ dotnet ef migrations has-pending-model-changes --project Teammy.Infrastructure -
 Yêu cầu:
 
 - [ ] Build không lỗi và không phát sinh cảnh báo mới.
+### Encoding
+
+- Mọi file mã nguồn và tài liệu lưu dạng **UTF-8 có BOM**, xuống dòng **CRLF**.
+- Khi sửa file, giữ nguyên BOM và CRLF. Không lưu lại thành UTF-8 không BOM, không đổi sang LF,
+  không để một file lẫn cả CRLF và LF.
+- Công cụ hoặc script ghi file phải chỉ rõ UTF-8 có BOM và CRLF, không dựa vào mặc định của công cụ.
+- Ngoại lệ: `.env`, `.env.*` và `*.sh` lưu UTF-8 **không BOM**, xuống dòng **LF**. BOM làm sai tên biến đầu tiên
+  trong `.env` và làm hỏng dòng `#!` của shell script; CRLF làm bash báo lỗi `$'\r'`.
+- `.editorconfig` đã khai báo sẵn các quy tắc này.
+
 - [ ] Lệnh kiểm tra style không báo gì.
 - [ ] Model không còn thay đổi chưa có migration.
 - [ ] Controller chỉ gọi interface service, không `try/catch`, mỗi action ghi rõ quyền.
 - [ ] Mọi JSON trả về là `ResponseData<T>`.
 - [ ] Thông báo lỗi và comment viết bằng tiếng Việt.
+- [ ] File đã sửa vẫn là UTF-8 có BOM, xuống dòng CRLF.

@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Interfaces;
+﻿using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Application.Auth.Dtos;
 

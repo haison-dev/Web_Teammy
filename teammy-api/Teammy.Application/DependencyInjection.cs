@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;

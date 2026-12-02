@@ -1,4 +1,4 @@
-const isDev = import.meta.env.MODE === 'development';
+﻿const isDev = import.meta.env.MODE === 'development';
 
 const logger = {
   log: (...args) => isDev && console.log(...args),

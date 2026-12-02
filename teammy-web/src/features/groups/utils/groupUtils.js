@@ -1,4 +1,4 @@
-export const formatSemester = (semester = {}) => {
+﻿export const formatSemester = (semester = {}) => {
   const season = semester.season
     ? `${semester.season}`.trim()
     : semester.season === 0

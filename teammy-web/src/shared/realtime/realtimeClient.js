@@ -1,4 +1,4 @@
-import * as signalR from "@microsoft/signalr";
+﻿import * as signalR from "@microsoft/signalr";
 import { API_ORIGIN } from "@/shared/config/env";
 import logger from "@/shared/utils/logger";
 

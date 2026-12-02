@@ -1,4 +1,4 @@
-using Teammy.Application.Announcements.Dtos;
+﻿using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;

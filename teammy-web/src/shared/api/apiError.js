@@ -1,4 +1,4 @@
-// Giá trị của trường "result" trong ResponseData mà backend trả về.
+﻿// Giá trị của trường "result" trong ResponseData mà backend trả về.
 export const API_RESULT = Object.freeze({
   SUCCEEDED: 1,
   REJECTED: 0,

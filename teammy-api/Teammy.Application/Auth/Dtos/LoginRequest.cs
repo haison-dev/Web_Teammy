@@ -1,4 +1,4 @@
-namespace Teammy.Application.Auth.Dtos;
+﻿namespace Teammy.Application.Auth.Dtos;
 
 public sealed record LoginRequest(string Email, string Password);
 

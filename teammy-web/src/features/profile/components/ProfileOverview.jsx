@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Code, Briefcase } from "lucide-react";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 
