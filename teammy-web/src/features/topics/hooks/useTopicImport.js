@@ -2,7 +2,6 @@
 import { useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -82,7 +81,6 @@ const TEMPLATE_FALLBACK = [
  * step: 0 | 1 | 2.
  */
 export const useTopicImport = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState([]);
@@ -96,12 +94,12 @@ export const useTopicImport = () => {
     try {
       const parsed = await parseTopicFile(file);
       if (!parsed?.length) {
-        notify.error(t("fileEmpty") || "Empty file", t("noRowsFound") || "No rows found in the uploaded file.");
+        notify.error("Tệp trống", "Không có dòng dữ liệu nào trong tệp đã tải lên.");
         return;
       }
       const col = guessColumnKeys(parsed[0]);
       if (!col.title) {
-        notify.error(t("invalidTemplate") || "Invalid template", t("missingTitleColumn") || "Missing Title column. Please use the provided template.");
+        notify.error("Mẫu không hợp lệ", "Thiếu cột Tiêu đề. Vui lòng dùng mẫu được cung cấp.");
         return;
       }
       setOriginalFile(file);
@@ -116,10 +114,10 @@ export const useTopicImport = () => {
       }));
       const result = (await topicApi.validateImport(uploadedTopics)).data;
       setPreview(buildPreview(result, uploadedTopics));
-      notify.success(t("validationComplete") || "Validation Complete", `${result?.summary?.validRows || 0}/${result?.summary?.totalRows || 0} valid rows`);
+      notify.success("Kiểm tra hoàn tất", `${result?.summary?.validRows || 0}/${result?.summary?.totalRows || 0} valid rows`);
       setStep(1);
     } catch (error) {
-      notify.error(t("fileUploadFailed") || "Failed to upload file", error?.message || t("pleaseTryAgain") || "Please try again");
+      notify.error("Tải file lên thất bại", error?.message || "Vui lòng thử lại.");
     } finally {
       setValidating(false);
     }
@@ -128,7 +126,7 @@ export const useTopicImport = () => {
   const downloadTemplate = async () => {
     try {
       downloadBlob(await topicApi.downloadTemplate(), "TopicRegistrationPackage.zip");
-      notify.success(t("templateDownloaded") || "Template downloaded");
+      notify.success("Đã tải mẫu xuống");
     } catch {
       // API lỗi: tự tạo gói mẫu gồm Topics.xlsx và thư mục docs.
       const workbook = XLSX.utils.book_new();
@@ -137,24 +135,24 @@ export const useTopicImport = () => {
       zip.folder("docs");
       zip.file("Topics.xlsx", XLSX.write(workbook, { bookType: "xlsx", type: "array" }));
       downloadBlob({ blob: await zip.generateAsync({ type: "blob" }) }, "TopicRegistrationPackage.zip");
-      notify.info(t("templateGeneratedLocally") || "Template generated locally (API error)");
+      notify.info("Mẫu được tạo cục bộ (lỗi API)");
     }
   };
 
   const confirmImport = async () => {
     if (!originalFile) {
-      notify.error(t("error") || "Error", t("noFileFound") || "No file found. Please start over.");
+      notify.error("Lỗi", "Không tìm thấy file. Vui lòng bắt đầu lại.");
       return;
     }
     setImporting(true);
     try {
       const res = await topicApi.importFile(originalFile);
       if (res?.data) {
-        notify.success(t("importSuccess") || "Import Successful", `${res.data.createdCount || preview.length} topics imported successfully`);
+        notify.success("Nhập thành công", `${res.data.createdCount || preview.length} topics imported successfully`);
         setStep(2);
       }
     } catch (error) {
-      notify.error(t("importFailed") || "Import Failed", getErrorMessage(error) || t("pleaseTryAgain"));
+      notify.error("Nhập thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setImporting(false);
     }

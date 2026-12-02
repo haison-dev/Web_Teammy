@@ -1,5 +1,4 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 
@@ -8,7 +7,6 @@ import { timeAgoFrom } from "@/shared/utils/formatUtils";
  * memberList gồm trưởng nhóm (isLeader) và thành viên.
  */
 export const useRecruitmentPostDetail = ({ open, postId }) => {
-  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [post, setPost] = useState(null);
   const lastFetchedRef = useRef(null);
@@ -37,7 +35,7 @@ export const useRecruitmentPostDetail = ({ open, postId }) => {
   return {
     loading,
     post,
-    title: post?.title || group?.name || t("groupDetail") || "Group Detail",
+    title: post?.title || group?.name || "Chi tiết nhóm",
     maxMembers: group?.maxMembers,
     currentMembers: typeof post?.currentMembers === "number" ? post.currentMembers : group?.members?.length ?? 0,
     mentor: group?.mentor || post?.mentor,

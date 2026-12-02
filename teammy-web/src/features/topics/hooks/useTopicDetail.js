@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { formatSeason } from "@/features/topics/utils/topicUtils";
@@ -9,7 +8,6 @@ import { formatSeason } from "@/features/topics/utils/topicUtils";
  * summary: { title, mentor, major, createdAt, description, source, semesterLabel, groupLabel, isOpen }.
  */
 export const useTopicDetail = ({ open, topicId, topicDetails }) => {
-  const { t } = useTranslation();
   const [detailData, setDetailData] = useState(topicDetails);
   const [loading, setLoading] = useState(false);
 
@@ -24,7 +22,7 @@ export const useTopicDetail = ({ open, topicId, topicDetails }) => {
       .getById(topicId)
       .then((res) => mounted && setDetailData(res.data))
       .catch(() => {
-        notify.error(t("failedLoadTopicDetails") || "Failed to load topic details");
+        notify.error("Không thể tải chi tiết chủ đề");
         if (mounted) setDetailData(topicDetails);
       })
       .finally(() => mounted && setLoading(false));

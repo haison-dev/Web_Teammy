@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { majorApi } from "@/features/catalog/api/majorApi";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { topicApi } from "@/features/topics/api/topicApi";
@@ -31,7 +30,6 @@ const EMPTY = { title: "", description: "", majorId: undefined, semesterId: unde
  * và chỉ được tạo trong học kỳ đang hoạt động. Tên đề tài không được trùng trong cùng học kỳ.
  */
 export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
-  const { t } = useTranslation();
   const isEdit = Boolean(topic);
   const [submitting, setSubmitting] = useState(false);
   const [majors, setMajors] = useState([]);
@@ -50,28 +48,28 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         String(item.topicId || item.id) !== String(currentTopicId),
     );
   };
-  const titleExists = t("topicTitleExists") || "Topic title already exists in this semester.";
+  const titleExists = "Tiêu đề chủ đề đã tồn tại trong học kỳ này";
 
   const form = useFormState({
     initialValues: EMPTY,
     rules: {
       title: [
-        { required: true, message: t("pleaseInputTitle") || "Please input title" },
+        { required: true, message: "Vui lòng nhập tiêu đề" },
         { validator: (value, values) => (findDuplicate(value, values.semesterId) ? titleExists : undefined) },
       ],
-      description: [{ required: true, message: t("pleaseInputDescription") || "Please input description" }],
-      majorId: [{ required: true, message: t("pleaseSelectMajor") || "Please select major" }],
-      semesterId: [{ required: true, message: t("pleaseSelectSemester") || "Please select semester" }],
+      description: [{ required: true, message: "Vui lòng nhập mô tả" }],
+      majorId: [{ required: true, message: "Vui lòng chọn ngành" }],
+      semesterId: [{ required: true, message: "Vui lòng chọn học kỳ" }],
       mentorEmails: [
-        { required: true, message: t("pleaseImportMailMentor") || "Please import mentor emails" },
+        { required: true, message: "Vui lòng nhập email mentor" },
         {
           validator: (value) =>
             parseMentorEmails(value).some((email) => !EMAIL_PATTERN.test(email))
-              ? t("invalidMentorEmails") || "Please enter valid mentor email addresses."
+              ? "Vui lòng nhập email mentor hợp lệ."
               : undefined,
         },
       ],
-      registrationFile: isEdit ? [] : [{ required: true, message: t("pleaseImportFile") || "Please import registration file" }],
+      registrationFile: isEdit ? [] : [{ required: true, message: "Vui lòng nhập tập" }],
     },
   });
 
@@ -96,7 +94,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
           form.setFieldsValue({ semesterId: active.semesterId });
         }
       } catch {
-        notify.error(t("failedLoadMetadata") || "Failed to load metadata");
+        notify.error("Tải dữ liệu thất bại");
       }
     })();
     // Chỉ tải khi mở.
@@ -141,9 +139,8 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
       const values = await form.validateFields();
       if (!isEdit && !semesters.find((s) => s.semesterId === values.semesterId)?.isActive) {
         notify.error(
-          t("semesterNotActive") || "Semester is not active",
-          t("onlyActiveSemesterAllowed") ||
-            "You can only create topics for the active semester. Please activate this semester first.",
+          "Học kỳ chưa được kích hoạt",
+          "Chỉ được tạo chủ đề trong học kỳ đang hoạt động.",
         );
         return;
       }
@@ -165,10 +162,10 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
 
       if (isEdit) {
         await topicApi.update(topic.topicId, formData);
-        notify.success(t("topicUpdated") || "Topic updated successfully");
+        notify.success("Cập nhật chủ đề thành công");
       } else {
         await topicApi.create(formData);
-        notify.success(t("topicCreated") || "Topic created successfully");
+        notify.success("Tạo chủ đề thành công");
         resetForCreate();
       }
       onSuccess?.();
@@ -182,7 +179,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         return;
       }
       notify.error(
-        isEdit ? t("failedUpdateTopic") || "Failed to update topic" : t("failedCreateTopic") || "Failed to create topic",
+        isEdit ? "Không thể cập nhật chủ đề" : "Không thể tạo chủ đề",
         apiMessage,
       );
     } finally {

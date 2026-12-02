@@ -1,5 +1,4 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { topicApi } from "@/features/topics/api/topicApi";
 import { groupApi } from "@/features/groups/api/groupApi";
@@ -20,9 +19,9 @@ const mapTopics = (list) =>
     .map((t) => ({
       ...t,
       topicId: t.topicId || t.id,
-      title: t.title || t.topicName || "Untitled",
+      title: t.title || t.topicName || "Chưa đặt tên",
       description: t.description || "",
-      domain: t.majorName || "General",
+      domain: t.majorName || "Chung",
       majorId: t.majorId,
       status: t.status || "open",
       tags: [t.status || "open"],
@@ -43,12 +42,12 @@ const mapTopics = (list) =>
     }));
 
 /**
- * Trang khám phá đề tài (sinh viên): danh sách đề tài mở của học kỳ, lọc theo chuyên ngành, xem chi tiết,
+ * Trang khám phá đề tài (sinh viên): danh sách đề tài mở của học kỳ, lọc theo chuyên ngành (majorCounts: số đề tài mỗi ngành),
+ * tìm theo tên/mô tả/kỹ năng/mentor (query), xem chi tiết,
  * chọn đề tài cho nhóm và gửi lời mời tới mentor của đề tài.
  * getSelectionState(topic) cho biết nhóm có chọn được đề tài đó không (xem getTopicSelectionState).
  */
 export const useDiscoverTopics = () => {
-  const { t } = useTranslation();
   const userInfo = useAuthStore((state) => state.userInfo);
   const [projects, setProjects] = useState([]);
   const [membership, setMembership] = useState({ hasGroup: false, groupId: null, status: null });
@@ -56,10 +55,11 @@ export const useDiscoverTopics = () => {
   const [invite, setInvite] = useState(CLOSED_INVITE);
   const [detail, setDetail] = useState(CLOSED_DETAIL);
   const [majorFilter, setMajorFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const [isLoadingTopics, setIsLoadingTopics] = useState(true);
   const { majors } = useMajors({
     onError: () =>
-      notify.error(t("failedLoadMajors") || "Failed to load majors", t("couldNotLoadMajors") || "Could not load major categories"),
+      notify.error("Không thể tải chuyên ngành", "Không thể tải danh mục chuyên ngành"),
   });
 
   const refetchTopics = useCallback(async () => {
@@ -92,7 +92,7 @@ export const useDiscoverTopics = () => {
       try {
         await refetchTopics();
       } catch {
-        notify.error(t("failedLoadTopics") || "Failed to load topics");
+        notify.error("Không thể tải chủ đề");
       } finally {
         if (mounted) setIsLoadingTopics(false);
       }
@@ -106,9 +106,27 @@ export const useDiscoverTopics = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refetchTopics, refetchGroupData]);
 
-  const filteredProjects = useMemo(
-    () => (majorFilter === "all" ? projects : projects.filter((p) => String(p.majorId) === String(majorFilter))),
-    [projects, majorFilter],
+  const filteredProjects = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (majorFilter !== "all" && String(p.majorId) !== String(majorFilter)) return false;
+      if (!q) return true;
+      return [p.title, p.description, p.mentor, ...(p.topicSkills || [])].join(" ").toLowerCase().includes(q);
+    });
+  }, [projects, majorFilter, query]);
+
+  /** Số đề tài theo chuyên ngành: { [majorId]: số đề tài }, all = tổng. */
+  const majorCounts = useMemo(
+    () =>
+      projects.reduce(
+        (acc, p) => {
+          if (p.majorId) acc[p.majorId] = (acc[p.majorId] || 0) + 1;
+          acc.all += 1;
+          return acc;
+        },
+        { all: 0 },
+      ),
+    [projects],
   );
 
   const getSelectionState = (topic) => getTopicSelectionState(topic, { membership, myGroupDetails, allProjects: projects });
@@ -142,8 +160,8 @@ export const useDiscoverTopics = () => {
     if (!topic) return;
     if (String(topic.status || topic.tags?.[0] || "").toLowerCase() !== "open") {
       notify.info(
-        t("topicNotOpen") || "Topic không ở trạng thái Open",
-        t("onlyOpenTopicSelectable") || "Chỉ có thể chọn topic trạng thái Open.",
+        "Chủ đề không ở trạng thái Open",
+        "Chỉ có thể chọn chủ đề ở trạng thái Open.",
       );
       return;
     }
@@ -159,39 +177,38 @@ export const useDiscoverTopics = () => {
     try {
       const myGroups = (await groupApi.listMine())?.data || [];
       if (!myGroups.length) {
-        notify.error(t("noGroupFound"), t("pleaseCreateOrJoinGroup"));
+        notify.error("Không tìm thấy nhóm", "Vui lòng tạo hoặc tham gia một nhóm trước.");
         return;
       }
       const groupId = myGroups[0].id || myGroups[0].groupId;
       await groupApi.assignTopic(groupId, topic.topicId);
       const mentor = (topic.mentorsRaw || [])[0];
       if (!mentor) {
-        notify.info(t("noMentorFound") || "Không tìm thấy mentor", t("topicHasNoMentor") || "Topic này không có mentor gắn kèm");
+        notify.info("Không tìm thấy mentor", "Chủ đề này không có mentor được gán");
         return;
       }
       await groupApi.inviteMentor(groupId, { mentorUserId: mentor.mentorId, topicId: topic.topicId || topic.id, message });
       await refetchGroupData();
       await refetchTopics();
       notify.success(
-        t("topicSelected") || "Đã chọn topic",
-        `${t("successfullySelected") || "Đã chọn"} "${topic.title}" ${t("andSentMentorInvite") || "và đã gửi thư mời cho mentor"}`,
+        "Đã chọn chủ đề",
+        `${"Chọn thành công"} "${topic.title}" ${"và gửi lời mời mentor"}`,
       );
     } catch (error) {
       const errorMessage = getErrorMessage(error) || "";
-      let title = t("failedToSelectTopic") || "Thất bại";
-      let description = errorMessage || t("pleaseTryAgain");
+      let title = "Chọn chủ đề thất bại";
+      let description = errorMessage || "Vui lòng thử lại.";
       if (error?.status === 403) {
-        title = t("notAuthorized") || "Không có quyền";
-        description = t("onlyLeaderCanSelectTopic") || "Chỉ trưởng nhóm mới có thể chọn topic cho nhóm.";
+        title = "Bạn không được phép truy cập tài nguyên này.";
+        description = "Chỉ trưởng nhóm mới có thể chọn chủ đề.";
       } else if (error?.status === 409) {
         if (errorMessage.includes("Group already has a pending mentor invitation for another topic")) {
-          title = t("invitePendingOtherTopic") || "Lời mời đang chờ cho topic khác";
+          title = "Đang có lời mời mentor cho chủ đề khác";
           description =
-            t("invitePendingOtherTopicDesc") ||
-            "Nhóm của bạn đang có lời mời mentor cho một topic khác. Vui lòng chờ xử lý xong trước khi chọn topic mới.";
+            "Nhóm của bạn đang có một lời mời mentor khác chờ phê duyệt. Vui lòng xử lý hoặc chờ trong lúc trước khi gửi lời mời mới.";
         } else {
-          title = t("cannotSelectTopic") || "Không thể chọn topic";
-          description = errorMessage || t("pleaseTryAgain") || "Vui lòng thử lại.";
+          title = "Không thể chọn chủ đề";
+          description = errorMessage || "Vui lòng thử lại.";
         }
       }
       notify.info(title, description);
@@ -206,6 +223,12 @@ export const useDiscoverTopics = () => {
     majors,
     majorFilter,
     setMajorFilter,
+    majorCounts,
+    /** Chuyên ngành của người dùng hiện tại (gợi ý lọc nhanh). */
+    myMajorId: userInfo?.majorId || "",
+    query,
+    setQuery,
+    totalTopics: projects.length,
     membership,
     myGroupDetails,
     hasGroupTopic: Boolean(myGroupDetails?.topicId || myGroupDetails?.topic?.topicId),
