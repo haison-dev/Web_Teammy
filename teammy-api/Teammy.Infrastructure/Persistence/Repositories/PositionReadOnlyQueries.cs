@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;

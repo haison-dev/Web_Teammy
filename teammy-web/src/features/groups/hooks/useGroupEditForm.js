@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { notification } from "antd";
 import { normalizeSkills } from "@/features/groups/utils/groupUtils";
 import { skillApi } from "@/features/catalog/api/skillApi";

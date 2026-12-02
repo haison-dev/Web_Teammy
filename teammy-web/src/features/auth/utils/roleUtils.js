@@ -1,4 +1,4 @@
-// Vai trò từ backend có thể là mảng, chuỗi phân tách bằng dấu phẩy hoặc có tiền tố "ROLE_".
+﻿// Vai trò từ backend có thể là mảng, chuỗi phân tách bằng dấu phẩy hoặc có tiền tố "ROLE_".
 export const normalizeRole = (role) =>
   String((Array.isArray(role) ? role[0] : role) || "")
     .toLowerCase()

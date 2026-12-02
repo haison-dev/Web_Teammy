@@ -1,4 +1,4 @@
-// ProtectedRoute.jsx
+﻿// ProtectedRoute.jsx
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { isStaffRole, normalizeRole, toRoleList } from "@/features/auth/utils/roleUtils";

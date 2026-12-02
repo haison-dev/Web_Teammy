@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import { MessageSquare, Upload, X, FileIcon, MoreVertical, Edit, Trash2 } from "lucide-react";
 import { priorityStyles, statusStyles, initials } from "@/features/workspace/utils/kanbanStyleUtils";
 import { useNavigate } from "react-router-dom";

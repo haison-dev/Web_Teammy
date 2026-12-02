@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+﻿import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import TopicCard from "@/features/topics/components/TopicCard";

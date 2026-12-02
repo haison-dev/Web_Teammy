@@ -1,4 +1,4 @@
-namespace Teammy.Api.Common;
+﻿namespace Teammy.Api.Common;
 
 /// <summary>Cấu trúc JSON duy nhất mà mọi API trả về.</summary>
 public sealed class ResponseData<T>

@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Auth.Dtos;
 using Teammy.Application.Common.Interfaces;
 

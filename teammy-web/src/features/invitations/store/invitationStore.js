@@ -1,4 +1,4 @@
-import { create } from "zustand";
+﻿import { create } from "zustand";
 import { getInvitationKey, toApplication } from "@/features/invitations/utils/invitationUtils";
 
 const INITIAL_STATE = {

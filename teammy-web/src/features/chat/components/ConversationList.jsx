@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Users, User, MessageCircle } from "lucide-react";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { chatApi } from "@/features/chat/api/chatApi";

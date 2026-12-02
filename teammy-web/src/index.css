@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /* Icon cỡ 1em đứng cùng dòng với chữ. Đặt ở layer base để class của Tailwind vẫn ghi đè được. */
 @layer base {

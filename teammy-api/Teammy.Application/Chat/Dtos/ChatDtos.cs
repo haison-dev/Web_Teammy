@@ -1,4 +1,4 @@
-namespace Teammy.Application.Chat.Dtos;
+﻿namespace Teammy.Application.Chat.Dtos;
 
 public sealed record ChatMessageDto(
     Guid MessageId,

@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Users, Circle } from "lucide-react";
 
 const PresenceIndicator = ({ presence = {} }) => {

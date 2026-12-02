@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+﻿import React, { useState, useEffect, useMemo } from "react";
 import { Modal, Form, Input, Select, notification, Upload, Button } from "antd";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { majorApi } from "@/features/catalog/api/majorApi";

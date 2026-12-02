@@ -1,4 +1,4 @@
-using Teammy.Application.Invitations.Dtos;
+﻿using Teammy.Application.Invitations.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;
 

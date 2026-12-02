@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { X, UserRound, Loader2 } from "lucide-react";
 import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useNavigate } from "react-router-dom";

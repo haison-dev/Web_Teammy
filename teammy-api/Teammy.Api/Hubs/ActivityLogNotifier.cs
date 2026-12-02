@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.SignalR;
+﻿using Microsoft.AspNetCore.SignalR;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Common.Interfaces;
 

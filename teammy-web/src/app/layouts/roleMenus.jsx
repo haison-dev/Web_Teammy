@@ -1,4 +1,4 @@
-import { getTranslation } from "@/shared/i18n/translations";
+﻿import { getTranslation } from "@/shared/i18n/translations";
 import { GaugeIcon, UsersIcon, SearchIcon, SettingsIcon, HouseIcon, BellIcon, HistoryIcon, FileTextIcon, UserIcon, TagsIcon, LightbulbIcon, ChartColumnIcon, MessageSquareIcon, CalendarIcon } from "lucide-react";
 
 export const getRoleMenus = (role, language = "EN") => {

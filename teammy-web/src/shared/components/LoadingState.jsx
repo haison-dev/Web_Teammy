@@ -1,4 +1,4 @@
-const LoadingState = ({ fullscreen = true, rows = 2 }) => {
+﻿const LoadingState = ({ fullscreen = true, rows = 2 }) => {
   const activitySkeletons = Array.from({ length: rows });
 
   return (

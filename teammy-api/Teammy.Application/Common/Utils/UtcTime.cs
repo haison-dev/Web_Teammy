@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Utils;
+﻿namespace Teammy.Application.Common.Utils;
 
 /// <summary>
 /// Quy ước ngày giờ nhận từ client: giá trị có múi giờ (Z hoặc +07:00) được đổi về UTC;

@@ -1,4 +1,4 @@
-import { httpClient } from "@/shared/api/httpClient";
+﻿import { httpClient } from "@/shared/api/httpClient";
 
 export const invitationApi = {
   list: (params) => httpClient.get("/invitations", { params }),

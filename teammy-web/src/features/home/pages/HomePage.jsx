@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import HeroSection from "@/features/home/components/HeroSection";
 import FeaturesSection from "@/features/home/components/FeaturesSection";
 import CompleteProfileModal from "@/features/profile/components/CompleteProfileModal";

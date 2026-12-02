@@ -1,4 +1,4 @@
-export function timeAgoFrom(iso) {
+﻿export function timeAgoFrom(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);

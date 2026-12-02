@@ -1,4 +1,4 @@
-using Teammy.Domain.Semesters;
+﻿using Teammy.Domain.Semesters;
 
 namespace Teammy.Application.Semesters.Dtos;
 

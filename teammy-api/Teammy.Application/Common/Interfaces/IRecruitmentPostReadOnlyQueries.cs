@@ -1,4 +1,4 @@
-using Teammy.Application.Posts.Dtos;
+﻿using Teammy.Application.Posts.Dtos;
 
 namespace Teammy.Application.Common.Interfaces;
 

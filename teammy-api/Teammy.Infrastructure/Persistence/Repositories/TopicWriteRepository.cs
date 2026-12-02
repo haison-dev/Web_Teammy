@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;

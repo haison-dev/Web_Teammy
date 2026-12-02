@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
+﻿import React, { useEffect, useMemo, useState, useRef } from "react";
 import { BarChart3, TrendingUp, CheckCircle2, Clock, AlertTriangle, Target, Calendar, Circle } from "lucide-react";
 import { Progress } from "antd";
 import dayjs from "dayjs";

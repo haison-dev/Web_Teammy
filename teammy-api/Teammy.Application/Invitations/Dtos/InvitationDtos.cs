@@ -1,4 +1,4 @@
-namespace Teammy.Application.Invitations.Dtos;
+﻿namespace Teammy.Application.Invitations.Dtos;
 
 public sealed record InvitationListItemDto(
     Guid   InvitationId,

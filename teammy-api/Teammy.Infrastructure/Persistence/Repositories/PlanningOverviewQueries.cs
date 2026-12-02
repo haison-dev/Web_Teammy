@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Announcements.Dtos;
 using Teammy.Application.Common.Interfaces;
 

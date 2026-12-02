@@ -1,4 +1,4 @@
-import { useApiQuery } from "@/shared/hooks/useApiQuery";
+﻿import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { toList } from "@/shared/utils/collection";
 import { majorApi } from "@/features/catalog/api/majorApi";
 

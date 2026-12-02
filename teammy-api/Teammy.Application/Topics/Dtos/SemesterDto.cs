@@ -1,3 +1,3 @@
-namespace Teammy.Application.Topics.Dtos;
+﻿namespace Teammy.Application.Topics.Dtos;
 
 public sealed record SemesterDto(Guid Id, string Name);

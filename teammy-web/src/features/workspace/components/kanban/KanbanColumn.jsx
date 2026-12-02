@@ -1,4 +1,4 @@
-// src/components/common/kanban/Column.jsx
+﻿// src/components/common/kanban/Column.jsx
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import {

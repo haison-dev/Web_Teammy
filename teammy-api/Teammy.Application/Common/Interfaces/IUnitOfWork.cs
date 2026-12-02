@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Interfaces;
+﻿namespace Teammy.Application.Common.Interfaces;
 
 /// <summary>
 /// Gom các thao tác ghi của nhiều repository vào một transaction.

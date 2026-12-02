@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using Teammy.Application.Groups.Dtos;
 
 namespace Teammy.Application.Posts.Dtos;

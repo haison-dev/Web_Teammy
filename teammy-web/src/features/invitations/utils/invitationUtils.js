@@ -1,4 +1,4 @@
-/** Khóa dùng để nhận ra hai bản ghi của cùng một lời mời. */
+﻿/** Khóa dùng để nhận ra hai bản ghi của cùng một lời mời. */
 export const getInvitationKey = (invitation = {}) => {
   const { postId, groupId, candidateId, invitationId, id } = invitation;
   if (postId && candidateId) return `${postId}-${candidateId}`;

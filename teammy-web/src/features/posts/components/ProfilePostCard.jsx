@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { UserPlus, MoreVertical, Edit2, Trash2 } from "lucide-react";
 import Chip, { StatusChip } from "./Chip";
 import { initials, timeAgoFrom, toArraySkills } from "@/shared/utils/formatUtils";

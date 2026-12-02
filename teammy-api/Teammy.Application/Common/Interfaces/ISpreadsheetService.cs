@@ -1,4 +1,4 @@
-namespace Teammy.Application.Common.Interfaces;
+﻿namespace Teammy.Application.Common.Interfaces;
 
 /// <summary>Đọc và ghi tệp Excel một trang tính dùng cho các màn hình import.</summary>
 public interface ISpreadsheetService
