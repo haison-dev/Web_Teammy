@@ -1,7 +1,6 @@
-﻿import React from "react";
+﻿import PagePlaceholder from "@/shared/components/PagePlaceholder";
 
-const AdminSettingsPage = () => {
-  return <div>Settings</div>;
-};
-
-export default AdminSettingsPage;
+// Trang cài đặt chưa có chức năng.
+export default function AdminSettingsPage() {
+  return <PagePlaceholder title="Settings" />;
+}
