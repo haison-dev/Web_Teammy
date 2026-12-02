@@ -117,7 +117,6 @@ const DashboardHeader = ({ collapsed, onToggle }) => {
         ]);
 
         setUnreadCount((prev) => (Number.isFinite(prev) ? prev + 1 : 1));
-        console.log("[Dashboard Header][GroupStatusChanged]", payload);
       })();
     };
 

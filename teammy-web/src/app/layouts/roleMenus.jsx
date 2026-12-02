@@ -117,12 +117,6 @@ export const getRoleMenus = (role, language = "EN") => {
         icon: <TagsIcon size="1em" />,
       },
       {
-        key: "ai",
-        label: getTranslation("aiAssistant", language),
-        path: "/moderator/ai-assistant",
-        icon: <LightbulbIcon size="1em" />,
-      },
-      {
         key: "notifications",
         label: getTranslation("notifications", language),
         path: "/moderator/notifications",

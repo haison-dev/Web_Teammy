@@ -44,7 +44,7 @@ const APPLICATION_NOTICES = {
  * Chỉ gọi một lần ở gốc ứng dụng; màn hình khác đọc từ useInvitationStore.
  */
 export const useInvitationSync = () => {
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isConnected = useRealtimeStatus();
   const { t } = useTranslation();
   const isSyncingRef = useRef(false);
@@ -78,12 +78,12 @@ export const useInvitationSync = () => {
   }, []);
 
   useEffect(() => {
-    if (!token) useInvitationStore.getState().reset();
-  }, [token]);
+    if (!isAuthenticated) useInvitationStore.getState().reset();
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    if (token && isConnected) syncPendingInvitations();
-  }, [token, isConnected, syncPendingInvitations]);
+    if (isAuthenticated && isConnected) syncPendingInvitations();
+  }, [isAuthenticated, isConnected, syncPendingInvitations]);
 
   useRealtimeEvent("InvitationCreated", (payload) => {
     useInvitationStore.getState().addPendingInvitation(normalizeInvitation(payload));

@@ -9,7 +9,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LoginPage = () => {
   const login = useAuthStore((state) => state.login);
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userInfo = useAuthStore((state) => state.userInfo);
   const role = useAuthStore((state) => state.role);
   const navigate = useNavigate();
@@ -21,10 +21,10 @@ const LoginPage = () => {
   const [errors, setErrors] = React.useState({});
 
   useEffect(() => {
-    if (token && (role || userInfo)) {
+    if (isAuthenticated && (role || userInfo)) {
       navigate(getHomePath(role || userInfo?.role), { replace: true });
     }
-  }, [token, userInfo, role, navigate]);
+  }, [isAuthenticated, userInfo, role, navigate]);
 
   const validateForm = () => {
     const newErrors = {};

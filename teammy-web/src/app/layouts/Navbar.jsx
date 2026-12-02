@@ -25,7 +25,7 @@ const Navbar = () => {
   const location = useLocation();
   const logout = useAuthStore((state) => state.logout);
   const userInfo = useAuthStore((state) => state.userInfo);
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.role);
   const navigate = useNavigate();
   const [user, setUser] = useState(userInfo);
@@ -35,7 +35,7 @@ const Navbar = () => {
   const language = useLanguageStore((state) => state.language);
   const toggleLanguage = useLanguageStore((state) => state.toggleLanguage);
   const dropdownRef = useRef(null);
-  const inviteFetchTokenRef = useRef(null);
+  const inviteFetchKeyRef = useRef(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [, setGroupNameMap] = useState({});
   const groupNameRef = useRef({});
@@ -146,7 +146,6 @@ const Navbar = () => {
       })();
 
       // quick log to confirm realtime trigger
-      console.log("[Navbar][GroupStatusChanged]", payload);
     };
 
     const unsubscribe = realtimeClient.on("GroupStatusChanged", handler);
@@ -375,13 +374,13 @@ const Navbar = () => {
       }
     };
 
-    if (token) {
-      if (inviteFetchTokenRef.current !== token) {
-        inviteFetchTokenRef.current = token;
+    if (isAuthenticated) {
+      if (inviteFetchKeyRef.current !== isAuthenticated) {
+        inviteFetchKeyRef.current = isAuthenticated;
         fetchInvites();
       }
     } else {
-      inviteFetchTokenRef.current = null;
+      inviteFetchKeyRef.current = null;
       setNotifications([]);
     }
 
@@ -394,7 +393,7 @@ const Navbar = () => {
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [token, language, pendingInvitations]);
+  }, [isAuthenticated, language, pendingInvitations]);
 
   const isActive = (path) => location.pathname === path;
 

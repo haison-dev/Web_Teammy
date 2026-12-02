@@ -6,7 +6,6 @@ import AddMemberModal from "@/features/groups/components/AddMemberModal";
 import EditGroupModal from "@/features/groups/components/EditGroupModal";
 import CloseGroupModal from "@/features/groups/components/CloseGroupModal";
 import LoadingState from "@/shared/components/LoadingState";
-import GroupAssistantChatBox from "@/features/groups/components/GroupAssistantChatBox";
 import {
   Plus,
   FolderKanban,
@@ -17,7 +16,6 @@ import {
   ClipboardList,
   UserPlus,
   Clock,
-  Bot,
 } from "lucide-react";
 import {
   Modal,
@@ -93,8 +91,8 @@ export default function GroupDetailPage() {
   const [listViewLoading, setListViewLoading] = useState(false);
   const [listViewError, setListViewError] = useState("");
   const [listViewIsServerPaged, setListViewIsServerPaged] = useState(false);
-  const [listViewRefreshToken, setListViewRefreshToken] = useState(0);
-  const [workspaceRefreshToken, setWorkspaceRefreshToken] = useState(0);
+  const listViewRefreshToken = 0;
+  const workspaceRefreshToken = 0;
   const [pendingInvitations, setPendingInvitations] = useState([]);
   const [pendingLoading, setPendingLoading] = useState(false);
   const [closeGroupModalOpen, setCloseGroupModalOpen] = useState(false);
@@ -108,8 +106,6 @@ export default function GroupDetailPage() {
 
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
   const [columnForm] = Form.useForm();
-  const [showAIChat, setShowAIChat] = useState(true);
-  const [isAIChatMinimized, setIsAIChatMinimized] = useState(false);
 
   const {
     editOpen,
@@ -159,7 +155,6 @@ export default function GroupDetailPage() {
       if (!payload || !payload.groupId) return;
       if (String(payload.groupId) !== String(id)) return;
 
-      console.log("[GroupStatusChanged][leader-view]", payload);
 
       const { action } = payload;
       if (
@@ -970,24 +965,6 @@ export default function GroupDetailPage() {
     return base;
   }, [isLeader, isReadOnly, t]);
 
-  const handleAIActionConfirmed = useCallback(() => {
-    fetchGroupDetail();
-    refetchBoard({ showLoading: false });
-    setWorkspaceRefreshToken((prev) => prev + 1);
-    if (activeTab === "files") {
-      loadGroupFiles();
-    }
-    if (activeTab === "workspace" && activeWorkspaceTab === "list") {
-      setListViewRefreshToken((prev) => prev + 1);
-    }
-  }, [
-    activeTab,
-    activeWorkspaceTab,
-    fetchGroupDetail,
-    loadGroupFiles,
-    refetchBoard,
-  ]);
-
   useEffect(() => {
     if (!id || loading) return;
     if (lastHydratedIdRef.current === id) return;
@@ -1790,34 +1767,6 @@ export default function GroupDetailPage() {
           </Form.Item>
         </Form>
       </Modal>
-
-      {/* AI Chat Box */}
-      {showAIChat && (
-        <GroupAssistantChatBox
-          groupId={id}
-          t={t}
-          onClose={() => setShowAIChat(false)}
-          isMinimized={isAIChatMinimized}
-          onToggleMinimize={() => setIsAIChatMinimized(!isAIChatMinimized)}
-          onActionConfirmed={handleAIActionConfirmed}
-        />
-      )}
-
-      {!showAIChat && (
-        <button
-          onClick={() => {
-            setShowAIChat(true);
-            setIsAIChatMinimized(false);
-          }}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-3.5 text-white shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-200 group"
-          title={t("openAIAssistant") || "Open AI Assistant"}
-        >
-          <Bot className="w-5 h-5 group-hover:rotate-12 transition-transform" />
-          <span className="font-semibold text-sm">
-            {t("aiAssistant") || "AI Assistant"}
-          </span>
-        </button>
-      )}
     </>
   );
 }

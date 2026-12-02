@@ -23,15 +23,12 @@ import RecruitmentPostDetailModal from "@/features/posts/components/RecruitmentP
 import { Modal, notification } from "antd";
 import ApplyModal from "@/features/posts/components/ApplyModal";
 import { useNavigate } from "react-router-dom";
-import AiRecommendedProfiles from "@/features/posts/components/AiRecommendedProfiles";
-import AiRecommendedGroups from "@/features/posts/components/AiRecommendedGroups";
 import RecruitmentPostCard from "@/features/posts/components/RecruitmentPostCard";
 import ProfilePostCard from "@/features/posts/components/ProfilePostCard";
 import Pagination from "@/shared/components/Pagination";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
-import { aiApi } from "@/features/ai/api/aiApi";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { useRealtimeEvent } from "@/shared/realtime/useRealtime";
 const { confirm } = Modal;
@@ -46,7 +43,6 @@ const ForumPage = () => {
     groupId: null,
     status: null,
   });
-  const [membershipLoaded, setMembershipLoaded] = useState(false);
   const [myGroupDetails, setMyGroupDetails] = useState(null);
   const userRole = membership.status === "leader" ? "leader" : "individual";
   const [activeTab, setActiveTab] = useState("groups");
@@ -58,14 +54,7 @@ const ForumPage = () => {
   const [isEditRecruitmentPostModalOpen, setIsEditRecruitmentPostModalOpen] =
     useState(false);
   const [editingPost, setEditingPost] = useState(null);
-  const savedUser = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("userInfo") || "{}");
-    } catch {
-      return {};
-    }
-  }, []);
-  const majorId = userInfo?.majorId ?? savedUser?.majorId;
+  const majorId = userInfo?.majorId;
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const timer = useRef(null);
@@ -77,17 +66,9 @@ const ForumPage = () => {
   }, [query]);
   const [postsData, setPostsData] = useState([]);
   const [allPostsData, setAllPostsData] = useState([]);
-  const [aiSuggestedPosts, setAiSuggestedPosts] = useState([]);
-  const [aiSuggestedGroupPosts, setAiSuggestedGroupPosts] = useState([]);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailGroupId, setDetailGroupId] = useState(null);
-  const aiProfilesFetchedKeyRef = useRef(null);
-  const aiGroupsFetchedKeyRef = useRef(null);
-  const aiProfilesNotificationShownRef = useRef(false);
-  const aiGroupsNotificationShownRef = useRef(false);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
-  const [isLoadingAIProfiles, setIsLoadingAIProfiles] = useState(false);
-  const [isLoadingAIGroups, setIsLoadingAIGroups] = useState(false);
   const [applyLoadingId, setApplyLoadingId] = useState(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const [applyPost, setApplyPost] = useState(null);
@@ -110,20 +91,6 @@ const ForumPage = () => {
 
       setAllPostsData((prev) => updatePostStatus(prev));
       setPostsData((prev) => updatePostStatus(prev));
-      setAiSuggestedPosts((prev) =>
-        prev.map((s) => {
-          const profilePost = s.profilePost || {};
-          if (profilePost.id !== payload.postId) return s;
-          return {
-            ...s,
-            profilePost: {
-              ...profilePost,
-              hasApplied: true,
-              myApplicationStatus: "pending",
-            },
-          };
-        })
-      );
     }
   }, []);
 
@@ -138,19 +105,6 @@ const ForumPage = () => {
 
       setAllPostsData((prev) => updatePostStatus(prev));
       setPostsData((prev) => updatePostStatus(prev));
-      setAiSuggestedPosts((prev) =>
-        prev.map((s) => {
-          const profilePost = s.profilePost || {};
-          if (profilePost.id !== payload.postId) return s;
-          return {
-            ...s,
-            profilePost: {
-              ...profilePost,
-              myApplicationStatus: payload.status,
-            },
-          };
-        })
-      );
     }
   }, []);
 
@@ -180,8 +134,6 @@ const ForumPage = () => {
         }
       } catch {
         // Ignore membership fetch error
-      } finally {
-        setMembershipLoaded(true);
       }
     })();
   }, []);
@@ -292,203 +244,9 @@ const ForumPage = () => {
     setPostsData(activeTab === "groups" ? groupArr : individualArr);
   }, [activeTab, allPostsData, useServerSearch]);
 
-  /** 4) Gọi AI suggestions khi chuyển sang tab individuals */
-  const groupCurrentMembers =
-    myGroupDetails?.currentMembers || myGroupDetails?.members?.length || 0;
-  const groupMaxMembers =
-    myGroupDetails?.maxMembers || myGroupDetails?.capacity || 0;
-  const groupTopicId = myGroupDetails?.topicId || "";
-
-  useEffect(() => {
-    if (!membershipLoaded) {
-      return;
-    }
-
-    if (
-      activeTab !== "individuals" ||
-      !membership.groupId ||
-      membership.status !== "leader"
-    ) {
-      aiProfilesFetchedKeyRef.current = null;
-      aiProfilesNotificationShownRef.current = false;
-      setAiSuggestedPosts([]);
-      return;
-    }
-
-    const hasTopic = !!(groupTopicId && String(groupTopicId).trim() !== "");
-    const eligible = !(groupCurrentMembers >= groupMaxMembers && hasTopic);
-
-    if (!eligible) {
-      aiProfilesFetchedKeyRef.current = null;
-      aiProfilesNotificationShownRef.current = false;
-      setAiSuggestedPosts([]);
-      return;
-    }
-
-    const key = `individuals-${membership.groupId}-${eligible ? 1 : 0}`;
-    if (aiProfilesFetchedKeyRef.current === key) return;
-    aiProfilesFetchedKeyRef.current = key;
-
-    let mounted = true;
-    (async () => {
-      try {
-        setIsLoadingAIProfiles(true);
-        const aiResponse = await aiApi.suggestProfilePosts({
-          groupId: membership.groupId,
-          limit: 10,
-        });
-
-        if (!aiResponse || aiResponse.success === false || !aiResponse.data) {
-          if (mounted) setAiSuggestedPosts([]);
-          return;
-        }
-
-        let suggestions = [];
-
-        if (Array.isArray(aiResponse.data.data)) {
-          suggestions = aiResponse.data.data.filter(
-            (item) =>
-              item &&
-              typeof item === "object" &&
-              item.profilePost &&
-              item.profilePost.id &&
-              (item.profilePost?.status || "").toString().toLowerCase() !==
-                "expired"
-          );
-        }
-
-        if (mounted && suggestions.length > 0) {
-          setAiSuggestedPosts(suggestions);
-          if (!aiProfilesNotificationShownRef.current) {
-            notification.info({
-              message:
-                t("aiSuggestionsAvailable") || "AI Suggestions Available",
-              description: `Found ${suggestions.length} recommended profiles for your group`,
-              placement: "topRight",
-              duration: 3,
-            });
-            aiProfilesNotificationShownRef.current = true;
-          }
-        } else {
-          if (mounted) setAiSuggestedPosts([]);
-        }
-      } catch {
-        if (mounted) setAiSuggestedPosts([]);
-      } finally {
-        if (mounted) setIsLoadingAIProfiles(false);
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-     
-  }, [
-    activeTab,
-    membership.groupId,
-    groupCurrentMembers,
-    groupMaxMembers,
-    groupTopicId,
-    membershipLoaded,
-  ]);
-
-  /** 5) Gọi AI suggestions khi chuyển sang tab groups */
-  useEffect(() => {
-    if (!membershipLoaded) {
-      return;
-    }
-
-    if (activeTab !== "groups" || majorId == null) {
-      aiGroupsFetchedKeyRef.current = null;
-      aiGroupsNotificationShownRef.current = false;
-      setAiSuggestedGroupPosts([]);
-      setIsLoadingAIGroups(false);
-      return;
-    }
-
-    if (membership.hasGroup) {
-      aiGroupsFetchedKeyRef.current = null;
-      aiGroupsNotificationShownRef.current = false;
-      setAiSuggestedGroupPosts([]);
-      setIsLoadingAIGroups(false);
-      return;
-    }
-
-    const key = `groups-${majorId}`;
-    if (aiGroupsFetchedKeyRef.current === key) {
-      return;
-    }
-    aiGroupsFetchedKeyRef.current = key;
-
-    let mounted = true;
-    (async () => {
-      try {
-        setIsLoadingAIGroups(true);
-        const aiResponse = await aiApi.suggestRecruitmentPosts({
-          majorId,
-          limit: 10,
-        });
-
-        if (!aiResponse || aiResponse.success === false || !aiResponse.data) {
-          if (mounted) setAiSuggestedGroupPosts([]);
-          return;
-        }
-        let suggestions = [];
-
-        if (Array.isArray(aiResponse.data.data)) {
-          suggestions = aiResponse.data.data.filter(
-            (item) =>
-              item &&
-              typeof item === "object" &&
-              item.post &&
-              item.post.id &&
-              (item.post?.status || "").toString().toLowerCase() !== "expired"
-          );
-        }
-
-        if (mounted && suggestions.length > 0) {
-          setAiSuggestedGroupPosts(suggestions);
-          if (!aiGroupsNotificationShownRef.current) {
-            notification.info({
-              message:
-                t("aiSuggestionsAvailable") || "AI Suggestions Available",
-              description: `Found ${suggestions.length} recommended groups for you`,
-              placement: "topRight",
-              duration: 3,
-            });
-            aiGroupsNotificationShownRef.current = true;
-          }
-        } else {
-          if (mounted) setAiSuggestedGroupPosts([]);
-        }
-      } catch {
-        if (mounted) setAiSuggestedGroupPosts([]);
-      } finally {
-        if (mounted) setIsLoadingAIGroups(false);
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-     
-  }, [activeTab, majorId, membership.hasGroup, membershipLoaded]);
-
   const handleCreated = useCallback(async () => {
     await loadAllPosts({ showError: true, setLoading: false });
   }, [loadAllPosts]);
-
-  const aiGroupPostIds = useMemo(() => {
-    return new Set(
-      aiSuggestedGroupPosts.map((item) => item.post?.id).filter(Boolean)
-    );
-  }, [aiSuggestedGroupPosts]);
-
-  const aiProfilePostIds = useMemo(() => {
-    return new Set(
-      aiSuggestedPosts.map((item) => item.profilePost?.id).filter(Boolean)
-    );
-  }, [aiSuggestedPosts]);
 
   const searchIndex = useMemo(() => {
     if (useServerSearch) return new Map();
@@ -530,10 +288,6 @@ const ForumPage = () => {
       const statusStr = (item?.status || "").toString().toLowerCase();
       if (statusStr === "closed" || statusStr === "expired") return false;
 
-      if (activeTab === "groups" && aiGroupPostIds.has(item.id)) return false;
-      if (activeTab === "individuals" && aiProfilePostIds.has(item.id))
-        return false;
-
       if (useServerSearch) return true;
 
       const searchText = searchIndex.get(item?.id ?? item) || "";
@@ -543,8 +297,6 @@ const ForumPage = () => {
     postsData,
     debouncedQuery,
     activeTab,
-    aiGroupPostIds,
-    aiProfilePostIds,
     useServerSearch,
     searchIndex,
   ]);
@@ -610,25 +362,6 @@ const ForumPage = () => {
 
       setAllPostsData((prev) => (prev || []).map(updatePost));
 
-      setAiSuggestedGroupPosts((prev) =>
-        (prev || []).map((s) => {
-          const post = s.post || {};
-          if (post.id !== id) return s;
-
-          const currentCount = post.applicationsCount || 0;
-
-          return {
-            ...s,
-            post: {
-              ...post,
-              hasApplied: true,
-              myApplicationStatus: newStatus,
-              myApplicationId: res?.data?.id || post.myApplicationId || null,
-              applicationsCount: currentCount + 1,
-            },
-          };
-        })
-      );
 
       notification.success({
         message: t("inviteRequestSent") || "Invite request sent!",
@@ -665,20 +398,6 @@ const ForumPage = () => {
         )
       );
 
-      setAiSuggestedPosts((prev) =>
-        (prev || []).map((s) => {
-          const profilePost = s.profilePost || {};
-          if (profilePost.id !== postId) return s;
-          return {
-            ...s,
-            profilePost: {
-              ...profilePost,
-              hasApplied: true,
-              myApplicationStatus: "pending",
-            },
-          };
-        })
-      );
 
       notification.success({
         message:
@@ -715,21 +434,6 @@ const ForumPage = () => {
     const id = typeof userObj === "string" ? userObj : resolveUserId(userObj);
     if (!id) return;
     navigate(`/profile/${id}`);
-  };
-
-  const handleAIGroupApply = (detail, postId, groupId) => {
-    const fullPost = postsData.find((p) => p.groupId === groupId) || {
-      ...detail,
-      id: postId || groupId,
-      groupId,
-      type: "group_hiring",
-    };
-    onClickOpenApply(fullPost);
-  };
-
-  const handleOpenGroupDetail = (postId) => {
-    setDetailGroupId(postId);
-    setDetailOpen(true);
   };
 
   const handleEditPersonalPost = (post) => {
@@ -965,142 +669,11 @@ const ForumPage = () => {
             </div>
           ) : (
             <>
-              {activeTab === "groups" && isLoadingAIGroups && (
-                <div className="relative mb-4 rounded-3xl p-[2px] overflow-hidden shadow-[0_20px_60px_-20px_rgba(99,102,241,0.45)]">
-                  <div
-                    className="absolute inset-0 bg-[conic-gradient(from_180deg,#005BAA,#F37021,#00A94F,#005BAA)] animate-spin"
-                    style={{ animationDuration: "2.8s" }}
-                  />
-
-                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-50 via-indigo-50 to-cyan-50 p-8">
-                    <div className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-gradient-to-br from-fuchsia-400/35 via-purple-400/20 to-indigo-400/20 blur-3xl animate-pulse" />
-                    <div
-                      className="pointer-events-none absolute -bottom-28 -right-28 h-72 w-72 rounded-full bg-gradient-to-br from-cyan-400/30 via-indigo-400/20 to-fuchsia-400/20 blur-3xl animate-pulse"
-                      style={{ animationDelay: "300ms" }}
-                    />
-                    <div className="pointer-events-none absolute inset-0 opacity-[0.06] bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.35)_1px,transparent_0)] [background-size:14px_14px]" />
-
-                    <div className="relative flex flex-col items-center justify-center text-center">
-                      <div className="relative mb-4 grid h-14 w-14 place-items-center">
-                        <div
-                          className="absolute inset-0 rounded-full bg-[conic-gradient(from_180deg,#005BAA,#F37021,#00A94F,#005BAA)] animate-spin"
-                          style={{ animationDuration: "1.2s" }}
-                        />
-                        <div className="absolute inset-[4px] rounded-full bg-white/70 backdrop-blur" />
-                        <Users className="relative h-6 w-6 text-[#005BAA] animate-pulse drop-shadow" />
-                      </div>
-
-                      <p className="font-bold text-base bg-gradient-to-r from-[#005BAA] via-[#F37021] to-[#00A94F] bg-clip-text text-transparent">
-                        {t("aiAnalyzingGroups") ||
-                          "AI is finding groups for you..."}
-                      </p>
-
-                      <p className="mt-1 text-sm text-indigo-700/80">
-                        {t("findingBestGroupMatch") ||
-                          "Finding the best group matches"}
-                      </p>
-
-                      <div className="mt-3 flex items-center gap-1">
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#005BAA] animate-bounce"
-                          style={{ animationDelay: "0ms" }}
-                        />
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#F37021] animate-bounce"
-                          style={{ animationDelay: "120ms" }}
-                        />
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#00A94F] animate-bounce"
-                          style={{ animationDelay: "240ms" }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+              {filtered.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-gray-500">
+                  {t("noData") || "No results found."}
                 </div>
               )}
-
-              {activeTab === "individuals" && isLoadingAIProfiles && (
-                <div className="relative mb-4 rounded-3xl p-[2px] overflow-hidden shadow-[0_20px_60px_-20px_rgba(99,102,241,0.45)]">
-                  <div
-                    className="absolute inset-0 bg-[conic-gradient(from_180deg,#005BAA,#F37021,#00A94F,#005BAA)] animate-spin"
-                    style={{ animationDuration: "2.8s" }}
-                  />
-
-                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-50 via-indigo-50 to-cyan-50 p-8">
-                    <div className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-gradient-to-br from-fuchsia-400/35 via-purple-400/20 to-indigo-400/20 blur-3xl animate-pulse" />
-                    <div
-                      className="pointer-events-none absolute -bottom-28 -right-28 h-72 w-72 rounded-full bg-gradient-to-br from-cyan-400/30 via-indigo-400/20 to-fuchsia-400/20 blur-3xl animate-pulse"
-                      style={{ animationDelay: "300ms" }}
-                    />
-                    <div className="pointer-events-none absolute inset-0 opacity-[0.06] bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.35)_1px,transparent_0)] [background-size:14px_14px]" />
-
-                    <div className="relative flex flex-col items-center justify-center text-center">
-                      <div className="relative mb-4 grid h-14 w-14 place-items-center">
-                        <div
-                          className="absolute inset-0 rounded-full bg-[conic-gradient(from_180deg,#005BAA,#F37021,#00A94F,#005BAA)] animate-spin"
-                          style={{ animationDuration: "1.2s" }}
-                        />
-                        <div className="absolute inset-[4px] rounded-full bg-white/70 backdrop-blur" />
-                        <Users className="relative h-6 w-6 text-[#005BAA] animate-pulse drop-shadow" />
-                      </div>
-
-                      <p className="font-bold text-base bg-gradient-to-r from-[#005BAA] via-[#F37021] to-[#00A94F] bg-clip-text text-transparent">
-                        {t("aiAnalyzingProfiles") ||
-                          "AI is finding profiles for you..."}
-                      </p>
-
-                      <p className="mt-1 text-sm text-indigo-700/80">
-                        {t("findingBestProfileMatch") ||
-                          "Finding the best profile matches"}
-                      </p>
-
-                      <div className="mt-3 flex items-center gap-1">
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#005BAA] animate-bounce"
-                          style={{ animationDelay: "0ms" }}
-                        />
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#F37021] animate-bounce"
-                          style={{ animationDelay: "120ms" }}
-                        />
-                        <span
-                          className="h-2 w-2 rounded-full bg-[#00A94F] animate-bounce"
-                          style={{ animationDelay: "240ms" }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* AI Suggested Groups - Show at top for groups tab */}
-              {activeTab === "groups" && (
-                <AiRecommendedGroups
-                  aiSuggestedGroupPosts={aiSuggestedGroupPosts}
-                  membership={membership}
-                  onOpenDetail={handleOpenGroupDetail}
-                  onApply={handleAIGroupApply}
-                />
-              )}
-
-              {/* AI Suggested Profiles - Show at top for individuals tab */}
-              {activeTab === "individuals" && (
-                <AiRecommendedProfiles
-                  aiSuggestedPosts={aiSuggestedPosts}
-                  membership={membership}
-                  onInvite={onInvite}
-                  myGroupDetails={myGroupDetails}
-                />
-              )}
-
-              {/* Only show "No results" if there are no AI suggestions AND no filtered posts */}
-              {filtered.length === 0 &&
-                aiSuggestedGroupPosts.length === 0 &&
-                aiSuggestedPosts.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-gray-500">
-                    {t("noData") || "No results found."}
-                  </div>
-                )}
 
               {/* GROUP CARDS */}
               {activeTab === "groups" &&

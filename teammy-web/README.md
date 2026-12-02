@@ -1,81 +1,59 @@
 # Teammy (Frontend)
 
-Nền tảng capstone dành cho sinh viên: ghép nhóm, tìm mentor, quản lý dự án, và giao tiếp hiệu quả trong suốt quá trình thực hiện.
+Nền tảng capstone dành cho sinh viên: ghép nhóm, tìm mentor, quản lý dự án và giao tiếp trong suốt quá trình thực hiện.
+Hỗ trợ bốn vai trò: Student, Mentor, Moderator, Admin.
 
-## Tính năng nổi bật
-- Tìm đồng đội và tuyển thành viên theo vai trò/kỹ năng.
-- Kết nối mentor, gửi/nhận lời mời hướng dẫn.
-- Quản lý dự án: nhóm, topic, backlog, milestone, task board (kanban/list).
-- Workspace nhóm: tài liệu, upload/download, theo dõi tiến độ.
-- Chat và thông báo cho nhóm/mentor.
-- Đánh giá/feedback và báo cáo tổng quan.
-- Hỗ trợ đa vai trò: Student, Mentor, Moderator, Admin.
-- AI Assistant hỗ trợ gợi ý/ghép nhóm và tự động phân nhóm.
+## Công nghệ
 
-## Công nghệ sử dụng
 - React 18 + Vite
-- Tailwind CSS + Ant Design
-- Redux Toolkit, React Router
-- Axios, Firebase, SignalR
-- Recharts, Lucide Icons
-- Jest + Testing Library
+- Tailwind CSS + Ant Design, biểu tượng `lucide-react`, kéo thả `@dnd-kit`, ngày giờ `dayjs`
+- Zustand (state dùng chung), React Router
+- Axios, SignalR (realtime)
+- Recharts, xlsx, jszip
 
-## Cài đặt và chạy dự án
+## Cài đặt và chạy
+
 ```bash
 npm install
 npm run dev
 ```
 
-## Các lệnh hữu ích
+Các lệnh khác:
+
 ```bash
-npm run build
-npm run preview
-npm run lint
-npm run test
-npm run test:cov
+npm run build     # build production
+npm run preview   # xem thử bản build
+npm run lint      # eslint
 ```
 
 ## Biến môi trường
-Tạo file `.env` ở thư mục gốc:
+
+Chép `.env.example` thành `.env.development` (chạy dev) hoặc đặt `VITE_API_URL` trong `.env.production`
+(hoặc biến môi trường nơi deploy):
+
 ```bash
-VITE_FIREBASE_API_KEY=your_key
-VITE_FIREBASE_AUTH_DOMAIN=your_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
-
-VITE_DOMAIN_ADMIN=your_api_base_url
+VITE_API_URL=http://localhost:5126/api/   # địa chỉ backend, gồm cả "/api/"
 ```
 
-## Tài khoản demo (cho nhà tuyển dụng dùng thử)
-```json
-{
-  "Users": [
-    { "role": "student",   "username": "dev-student",   "password": "dev123" },
-    { "role": "mentor",    "username": "dev-mentor",    "password": "dev123" },
-    { "role": "moderator", "username": "dev-moderator", "password": "dev123" },
-    { "role": "admin",     "username": "dev-admin",     "password": "dev123" }
-  ]
-}
-```
+Nếu không đặt, chạy dev trỏ vào `http://localhost:5126/api/`.
 
-## Cấu trúc thư mục (rút gọn)
+## Đăng nhập
+
+Trang đăng nhập dùng **email và mật khẩu** của tài khoản do backend cấp. Phiên được lưu ở khóa `teammy-auth`
+trong localStorage, ngôn ngữ ở khóa `teammy-language`.
+
+## Cấu trúc thư mục
+
 ```
 src/
-  components/   # UI components
-  pages/        # Các trang theo vai trò
-  layout/       # Layout chung
-  services/     # API services
-  consts/       # Hằng số/menu theo role
-  translations/ # i18n
-  hook/         # custom hooks
+  app/        # Khởi động, router (router/routes.jsx), layout và menu theo vai trò
+  features/   # Mỗi module một thư mục: api/, store/, hooks/, components/, pages/, utils/
+  shared/     # Code dùng chung: api (httpClient), components, hooks, i18n, realtime, stores, utils
 ```
 
-## Ghi chú
-- Dự án sử dụng Vite nên khuyến nghị chạy với Node.js và npm/yarn.
-- Có thể triển khai lên Vercel hoặc các nền tảng tương thích.
+Quy tắc viết code xem [docs/QUY_CHUAN_FRONTEND.md](docs/QUY_CHUAN_FRONTEND.md).
+Việc còn dang dở xem [docs/VIEC_CON_LAI.md](docs/VIEC_CON_LAI.md).
 
-## Đóng góp
-Vui lòng tạo branch riêng và gửi pull request với mô tả rõ ràng về thay đổi.
+## Triển khai
+
+Có thể deploy lên Vercel (xem `vercel.json`) hoặc nền tảng tĩnh tương thích.
