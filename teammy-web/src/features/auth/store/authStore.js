@@ -16,7 +16,8 @@ const toUserInfo = (user) => {
     phone: user.phone || "",
     gender: user.gender || "",
     majorId: user.majorId || "",
-    majorName: user.majorName || "",
+    // /auth/me trả chuyên ngành dạng major: { majorId, name }.
+    majorName: user.majorName || user.major?.name || "",
     skills: user.skills || "",
     photoURL: user.avatarUrl || user.photoURL || "",
     role: user.role,
