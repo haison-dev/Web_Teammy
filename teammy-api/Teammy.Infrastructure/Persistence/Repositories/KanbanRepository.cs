@@ -46,9 +46,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         var desired = Math.Clamp(position ?? (count + 1), 1, count + 1);
 
         // Dồn đuôi: [desired..N] -> +1
-        await db.Columns
-            .Where(c => c.BoardId == boardId && c.Position >= desired)
-            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => c.Position + 1), ct);
+        await ShiftPositionsAsync(boardId, desired, int.MaxValue, +1, ct);
 
         var now = DateTime.UtcNow;
         var e = new Column
@@ -62,7 +60,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
             UpdatedAt = now
         };
         db.Columns.Add(e);
-        await db.SaveChangesAsync(ct);
+        await SaveColumnChangesAsync(ct);
 
         await tx.CommitAsync(ct);
         return e.ColumnId;
@@ -83,19 +81,20 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
         if (newPos != oldPos)
         {
+            // Đưa cột đang di chuyển ra vị trí tạm 0 trước khi dồn các cột khác,
+            // nếu không cột bị dồn sẽ trùng vị trí với chính nó (vi phạm chỉ mục duy nhất, lỗi 500).
+            await db.Columns.Where(c => c.ColumnId == columnId)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, 0), ct);
+
             if (newPos < oldPos)
             {
                 // Kéo lên: [newPos .. oldPos-1] +1
-                await db.Columns
-                  .Where(c => c.BoardId == boardId && c.Position >= newPos && c.Position < oldPos)
-                  .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => c.Position + 1), ct);
+                await ShiftPositionsAsync(boardId, newPos, oldPos - 1, +1, ct);
             }
             else
             {
                 // Kéo xuống: [oldPos+1 .. newPos] -1
-                await db.Columns
-                  .Where(c => c.BoardId == boardId && c.Position > oldPos && c.Position <= newPos)
-                  .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => c.Position - 1), ct);
+                await ShiftPositionsAsync(boardId, oldPos + 1, newPos, -1, ct);
             }
 
             // Đặt cột về vị trí đích
@@ -108,9 +107,40 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         col.IsDone = isDone;
         col.DueDate = dueDate;
         col.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await SaveColumnChangesAsync(ct);
 
         await tx.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// Dịch vị trí các cột trong [from..to] đi delta. Chỉ mục (board_id, position) là duy nhất nên không thể
+    /// cộng/trừ trực tiếp (có thể trùng giữa chừng); đổi dấu trước rồi mới dịch để không bao giờ trùng.
+    /// Vị trí hợp lệ luôn &gt;= 1, vị trí tạm 0 của cột đang di chuyển nằm ngoài phạm vi này.
+    /// </summary>
+    private async Task ShiftPositionsAsync(Guid boardId, int from, int to, int delta, CancellationToken ct)
+    {
+        if (from > to) return;
+
+        await db.Columns
+            .Where(c => c.BoardId == boardId && c.Position >= from && c.Position <= to)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => -c.Position), ct);
+
+        await db.Columns
+            .Where(c => c.BoardId == boardId && c.Position >= -to && c.Position <= -from)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => -c.Position + delta), ct);
+    }
+
+    // Tên cột là duy nhất trong bảng; báo đúng nguyên nhân thay vì "Dữ liệu này đã tồn tại.".
+    private async Task SaveColumnChangesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException ex) when (ex.Violates("columns_board_id_column_name_key"))
+        {
+            throw new ConflictException("Tên cột đã tồn tại trong bảng. Hãy chọn tên khác.", ex);
+        }
     }
 
     public async Task DeleteColumnAsync(Guid columnId, CancellationToken ct)
@@ -124,9 +154,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         db.Columns.Remove(col);
         await db.SaveChangesAsync(ct);
 
-        await db.Columns
-            .Where(c => c.BoardId == boardId && c.Position > pos)
-            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => c.Position - 1), ct);
+        await ShiftPositionsAsync(boardId, pos + 1, int.MaxValue, -1, ct);
 
         await tx.CommitAsync(ct);
     }
