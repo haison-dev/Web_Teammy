@@ -40,29 +40,29 @@ public partial class AppDbContext
         ApplyCheckConstraints(modelBuilder);
 
         // Mỗi người chỉ có một lời mời đang chờ trong một nhóm.
-        modelBuilder.Entity<invitation>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<invitation>()
-            .HasIndex(e => new { e.group_id, e.invitee_user_id }, "ux_invite_pending_per_user")
+        modelBuilder.Entity<Invitation>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<Invitation>()
+            .HasIndex(e => new { e.GroupId, e.InviteeUserId }, "ux_invite_pending_per_user")
             .IsUnique()
             .HasFilter("[status] = 'pending'");
 
         // Bảng có trigger: EF Core không được dùng mệnh đề OUTPUT khi lưu.
-        modelBuilder.Entity<group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));
-        modelBuilder.Entity<group_member>().ToTable(t => t.HasTrigger("trg_group_members_rules"));
-        modelBuilder.Entity<candidate>().ToTable(t => t.HasTrigger("trg_candidates_post_type"));
+        modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));
+        modelBuilder.Entity<GroupMember>().ToTable(t => t.HasTrigger("trg_group_members_rules"));
+        modelBuilder.Entity<Candidate>().ToTable(t => t.HasTrigger("trg_candidates_post_type"));
     }
 
     // Cột dùng trong index, index có điều kiện hoặc ràng buộc CHECK không được là nvarchar(max).
     private static void ApplyColumnLengths(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<chat_session>().Property(e => e.type).HasMaxLength(32);
-        modelBuilder.Entity<group_member>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<recruitment_post>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<recruitment_post>().Property(e => e.post_type).HasMaxLength(32);
-        modelBuilder.Entity<backlog_item>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<milestone>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<user_report>().Property(e => e.status).HasMaxLength(32);
-        modelBuilder.Entity<user_report>().Property(e => e.target_type).HasMaxLength(32);
+        modelBuilder.Entity<ChatSession>().Property(e => e.Type).HasMaxLength(32);
+        modelBuilder.Entity<GroupMember>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<RecruitmentPost>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<RecruitmentPost>().Property(e => e.PostType).HasMaxLength(32);
+        modelBuilder.Entity<BacklogItem>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<Milestone>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<UserReport>().Property(e => e.Status).HasMaxLength(32);
+        modelBuilder.Entity<UserReport>().Property(e => e.TargetType).HasMaxLength(32);
     }
 
     // SQL Server không cho phép hai đường xóa dây chuyền cùng dẫn tới một bảng.
@@ -71,32 +71,32 @@ public partial class AppDbContext
     private static void ApplyDeleteRules(ModelBuilder modelBuilder)
     {
         // Ứng dụng chỉ vô hiệu hóa người dùng và không bao giờ xóa học kỳ.
-        var keepCascade = new[] { typeof(user_role), typeof(student_semester), typeof(semester_policy) };
+        var keepCascade = new[] { typeof(UserRole), typeof(StudentSemester), typeof(SemesterPolicy) };
         foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
         {
             var principal = foreignKey.PrincipalEntityType.ClrType;
-            if ((principal == typeof(user) || principal == typeof(semester))
+            if ((principal == typeof(User) || principal == typeof(Semester))
                 && !keepCascade.Contains(foreignKey.DeclaringEntityType.ClrType))
             {
                 foreignKey.DeleteBehavior = DeleteBehavior.ClientSetNull;
             }
         }
 
-        NoAction<user, major>(modelBuilder, nameof(user.major_id));
-        NoAction<topic, major>(modelBuilder, nameof(topic.major_id));
-        NoAction<group, major>(modelBuilder, nameof(group.major_id));
-        NoAction<recruitment_post, major>(modelBuilder, nameof(recruitment_post.major_id));
-        NoAction<user, position_list>(modelBuilder, nameof(user.desired_position_id));
-        NoAction<group, topic>(modelBuilder, nameof(group.topic_id));
-        NoAction<invitation, topic>(modelBuilder, nameof(invitation.topic_id));
-        NoAction<task, group>(modelBuilder, nameof(task.group_id));
-        NoAction<task, backlog_item>(modelBuilder, nameof(task.backlog_item_id));
-        NoAction<milestone_item, backlog_item>(modelBuilder, nameof(milestone_item.backlog_item_id));
-        NoAction<candidate, group>(modelBuilder, nameof(candidate.applicant_group_id));
-        NoAction<chat_session_read, message>(modelBuilder, nameof(chat_session_read.last_read_message_id));
+        NoAction<User, Major>(modelBuilder, nameof(User.MajorId));
+        NoAction<Topic, Major>(modelBuilder, nameof(Topic.MajorId));
+        NoAction<Group, Major>(modelBuilder, nameof(Group.MajorId));
+        NoAction<RecruitmentPost, Major>(modelBuilder, nameof(RecruitmentPost.MajorId));
+        NoAction<User, PositionList>(modelBuilder, nameof(User.DesiredPositionId));
+        NoAction<Group, Topic>(modelBuilder, nameof(Group.TopicId));
+        NoAction<Invitation, Topic>(modelBuilder, nameof(Invitation.TopicId));
+        NoAction<TaskItem, Group>(modelBuilder, nameof(TaskItem.GroupId));
+        NoAction<TaskItem, BacklogItem>(modelBuilder, nameof(TaskItem.BacklogItemId));
+        NoAction<MilestoneItem, BacklogItem>(modelBuilder, nameof(MilestoneItem.BacklogItemId));
+        NoAction<Candidate, Group>(modelBuilder, nameof(Candidate.ApplicantGroupId));
+        NoAction<ChatSessionRead, Message>(modelBuilder, nameof(ChatSessionRead.LastReadMessageId));
 
         // Giữ lại lịch sử hoạt động khi xóa nhóm.
-        ForeignKey<activity_log, group>(modelBuilder, nameof(activity_log.group_id)).DeleteBehavior = DeleteBehavior.SetNull;
+        ForeignKey<ActivityLog, Group>(modelBuilder, nameof(ActivityLog.GroupId)).DeleteBehavior = DeleteBehavior.SetNull;
     }
 
     private static void NoAction<TDependent, TPrincipal>(ModelBuilder modelBuilder, string property)
@@ -111,25 +111,25 @@ public partial class AppDbContext
 
     private static void ApplyCheckConstraints(ModelBuilder modelBuilder)
     {
-        Check<role>(modelBuilder, "ck_roles_name", "[name] IN ('admin','moderator','mentor','student')");
-        Check<semester_policy>(modelBuilder, "ck_semester_policy_size", "[desired_group_size_min] > 0 AND [desired_group_size_max] >= 2");
-        Check<topic>(modelBuilder, "ck_topics_status", "[status] IN ('open','closed','archived')");
-        Check<group>(modelBuilder, "ck_groups_status", "[status] IN ('recruiting','active','pending_close','closed')");
-        Check<group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
-        Check<group_member>(modelBuilder, "ck_group_members_status", "[status] IN ('pending','member','leader','left','removed','failed','completed')");
-        Check<group_feedback>(modelBuilder, "ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
-        Check<recruitment_post>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired')");
-        Check<recruitment_post>(modelBuilder, "ck_recruitment_posts_kind",
+        Check<Role>(modelBuilder, "ck_roles_name", "[name] IN ('admin','moderator','mentor','student')");
+        Check<SemesterPolicy>(modelBuilder, "ck_semester_policy_size", "[desired_group_size_min] > 0 AND [desired_group_size_max] >= 2");
+        Check<Topic>(modelBuilder, "ck_topics_status", "[status] IN ('open','closed','archived')");
+        Check<Group>(modelBuilder, "ck_groups_status", "[status] IN ('recruiting','active','pending_close','closed')");
+        Check<Group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
+        Check<GroupMember>(modelBuilder, "ck_group_members_status", "[status] IN ('pending','member','leader','left','removed','failed','completed')");
+        Check<GroupFeedback>(modelBuilder, "ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
+        Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired')");
+        Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
             "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");
-        Check<candidate>(modelBuilder, "ck_candidates_status", "[status] IN ('pending','accepted','rejected','withdrawn','expired')");
-        Check<invitation>(modelBuilder, "ck_invitations_status", "[status] IN ('pending','accepted','rejected','expired','revoked')");
-        Check<backlog_item>(modelBuilder, "ck_backlog_items_status", "[status] IN ('planned','ready','in_progress','blocked','completed','archived')");
-        Check<milestone>(modelBuilder, "ck_milestones_status", "[status] IN ('planned','in_progress','completed','blocked','archived','slipped')");
-        Check<chat_session>(modelBuilder, "ck_chat_sessions_type", "[type] IN ('dm','group','project')");
-        Check<announcement>(modelBuilder, "ck_announcements_scope",
+        Check<Candidate>(modelBuilder, "ck_candidates_status", "[status] IN ('pending','accepted','rejected','withdrawn','expired')");
+        Check<Invitation>(modelBuilder, "ck_invitations_status", "[status] IN ('pending','accepted','rejected','expired','revoked')");
+        Check<BacklogItem>(modelBuilder, "ck_backlog_items_status", "[status] IN ('planned','ready','in_progress','blocked','completed','archived')");
+        Check<Milestone>(modelBuilder, "ck_milestones_status", "[status] IN ('planned','in_progress','completed','blocked','archived','slipped')");
+        Check<ChatSession>(modelBuilder, "ck_chat_sessions_type", "[type] IN ('dm','group','project')");
+        Check<Announcement>(modelBuilder, "ck_announcements_scope",
             "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group')");
-        Check<user_report>(modelBuilder, "ck_user_reports_status", "[status] IN ('open','in_progress','resolved','dismissed')");
-        Check<user_report>(modelBuilder, "ck_user_reports_target_type", "[target_type] IN ('post','message','task_comment','user','file')");
+        Check<UserReport>(modelBuilder, "ck_user_reports_status", "[status] IN ('open','in_progress','resolved','dismissed')");
+        Check<UserReport>(modelBuilder, "ck_user_reports_target_type", "[target_type] IN ('post','message','task_comment','user','file')");
     }
 
     private static void Check<TEntity>(ModelBuilder modelBuilder, string name, string sql) where TEntity : class

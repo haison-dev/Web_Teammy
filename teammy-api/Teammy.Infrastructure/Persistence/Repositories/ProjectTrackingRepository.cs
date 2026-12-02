@@ -21,65 +21,65 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task<Guid> CreateBacklogItemAsync(Guid groupId, Guid createdBy, CreateBacklogItemRequest req, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var entity = new backlog_item
+        var entity = new BacklogItem
         {
-            backlog_item_id = Guid.NewGuid(),
-            group_id = groupId,
-            title = req.Title,
-            description = req.Description,
-            priority = req.Priority,
-            category = req.Category,
-            story_points = req.StoryPoints,
-            owner_user_id = req.OwnerUserId,
-            created_by = createdBy,
-            due_date = req.DueDate,
-            status = "planned",
-            created_at = now,
-            updated_at = now
+            BacklogItemId = Guid.NewGuid(),
+            GroupId = groupId,
+            Title = req.Title,
+            Description = req.Description,
+            Priority = req.Priority,
+            Category = req.Category,
+            StoryPoints = req.StoryPoints,
+            OwnerUserId = req.OwnerUserId,
+            CreatedBy = createdBy,
+            DueDate = req.DueDate,
+            Status = "planned",
+            CreatedAt = now,
+            UpdatedAt = now
         };
 
-        db.backlog_items.Add(entity);
+        db.BacklogItems.Add(entity);
         await db.SaveChangesAsync(ct);
-        return entity.backlog_item_id;
+        return entity.BacklogItemId;
     }
 
     public async Task UpdateBacklogItemAsync(Guid backlogItemId, Guid groupId, UpdateBacklogItemRequest req, CancellationToken ct)
     {
-        var entity = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
+        var entity = await db.BacklogItems.FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct)
                     ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
-        if (entity.group_id != groupId)
+        if (entity.GroupId != groupId)
             throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
 
         var status = NormalizeBacklogStatus(req.Status);
 
-        entity.title = req.Title;
-        entity.description = req.Description;
-        entity.priority = req.Priority;
-        entity.category = req.Category;
-        entity.story_points = req.StoryPoints;
-        entity.owner_user_id = req.OwnerUserId;
-        entity.due_date = req.DueDate;
-        entity.status = status;
-        entity.updated_at = DateTime.UtcNow;
+        entity.Title = req.Title;
+        entity.Description = req.Description;
+        entity.Priority = req.Priority;
+        entity.Category = req.Category;
+        entity.StoryPoints = req.StoryPoints;
+        entity.OwnerUserId = req.OwnerUserId;
+        entity.DueDate = req.DueDate;
+        entity.Status = status;
+        entity.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
     }
 
     public async Task ArchiveBacklogItemAsync(Guid backlogItemId, Guid groupId, CancellationToken ct)
     {
-        var entity = await db.backlog_items
-            .Include(b => b.milestone_items)
-            .FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
+        var entity = await db.BacklogItems
+            .Include(b => b.MilestoneItems)
+            .FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct)
             ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
-        if (entity.group_id != groupId)
+        if (entity.GroupId != groupId)
             throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
-        await db.tasks.Where(t => t.backlog_item_id == backlogItemId)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.backlog_item_id, (Guid?)null), ct);
+        await db.Tasks.Where(t => t.BacklogItemId == backlogItemId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.BacklogItemId, (Guid?)null), ct);
 
-        db.milestone_items.RemoveRange(entity.milestone_items);
-        db.backlog_items.Remove(entity);
+        db.MilestoneItems.RemoveRange(entity.MilestoneItems);
+        db.BacklogItems.Remove(entity);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -87,84 +87,84 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
     public async Task<Guid> CreateMilestoneAsync(Guid groupId, Guid createdBy, CreateMilestoneRequest req, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var entity = new milestone
+        var entity = new Milestone
         {
-            milestone_id = Guid.NewGuid(),
-            group_id = groupId,
-            name = req.Name,
-            description = req.Description,
-            target_date = req.TargetDate,
-            status = "planned",
-            completed_at = null,
-            created_by = createdBy,
-            created_at = now,
-            updated_at = now
+            MilestoneId = Guid.NewGuid(),
+            GroupId = groupId,
+            Name = req.Name,
+            Description = req.Description,
+            TargetDate = req.TargetDate,
+            Status = "planned",
+            CompletedAt = null,
+            CreatedBy = createdBy,
+            CreatedAt = now,
+            UpdatedAt = now
         };
 
-        db.milestones.Add(entity);
+        db.Milestones.Add(entity);
         await db.SaveChangesAsync(ct);
-        return entity.milestone_id;
+        return entity.MilestoneId;
     }
 
     public async Task UpdateMilestoneAsync(Guid milestoneId, Guid groupId, UpdateMilestoneRequest req, CancellationToken ct)
     {
-        var entity = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
+        var entity = await db.Milestones.FirstOrDefaultAsync(m => m.MilestoneId == milestoneId, ct)
                     ?? throw new NotFoundException("Không tìm thấy cột mốc.");
-        if (entity.group_id != groupId)
+        if (entity.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
-        entity.name = req.Name;
-        entity.description = req.Description;
-        entity.target_date = req.TargetDate;
-        entity.status = NormalizeMilestoneStatus(req.Status);
-        entity.completed_at = req.CompletedAt;
-        entity.updated_at = DateTime.UtcNow;
+        entity.Name = req.Name;
+        entity.Description = req.Description;
+        entity.TargetDate = req.TargetDate;
+        entity.Status = NormalizeMilestoneStatus(req.Status);
+        entity.CompletedAt = req.CompletedAt;
+        entity.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteMilestoneAsync(Guid milestoneId, Guid groupId, CancellationToken ct)
     {
-        var entity = await db.milestones.Include(m => m.milestone_items)
-            .FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
+        var entity = await db.Milestones.Include(m => m.MilestoneItems)
+            .FirstOrDefaultAsync(m => m.MilestoneId == milestoneId, ct)
             ?? throw new NotFoundException("Không tìm thấy cột mốc.");
-        if (entity.group_id != groupId)
+        if (entity.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
-        db.milestone_items.RemoveRange(entity.milestone_items);
-        db.milestones.Remove(entity);
+        db.MilestoneItems.RemoveRange(entity.MilestoneItems);
+        db.Milestones.Remove(entity);
         await db.SaveChangesAsync(ct);
     }
 
     public async Task AssignMilestoneItemsAsync(Guid milestoneId, Guid groupId, IReadOnlyList<Guid> backlogItemIds, CancellationToken ct)
     {
-        var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
+        var milestone = await db.Milestones.FirstOrDefaultAsync(m => m.MilestoneId == milestoneId, ct)
                         ?? throw new NotFoundException("Không tìm thấy cột mốc.");
-        if (milestone.group_id != groupId)
+        if (milestone.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var ids = backlogItemIds.Where(id => id != Guid.Empty).Distinct().ToArray();
         if (ids.Length == 0) return;
 
-        var backlogItems = await db.backlog_items.Where(b => ids.Contains(b.backlog_item_id)).ToListAsync(ct);
+        var backlogItems = await db.BacklogItems.Where(b => ids.Contains(b.BacklogItemId)).ToListAsync(ct);
         if (backlogItems.Count != ids.Length)
             throw new NotFoundException("Không tìm thấy một hoặc nhiều hạng mục backlog.");
-        if (backlogItems.Any(b => b.group_id != groupId))
+        if (backlogItems.Any(b => b.GroupId != groupId))
             throw new ForbiddenException("Các hạng mục backlog phải thuộc cùng một nhóm.");
 
-        var existingLinks = await db.milestone_items.Where(mi => ids.Contains(mi.backlog_item_id)).ToListAsync(ct);
-        db.milestone_items.RemoveRange(existingLinks.Where(mi => mi.milestone_id != milestoneId));
+        var existingLinks = await db.MilestoneItems.Where(mi => ids.Contains(mi.BacklogItemId)).ToListAsync(ct);
+        db.MilestoneItems.RemoveRange(existingLinks.Where(mi => mi.MilestoneId != milestoneId));
 
         var now = DateTime.UtcNow;
-        var missing = ids.Except(existingLinks.Where(mi => mi.milestone_id == milestoneId).Select(mi => mi.backlog_item_id)).ToArray();
+        var missing = ids.Except(existingLinks.Where(mi => mi.MilestoneId == milestoneId).Select(mi => mi.BacklogItemId)).ToArray();
         foreach (var backlogId in missing)
         {
-            db.milestone_items.Add(new milestone_item
+            db.MilestoneItems.Add(new MilestoneItem
             {
-                milestone_item_id = Guid.NewGuid(),
-                milestone_id = milestoneId,
-                backlog_item_id = backlogId,
-                added_at = now
+                MilestoneItemId = Guid.NewGuid(),
+                MilestoneId = milestoneId,
+                BacklogItemId = backlogId,
+                AddedAt = now
             });
         }
 
@@ -173,34 +173,34 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
 
     public async Task RemoveMilestoneItemAsync(Guid milestoneId, Guid backlogItemId, Guid groupId, CancellationToken ct)
     {
-        var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
+        var milestone = await db.Milestones.FirstOrDefaultAsync(m => m.MilestoneId == milestoneId, ct)
                         ?? throw new NotFoundException("Không tìm thấy cột mốc.");
-        if (milestone.group_id != groupId)
+        if (milestone.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
-        var link = await db.milestone_items
-            .FirstOrDefaultAsync(mi => mi.milestone_id == milestoneId && mi.backlog_item_id == backlogItemId, ct);
+        var link = await db.MilestoneItems
+            .FirstOrDefaultAsync(mi => mi.MilestoneId == milestoneId && mi.BacklogItemId == backlogItemId, ct);
         if (link is null) return;
 
-        db.milestone_items.Remove(link);
+        db.MilestoneItems.Remove(link);
         await db.SaveChangesAsync(ct);
     }
 
     public async Task ExtendMilestoneTargetDateAsync(Guid milestoneId, Guid groupId, DateOnly newTargetDate, CancellationToken ct)
     {
-        var milestone = await db.milestones.FirstOrDefaultAsync(m => m.milestone_id == milestoneId, ct)
+        var milestone = await db.Milestones.FirstOrDefaultAsync(m => m.MilestoneId == milestoneId, ct)
                         ?? throw new NotFoundException("Không tìm thấy cột mốc.");
-        if (milestone.group_id != groupId)
+        if (milestone.GroupId != groupId)
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
-        milestone.target_date = newTargetDate;
-        milestone.updated_at = DateTime.UtcNow;
+        milestone.TargetDate = newTargetDate;
+        milestone.UpdatedAt = DateTime.UtcNow;
 
         // Cột mốc đang trễ hạn được gia hạn tới tương lai thì chuyển lại thành đang thực hiện.
-        if (string.Equals(milestone.status, "slipped", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(milestone.Status, "slipped", StringComparison.OrdinalIgnoreCase)
             && newTargetDate >= DateOnly.FromDateTime(DateTime.UtcNow))
         {
-            milestone.status = "in_progress";
+            milestone.Status = "in_progress";
         }
 
         await db.SaveChangesAsync(ct);
@@ -208,52 +208,52 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
 
     public async Task MoveIncompleteTasksToMilestoneAsync(Guid sourceMilestoneId, Guid targetMilestoneId, CancellationToken ct)
     {
-        var sourceMilestone = await db.milestones
-            .Include(m => m.milestone_items)
-            .ThenInclude(mi => mi.backlog_item)
-            .ThenInclude(b => b.tasks)
-            .ThenInclude(t => t.column)
-            .FirstOrDefaultAsync(m => m.milestone_id == sourceMilestoneId, ct)
+        var sourceMilestone = await db.Milestones
+            .Include(m => m.MilestoneItems)
+            .ThenInclude(mi => mi.BacklogItem)
+            .ThenInclude(b => b.Tasks)
+            .ThenInclude(t => t.Column)
+            .FirstOrDefaultAsync(m => m.MilestoneId == sourceMilestoneId, ct)
             ?? throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
 
         var finalTargetMilestoneId = targetMilestoneId;
 
         // Hạng mục chưa hoàn thành: backlog chưa xong và chưa có công việc nằm ở cột hoàn thành.
-        var incompleteItems = sourceMilestone.milestone_items
+        var incompleteItems = sourceMilestone.MilestoneItems
             .Where(mi =>
             {
-                var isBacklogCompleted = string.Equals(mi.backlog_item.status, "completed", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(mi.backlog_item.status, "archived", StringComparison.OrdinalIgnoreCase);
-                var isTaskDone = mi.backlog_item.tasks.Any(t => t.column.is_done);
+                var isBacklogCompleted = string.Equals(mi.BacklogItem.Status, "completed", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mi.BacklogItem.Status, "archived", StringComparison.OrdinalIgnoreCase);
+                var isTaskDone = mi.BacklogItem.Tasks.Any(t => t.Column.IsDone);
                 return !isBacklogCompleted && !isTaskDone;
             })
-            .Select(mi => mi.backlog_item_id)
+            .Select(mi => mi.BacklogItemId)
             .ToList();
 
         if (incompleteItems.Count == 0)
             return;
 
         // Gỡ liên kết với cột mốc nguồn
-        var oldLinks = await db.milestone_items
-            .Where(mi => mi.milestone_id == sourceMilestoneId && incompleteItems.Contains(mi.backlog_item_id))
+        var oldLinks = await db.MilestoneItems
+            .Where(mi => mi.MilestoneId == sourceMilestoneId && incompleteItems.Contains(mi.BacklogItemId))
             .ToListAsync(ct);
-        db.milestone_items.RemoveRange(oldLinks);
+        db.MilestoneItems.RemoveRange(oldLinks);
 
         // Gắn vào cột mốc đích
         var now = DateTime.UtcNow;
         foreach (var backlogItemId in incompleteItems)
         {
             // Bỏ qua hạng mục đã có trong cột mốc đích
-            var existingLink = await db.milestone_items
-                .FirstOrDefaultAsync(mi => mi.milestone_id == finalTargetMilestoneId && mi.backlog_item_id == backlogItemId, ct);
+            var existingLink = await db.MilestoneItems
+                .FirstOrDefaultAsync(mi => mi.MilestoneId == finalTargetMilestoneId && mi.BacklogItemId == backlogItemId, ct);
             if (existingLink is null)
             {
-                db.milestone_items.Add(new milestone_item
+                db.MilestoneItems.Add(new MilestoneItem
                 {
-                    milestone_item_id = Guid.NewGuid(),
-                    milestone_id = finalTargetMilestoneId,
-                    backlog_item_id = backlogItemId,
-                    added_at = now
+                    MilestoneItemId = Guid.NewGuid(),
+                    MilestoneId = finalTargetMilestoneId,
+                    BacklogItemId = backlogItemId,
+                    AddedAt = now
                 });
             }
         }

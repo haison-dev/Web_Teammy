@@ -16,12 +16,12 @@ public sealed class TopicMentorService : ITopicMentorService
 
     public async Task ReplaceMentorsAsync(Guid topicId, IReadOnlyList<Guid> mentorIds, CancellationToken ct)
     {
-        var topic = await _db.topics
-            .Include(t => t.mentors)
-            .FirstOrDefaultAsync(t => t.topic_id == topicId, ct)
+        var topic = await _db.Topics
+            .Include(t => t.Mentors)
+            .FirstOrDefaultAsync(t => t.TopicId == topicId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề tài.");
 
-        topic.mentors.Clear();
+        topic.Mentors.Clear();
 
         if (mentorIds.Count > 0)
         {
@@ -32,12 +32,12 @@ public sealed class TopicMentorService : ITopicMentorService
 
             if (distinctIds.Count > 0)
             {
-                var mentors = await _db.users
-                    .Where(u => distinctIds.Contains(u.user_id) && u.is_active)
+                var mentors = await _db.Users
+                    .Where(u => distinctIds.Contains(u.UserId) && u.IsActive)
                     .ToListAsync(ct);
 
                 foreach (var m in mentors)
-                    topic.mentors.Add(m);
+                    topic.Mentors.Add(m);
             }
         }
 

@@ -60,8 +60,11 @@ Teammy.Application/
 | Method bất đồng bộ             | hậu tố `Async`, nhận `CancellationToken ct` | `GetAsync(id, ct)` |
 
 - Tên class, method, biến viết bằng **tiếng Anh**.
-- Class trong `Persistence/Models` giữ kiểu `snake_case` theo bảng (`group_member`). Không đưa các class này ra
-  khỏi `Infrastructure`.
+- Class và property trong `Persistence/Models` đặt **PascalCase** như mọi class khác (`GroupMember.GroupId`).
+  Bảng và cột trong database vẫn là `snake_case`: tên bảng khai báo bằng `ToTable`, tên cột do
+  `AppDbContext.UseSnakeCaseColumnNames` tự đổi (`GroupId` -> `group_id`). Không dùng `HasColumnName` cho từng cột.
+- Tên model không được trùng kiểu có sẵn của .NET: bảng `tasks` dùng class `TaskItem` để tránh trùng
+  `System.Threading.Tasks.Task`. Không đưa các class model ra khỏi `Infrastructure`.
 
 ## 4. Service
 

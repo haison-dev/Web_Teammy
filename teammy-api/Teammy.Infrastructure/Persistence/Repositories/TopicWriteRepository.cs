@@ -23,79 +23,79 @@ public sealed class TopicWriteRepository : ITopicWriteRepository
         var status = NormalizeStatus(req.Status);
 
         var titleTrim = req.Title.Trim();
-        var dup = await _db.topics.AsNoTracking()
+        var dup = await _db.Topics.AsNoTracking()
             .AnyAsync(t =>
-                t.semester_id == req.SemesterId &&
-                t.title.ToLower() == titleTrim.ToLower(), ct);
+                t.SemesterId == req.SemesterId &&
+                t.Title.ToLower() == titleTrim.ToLower(), ct);
 
         if (dup)
             throw new ConflictException("Tên đề tài đã tồn tại trong học kỳ này.");
 
-        var entity = new topic
+        var entity = new Topic
         {
-            topic_id    = Guid.NewGuid(),
-            semester_id = req.SemesterId,
-            major_id    = req.MajorId,
-            title       = titleTrim,
-            description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description,
-            status      = status,
-            created_by  = createdBy,
-            created_at  = DateTime.UtcNow
+            TopicId    = Guid.NewGuid(),
+            SemesterId = req.SemesterId,
+            MajorId    = req.MajorId,
+            Title       = titleTrim,
+            Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description,
+            Status      = status,
+            CreatedBy  = createdBy,
+            CreatedAt  = DateTime.UtcNow
         };
 
-        _db.topics.Add(entity);
+        _db.Topics.Add(entity);
         await _db.SaveChangesAsync(ct);
-        return entity.topic_id;
+        return entity.TopicId;
     }
 
     public async Task UpdateAsync(Guid topicId, UpdateTopicRequest req, CancellationToken ct)
     {
         var status = NormalizeStatus(req.Status);
 
-        var entity = await _db.topics
-            .FirstOrDefaultAsync(x => x.topic_id == topicId, ct)
+        var entity = await _db.Topics
+            .FirstOrDefaultAsync(x => x.TopicId == topicId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề tài.");
 
         if (req.SemesterId == Guid.Empty)
             throw new BadRequestException("SemesterId không hợp lệ.");
 
-        var targetSemesterId = req.SemesterId ?? entity.semester_id;
+        var targetSemesterId = req.SemesterId ?? entity.SemesterId;
         var titleTrim = req.Title.Trim();
-        if (!string.Equals(entity.title, titleTrim, StringComparison.Ordinal) || entity.semester_id != targetSemesterId)
+        if (!string.Equals(entity.Title, titleTrim, StringComparison.Ordinal) || entity.SemesterId != targetSemesterId)
         {
-            var dup = await _db.topics.AsNoTracking()
+            var dup = await _db.Topics.AsNoTracking()
                 .AnyAsync(t =>
-                    t.semester_id == targetSemesterId &&
-                    t.topic_id != entity.topic_id &&
-                    t.title.ToLower() == titleTrim.ToLower(), ct);
+                    t.SemesterId == targetSemesterId &&
+                    t.TopicId != entity.TopicId &&
+                    t.Title.ToLower() == titleTrim.ToLower(), ct);
 
             if (dup)
                 throw new ConflictException("Tên đề tài đã tồn tại trong học kỳ này.");
         }
 
-        entity.title       = titleTrim;
-        entity.description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description;
-        entity.status      = status;
-        entity.major_id    = req.MajorId;
-        entity.semester_id = targetSemesterId;
+        entity.Title       = titleTrim;
+        entity.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description;
+        entity.Status      = status;
+        entity.MajorId    = req.MajorId;
+        entity.SemesterId = targetSemesterId;
 
         await _db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAsync(Guid topicId, CancellationToken ct)
     {
-        var entity = await _db.topics
-            .FirstOrDefaultAsync(x => x.topic_id == topicId, ct);
+        var entity = await _db.Topics
+            .FirstOrDefaultAsync(x => x.TopicId == topicId, ct);
 
         if (entity is null) return;
 
         await using var tx = await _db.BeginOwnedTransactionAsync(ct);
-        await _db.groups.Where(g => g.topic_id == topicId)
-            .ExecuteUpdateAsync(s => s.SetProperty(g => g.topic_id, (Guid?)null), ct);
-        await _db.invitations.Where(i => i.topic_id == topicId)
+        await _db.Groups.Where(g => g.TopicId == topicId)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.TopicId, (Guid?)null), ct);
+        await _db.Invitations.Where(i => i.TopicId == topicId)
             .ExecuteDeleteAsync(ct);
 
-        _db.topics.Remove(entity);
+        _db.Topics.Remove(entity);
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -103,9 +103,9 @@ public sealed class TopicWriteRepository : ITopicWriteRepository
     public async Task SetStatusAsync(Guid topicId, string status, CancellationToken ct)
     {
         var normalized = NormalizeStatus(status);
-        var entity = await _db.topics.FirstOrDefaultAsync(x => x.topic_id == topicId, ct)
+        var entity = await _db.Topics.FirstOrDefaultAsync(x => x.TopicId == topicId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề tài.");
-        entity.status = normalized;
+        entity.Status = normalized;
         await _db.SaveChangesAsync(ct);
     }
 
@@ -123,43 +123,43 @@ public sealed class TopicWriteRepository : ITopicWriteRepository
         var titleTrim = title.Trim();
         var serializedSkills = SerializeSkills(skills);
 
-        var exist = await _db.topics
+        var exist = await _db.Topics
             .FirstOrDefaultAsync(t =>
-                t.semester_id == semesterId &&
-                t.title.ToLower() == titleTrim.ToLower(), ct);
+                t.SemesterId == semesterId &&
+                t.Title.ToLower() == titleTrim.ToLower(), ct);
 
         if (exist is null)
         {
-            var entity = new topic
+            var entity = new Topic
             {
-                topic_id    = Guid.NewGuid(),
-                semester_id = semesterId,
-                major_id    = majorId,
-                title       = titleTrim,
-                description = string.IsNullOrWhiteSpace(description) ? null : description,
-                skills      = serializedSkills,
-                status      = status,
-                created_by  = createdBy,
-                created_at  = DateTime.UtcNow
+                TopicId    = Guid.NewGuid(),
+                SemesterId = semesterId,
+                MajorId    = majorId,
+                Title       = titleTrim,
+                Description = string.IsNullOrWhiteSpace(description) ? null : description,
+                Skills      = serializedSkills,
+                Status      = status,
+                CreatedBy  = createdBy,
+                CreatedAt  = DateTime.UtcNow
             };
 
-            _db.topics.Add(entity);
+            _db.Topics.Add(entity);
             await _db.SaveChangesAsync(ct);
-            return (entity.topic_id, true);
+            return (entity.TopicId, true);
         }
 
         if (!string.IsNullOrWhiteSpace(description))
-            exist.description = description;
+            exist.Description = description;
 
-        exist.status = status;
+        exist.Status = status;
         if (majorId.HasValue)
-            exist.major_id = majorId;
+            exist.MajorId = majorId;
 
         if (serializedSkills is not null)
-            exist.skills = serializedSkills;
+            exist.Skills = serializedSkills;
 
         await _db.SaveChangesAsync(ct);
-        return (exist.topic_id, false);
+        return (exist.TopicId, false);
     }
 
     private static string NormalizeStatus(string status)

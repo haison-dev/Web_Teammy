@@ -40,14 +40,14 @@ public sealed class DevelopmentSeeder(
 
         var semester = await EnsureActiveSemesterAsync(ct);
         foreach (var account in accounts)
-            await EnsureAccountAsync(account, semester.semester_id, ct);
+            await EnsureAccountAsync(account, semester.SemesterId, ct);
 
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task<semester> EnsureActiveSemesterAsync(CancellationToken ct)
+    private async Task<Semester> EnsureActiveSemesterAsync(CancellationToken ct)
     {
-        var active = await db.semesters.FirstOrDefaultAsync(s => s.is_active, ct);
+        var active = await db.Semesters.FirstOrDefaultAsync(s => s.IsActive, ct);
         if (active is not null)
             return active;
 
@@ -60,35 +60,35 @@ public sealed class DevelopmentSeeder(
         };
         var start = new DateOnly(today.Year, firstMonth, 1);
 
-        active = await db.semesters.FirstOrDefaultAsync(s => s.season == season && s.year == today.Year, ct);
+        active = await db.Semesters.FirstOrDefaultAsync(s => s.Season == season && s.Year == today.Year, ct);
         if (active is null)
         {
-            active = new semester
+            active = new Semester
             {
-                semester_id = Guid.NewGuid(),
-                season = season,
-                year = today.Year,
-                start_date = start,
-                end_date = start.AddMonths(4).AddDays(-1)
+                SemesterId = Guid.NewGuid(),
+                Season = season,
+                Year = today.Year,
+                StartDate = start,
+                EndDate = start.AddMonths(4).AddDays(-1)
             };
-            db.semesters.Add(active);
+            db.Semesters.Add(active);
         }
-        active.is_active = true;
+        active.IsActive = true;
 
-        if (!await db.semester_policies.AnyAsync(p => p.semester_id == active.semester_id, ct))
+        if (!await db.SemesterPolicies.AnyAsync(p => p.SemesterId == active.SemesterId, ct))
         {
             // Mở các mốc đăng ký quanh ngày hôm nay để thử được mọi luồng khi chạy local.
-            db.semester_policies.Add(new semester_policy
+            db.SemesterPolicies.Add(new SemesterPolicy
             {
-                semester_id = active.semester_id,
-                team_self_select_start = today.AddDays(-21),
-                team_self_select_end = today.AddDays(45),
-                team_suggest_start = today.AddDays(-7),
-                topic_self_select_start = today.AddDays(-14),
-                topic_self_select_end = today.AddDays(60),
-                topic_suggest_start = today.AddDays(-7),
-                desired_group_size_min = 4,
-                desired_group_size_max = 6
+                SemesterId = active.SemesterId,
+                TeamSelfSelectStart = today.AddDays(-21),
+                TeamSelfSelectEnd = today.AddDays(45),
+                TeamSuggestStart = today.AddDays(-7),
+                TopicSelfSelectStart = today.AddDays(-14),
+                TopicSelfSelectEnd = today.AddDays(60),
+                TopicSuggestStart = today.AddDays(-7),
+                DesiredGroupSizeMin = 4,
+                DesiredGroupSizeMax = 6
             });
         }
 
@@ -99,44 +99,44 @@ public sealed class DevelopmentSeeder(
     private async Task EnsureAccountAsync(SeedAccount account, Guid semesterId, CancellationToken ct)
     {
         var email = account.Email.Trim();
-        if (email.Length == 0 || await db.users.AnyAsync(u => u.email == email, ct))
+        if (email.Length == 0 || await db.Users.AnyAsync(u => u.Email == email, ct))
             return;
 
         PasswordPolicy.EnsureValid(account.Password);
 
         var roleName = account.Role.Trim().ToLowerInvariant();
-        var role = await db.roles.FirstOrDefaultAsync(r => r.name == roleName, ct)
+        var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == roleName, ct)
             ?? throw new InvalidOperationException($"Tài khoản mẫu '{email}' có vai trò không tồn tại '{account.Role}'.");
 
         var isStudent = roleName == "student";
-        var entity = new user
+        var entity = new User
         {
-            user_id = Guid.NewGuid(),
-            email = email,
-            email_verified = true,
-            display_name = account.DisplayName,
-            password_hash = passwords.Hash(account.Password),
-            major_id = isStudent
-                ? await db.majors.OrderBy(m => m.major_name == "Software Engineering" ? 0 : 1)
-                    .Select(m => (Guid?)m.major_id)
+            UserId = Guid.NewGuid(),
+            Email = email,
+            EmailVerified = true,
+            DisplayName = account.DisplayName,
+            PasswordHash = passwords.Hash(account.Password),
+            MajorId = isStudent
+                ? await db.Majors.OrderBy(m => m.MajorName == "Software Engineering" ? 0 : 1)
+                    .Select(m => (Guid?)m.MajorId)
                     .FirstOrDefaultAsync(ct)
                 : null,
-            skills_completed = !isStudent,
-            is_active = true,
-            created_at = DateTime.UtcNow,
-            updated_at = DateTime.UtcNow
+            SkillsCompleted = !isStudent,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
-        db.users.Add(entity);
-        db.user_roles.Add(new user_role { user_role_id = Guid.NewGuid(), user_id = entity.user_id, role_id = role.role_id });
+        db.Users.Add(entity);
+        db.UserRoles.Add(new UserRole { UserRoleId = Guid.NewGuid(), UserId = entity.UserId, RoleId = role.RoleId });
 
         if (isStudent)
         {
-            db.student_semesters.Add(new student_semester
+            db.StudentSemesters.Add(new StudentSemester
             {
-                user_id = entity.user_id,
-                semester_id = semesterId,
-                is_current = true,
-                created_at = DateTime.UtcNow
+                UserId = entity.UserId,
+                SemesterId = semesterId,
+                IsCurrent = true,
+                CreatedAt = DateTime.UtcNow
             });
         }
 

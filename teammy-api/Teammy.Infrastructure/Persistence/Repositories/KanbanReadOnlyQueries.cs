@@ -8,32 +8,32 @@ public sealed class KanbanReadOnlyQueries(AppDbContext db) : IKanbanReadOnlyQuer
 {
 public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? page, int? pageSize, CancellationToken ct)
 {
-    var board = await db.boards.AsNoTracking()
-        .FirstOrDefaultAsync(b => b.group_id == groupId, ct);
+    var board = await db.Boards.AsNoTracking()
+        .FirstOrDefaultAsync(b => b.GroupId == groupId, ct);
 
     if (board is null) return null;
 
-    var cols = await db.columns.AsNoTracking()
-        .Where(c => c.board_id == board.board_id)
-        .OrderBy(c => c.position)
-        .Select(c => new { c.column_id, c.column_name, c.position, c.is_done, c.due_date })
+    var cols = await db.Columns.AsNoTracking()
+        .Where(c => c.BoardId == board.BoardId)
+        .OrderBy(c => c.Position)
+        .Select(c => new { c.ColumnId, c.ColumnName, c.Position, c.IsDone, c.DueDate })
         .ToListAsync(ct);
 
-    var colIds = cols.Select(c => c.column_id).ToArray();
+    var colIds = cols.Select(c => c.ColumnId).ToArray();
 
-    var taskQuery = db.tasks.AsNoTracking()
-        .Where(t => t.group_id == groupId && colIds.Contains(t.column_id));
+    var taskQuery = db.Tasks.AsNoTracking()
+        .Where(t => t.GroupId == groupId && Enumerable.Contains<Guid>(colIds, t.ColumnId));
 
     if (!string.IsNullOrWhiteSpace(status))
     {
         var normalized = status.Trim().ToLowerInvariant();
-        taskQuery = taskQuery.Where(t => t.status != null && t.status.ToLower() == normalized);
+        taskQuery = taskQuery.Where(t => t.Status != null && t.Status.ToLower() == normalized);
     }
 
     taskQuery = taskQuery
-        .OrderBy(t => t.column_id)
-        .ThenBy(t => t.sort_order)
-        .ThenBy(t => t.created_at);
+        .OrderBy(t => t.ColumnId)
+        .ThenBy(t => t.SortOrder)
+        .ThenBy(t => t.CreatedAt);
 
     if (page.HasValue || pageSize.HasValue)
     {
@@ -46,116 +46,116 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
     var tasks = await taskQuery
         .Select(t => new
         {
-            t.task_id,
-            t.column_id,
-            t.title,
-            t.description,
-            t.priority,
-            t.status,
-            t.due_date,
-            t.backlog_item_id,
-            t.sort_order
+            t.TaskId,
+            t.ColumnId,
+            t.Title,
+            t.Description,
+            t.Priority,
+            t.Status,
+            t.DueDate,
+            t.BacklogItemId,
+            t.SortOrder
         })
         .ToListAsync(ct);
 
-    var taskIds = tasks.Select(t => t.task_id).ToArray();
+    var taskIds = tasks.Select(t => t.TaskId).ToArray();
 
-    var assigneeRows = await db.task_assignments.AsNoTracking()
-        .Where(a => taskIds.Contains(a.task_id))
+    var assigneeRows = await db.TaskAssignments.AsNoTracking()
+        .Where(a => taskIds.Contains(a.TaskId))
         .Select(a => new
         {
-            a.task_id,
-            a.user_id,
-            a.user.display_name,
-            a.user.avatar_url
+            a.TaskId,
+            a.UserId,
+            a.User.DisplayName,
+            a.User.AvatarUrl
         })
         .ToListAsync(ct);
 
     var mapAss = assigneeRows
-        .GroupBy(x => x.task_id)
+        .GroupBy(x => x.TaskId)
         .ToDictionary(
             g => g.Key,
             g => (IReadOnlyList<AssigneeVm>)g
                 .Select(x => new AssigneeVm(
-                    x.user_id,
-                    x.display_name,
-                    x.avatar_url
+                    x.UserId,
+                    x.DisplayName,
+                    x.AvatarUrl
                 ))
                 .ToList()
         );
 
     var colVms = cols.Select(c => new ColumnVm(
-        c.column_id,
-        c.column_name,
-        c.position,
-        c.is_done,
-        c.due_date,
-        tasks.Where(t => t.column_id == c.column_id)
+        c.ColumnId,
+        c.ColumnName,
+        c.Position,
+        c.IsDone,
+        c.DueDate,
+        tasks.Where(t => t.ColumnId == c.ColumnId)
              .Select(t => new TaskVm(
-                 t.task_id,
-                 t.column_id,
-                 t.title,
-                 t.description,
-                 t.priority,
-                 t.status,
-                 t.due_date,
-                 t.backlog_item_id,
-                 t.sort_order,
-                 mapAss.TryGetValue(t.task_id, out var u)
+                 t.TaskId,
+                 t.ColumnId,
+                 t.Title,
+                 t.Description,
+                 t.Priority,
+                 t.Status,
+                 t.DueDate,
+                 t.BacklogItemId,
+                 t.SortOrder,
+                 mapAss.TryGetValue(t.TaskId, out var u)
                      ? u
                      : Array.Empty<AssigneeVm>()
              ))
              .ToList()
     )).ToList();
 
-    return new BoardVm(board.board_id, groupId, board.board_name, colVms);
+    return new BoardVm(board.BoardId, groupId, board.BoardName, colVms);
 }
 
 
 public async Task<IReadOnlyList<CommentVm>> GetCommentsAsync(Guid taskId, CancellationToken ct)
 {
     var list = await (
-        from c in db.comments.AsNoTracking()
-        join u in db.users.AsNoTracking() on c.user_id equals u.user_id
-        where c.task_id == taskId
-        orderby c.created_at
+        from c in db.Comments.AsNoTracking()
+        join u in db.Users.AsNoTracking() on c.UserId equals u.UserId
+        where c.TaskId == taskId
+        orderby c.CreatedAt
         select new CommentVm(
-            c.comment_id,
-            c.task_id,
-            c.user_id,
-            c.content,
-            c.created_at,
-            u.display_name,
-            u.email,
-            u.avatar_url
+            c.CommentId,
+            c.TaskId,
+            c.UserId,
+            c.Content,
+            c.CreatedAt,
+            u.DisplayName,
+            u.Email,
+            u.AvatarUrl
         )
     ).ToListAsync(ct);
     return list;
 }
 
 public Task<Guid?> GetColumnGroupIdAsync(Guid columnId, CancellationToken ct)
-    => db.columns.AsNoTracking()
-        .Where(c => c.column_id == columnId)
-        .Select(c => (Guid?)c.board.group_id)
+    => db.Columns.AsNoTracking()
+        .Where(c => c.ColumnId == columnId)
+        .Select(c => (Guid?)c.Board.GroupId)
         .FirstOrDefaultAsync(ct);
 
 public Task<KanbanTaskRef?> GetTaskRefAsync(Guid taskId, CancellationToken ct)
-    => db.tasks.AsNoTracking()
-        .Where(t => t.task_id == taskId)
-        .Select(t => new KanbanTaskRef(t.group_id, t.backlog_item_id))
+    => db.Tasks.AsNoTracking()
+        .Where(t => t.TaskId == taskId)
+        .Select(t => new KanbanTaskRef(t.GroupId, t.BacklogItemId))
         .FirstOrDefaultAsync(ct);
 
 public Task<KanbanCommentRef?> GetCommentRefAsync(Guid commentId, CancellationToken ct)
-    => db.comments.AsNoTracking()
-        .Where(c => c.comment_id == commentId)
-        .Select(c => new KanbanCommentRef(c.task.group_id, c.user_id))
+    => db.Comments.AsNoTracking()
+        .Where(c => c.CommentId == commentId)
+        .Select(c => new KanbanCommentRef(c.Task.GroupId, c.UserId))
         .FirstOrDefaultAsync(ct);
 
 public Task<KanbanBacklogRef?> GetBacklogRefAsync(Guid backlogItemId, Guid groupId, Guid? ignoreTaskId, CancellationToken ct)
-    => db.backlog_items.AsNoTracking()
-        .Where(b => b.backlog_item_id == backlogItemId && b.group_id == groupId)
+    => db.BacklogItems.AsNoTracking()
+        .Where(b => b.BacklogItemId == backlogItemId && b.GroupId == groupId)
         .Select(b => new KanbanBacklogRef(
-            b.status,
-            b.tasks.Any(t => !ignoreTaskId.HasValue || t.task_id != ignoreTaskId.Value)))
+            b.Status,
+            b.Tasks.Any(t => !ignoreTaskId.HasValue || t.TaskId != ignoreTaskId.Value)))
         .FirstOrDefaultAsync(ct);
 }

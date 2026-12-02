@@ -9,14 +9,14 @@ public sealed class GroupFeedbackReadOnlyQueries(AppDbContext db) : IGroupFeedba
 {
     public async Task<IReadOnlyList<GroupFeedbackDto>> ListForGroupAsync(Guid groupId, string? status, int skip, int take, CancellationToken ct)
     {
-        var query = from f in db.group_feedbacks.AsNoTracking()
-                    join mentor in db.users.AsNoTracking() on f.mentor_id equals mentor.user_id
-                    where f.group_id == groupId
-                    orderby f.created_at descending
+        var query = from f in db.GroupFeedbacks.AsNoTracking()
+                    join mentor in db.Users.AsNoTracking() on f.MentorId equals mentor.UserId
+                    where f.GroupId == groupId
+                    orderby f.CreatedAt descending
                     select new { f, mentor };
 
         if (!string.IsNullOrWhiteSpace(status))
-            query = query.Where(x => x.f.status == status);
+            query = query.Where(x => x.f.Status == status);
 
         var items = await query
             .Select(x => BuildDto(x.f, x.mentor))
@@ -28,39 +28,39 @@ public sealed class GroupFeedbackReadOnlyQueries(AppDbContext db) : IGroupFeedba
 
     public Task<int> CountForGroupAsync(Guid groupId, string? status, CancellationToken ct)
     {
-        var query = db.group_feedbacks.AsNoTracking().Where(f => f.group_id == groupId);
+        var query = db.GroupFeedbacks.AsNoTracking().Where(f => f.GroupId == groupId);
         if (!string.IsNullOrWhiteSpace(status))
-            query = query.Where(f => f.status == status);
+            query = query.Where(f => f.Status == status);
         return query.CountAsync(ct);
     }
 
     public Task<GroupFeedbackDto?> GetAsync(Guid feedbackId, CancellationToken ct)
     {
-        var query = from f in db.group_feedbacks.AsNoTracking()
-                    join mentor in db.users.AsNoTracking() on f.mentor_id equals mentor.user_id
-                    where f.feedback_id == feedbackId
+        var query = from f in db.GroupFeedbacks.AsNoTracking()
+                    join mentor in db.Users.AsNoTracking() on f.MentorId equals mentor.UserId
+                    where f.FeedbackId == feedbackId
                     select BuildDto(f, mentor);
 
         return query.FirstOrDefaultAsync(ct);
     }
 
-    private static GroupFeedbackDto BuildDto(group_feedback f, user mentor)
+    private static GroupFeedbackDto BuildDto(GroupFeedback f, User mentor)
         => new(
-            f.feedback_id,
-            f.group_id,
-            f.mentor_id,
-            mentor.display_name,
-            mentor.email,
-            mentor.avatar_url,
-            f.category,
-            f.summary,
-            f.details,
-            f.rating,
-            f.blockers,
-            f.next_steps,
-            f.status,
-            f.acknowledged_note,
-            f.created_at,
-            f.updated_at,
-            f.acknowledged_at);
+            f.FeedbackId,
+            f.GroupId,
+            f.MentorId,
+            mentor.DisplayName,
+            mentor.Email,
+            mentor.AvatarUrl,
+            f.Category,
+            f.Summary,
+            f.Details,
+            f.Rating,
+            f.Blockers,
+            f.NextSteps,
+            f.Status,
+            f.AcknowledgedNote,
+            f.CreatedAt,
+            f.UpdatedAt,
+            f.AcknowledgedAt);
 }

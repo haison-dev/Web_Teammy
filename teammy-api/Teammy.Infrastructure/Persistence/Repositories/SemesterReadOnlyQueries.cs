@@ -2,7 +2,6 @@
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Domain.Semesters;
-using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -19,37 +18,37 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
     {
         var now = DateTime.UtcNow;
 
-        var items = await _db.semesters
-            .Include(s => s.semester_policy)
-            .OrderByDescending(s => s.year)
-            .ThenBy(s => s.season)
+        var items = await _db.Semesters
+            .Include(s => s.SemesterPolicy)
+            .OrderByDescending(s => s.Year)
+            .ThenBy(s => s.Season)
             .ToListAsync(ct);
 
         return items.Select(s =>
         {
             SemesterPolicyDto? policy = null;
-            if (s.semester_policy is not null)
+            if (s.SemesterPolicy is not null)
             {
-                var p = s.semester_policy;
+                var p = s.SemesterPolicy;
                 policy = new SemesterPolicyDto(
-                    p.team_self_select_start,
-                    p.team_self_select_end,
-                    p.team_suggest_start,
-                    p.topic_self_select_start,
-                    p.topic_self_select_end,
-                    p.topic_suggest_start,
-                    p.desired_group_size_min,
-                    p.desired_group_size_max
+                    p.TeamSelfSelectStart,
+                    p.TeamSelfSelectEnd,
+                    p.TeamSuggestStart,
+                    p.TopicSelfSelectStart,
+                    p.TopicSelfSelectEnd,
+                    p.TopicSuggestStart,
+                    p.DesiredGroupSizeMin,
+                    p.DesiredGroupSizeMax
                 );
             }
 
             return new SemesterSummaryDto(
-                s.semester_id,
-                s.season ?? string.Empty,
-                s.year ?? 0,
-                s.start_date ?? default,
-                s.end_date ?? default,
-                s.is_active,
+                s.SemesterId,
+                s.Season ?? string.Empty,
+                s.Year ?? 0,
+                s.StartDate ?? default,
+                s.EndDate ?? default,
+                s.IsActive,
                 GetPhase(now, s),
                 policy
             );
@@ -60,9 +59,9 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
     {
         var now = DateTime.UtcNow;
 
-        var s = await _db.semesters
-            .Include(x => x.semester_policy)
-            .SingleOrDefaultAsync(x => x.semester_id == semesterId, ct);
+        var s = await _db.Semesters
+            .Include(x => x.SemesterPolicy)
+            .SingleOrDefaultAsync(x => x.SemesterId == semesterId, ct);
 
         return s is null ? null : MapDetail(now, s);
     }
@@ -71,96 +70,96 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
     {
         var now = DateTime.UtcNow;
 
-        var s = await _db.semesters
-            .Include(x => x.semester_policy)
-            .SingleOrDefaultAsync(x => x.is_active, ct);
+        var s = await _db.Semesters
+            .Include(x => x.SemesterPolicy)
+            .SingleOrDefaultAsync(x => x.IsActive, ct);
 
         return s is null ? null : MapDetail(now, s);
     }
 
     public Task<SemesterPolicyDto?> GetPolicyAsync(Guid semesterId, CancellationToken ct)
-        => _db.semester_policies.AsNoTracking()
-            .Where(p => p.semester_id == semesterId)
+        => _db.SemesterPolicies.AsNoTracking()
+            .Where(p => p.SemesterId == semesterId)
             .Select(p => new SemesterPolicyDto(
-                p.team_self_select_start,
-                p.team_self_select_end,
-                p.team_suggest_start,
-                p.topic_self_select_start,
-                p.topic_self_select_end,
-                p.topic_suggest_start,
-                p.desired_group_size_min,
-                p.desired_group_size_max))
+                p.TeamSelfSelectStart,
+                p.TeamSelfSelectEnd,
+                p.TeamSuggestStart,
+                p.TopicSelfSelectStart,
+                p.TopicSelfSelectEnd,
+                p.TopicSuggestStart,
+                p.DesiredGroupSizeMin,
+                p.DesiredGroupSizeMax))
             .FirstOrDefaultAsync(ct);
 
     public async Task<bool> ExistsAsync(string normalizedSeason, int year, Guid? excludeSemesterId, CancellationToken ct)
     {
         var season = NormalizeSeason(normalizedSeason);
-        var items = await _db.semesters.AsNoTracking()
+        var items = await _db.Semesters.AsNoTracking()
             .Select(s => new
             {
-                s.semester_id,
-                s.season,
-                s.year,
-                s.start_date,
-                s.end_date
+                s.SemesterId,
+                s.Season,
+                s.Year,
+                s.StartDate,
+                s.EndDate
             })
             .ToListAsync(ct);
 
         return items.Any(s =>
-            string.Equals(NormalizeSeason(s.season), season, StringComparison.Ordinal) &&
-            ResolveYear(s.year, s.start_date, s.end_date) == year &&
-            (!excludeSemesterId.HasValue || s.semester_id != excludeSemesterId.Value));
+            string.Equals(NormalizeSeason(s.Season), season, StringComparison.Ordinal) &&
+            ResolveYear(s.Year, s.StartDate, s.EndDate) == year &&
+            (!excludeSemesterId.HasValue || s.SemesterId != excludeSemesterId.Value));
     }
 
     public async Task<int> CountByYearAsync(int year, CancellationToken ct)
     {
-        var items = await _db.semesters.AsNoTracking()
-            .Select(s => new { s.year, s.start_date, s.end_date })
+        var items = await _db.Semesters.AsNoTracking()
+            .Select(s => new { s.Year, s.StartDate, s.EndDate })
             .ToListAsync(ct);
 
-        return items.Count(s => ResolveYear(s.year, s.start_date, s.end_date) == year);
+        return items.Count(s => ResolveYear(s.Year, s.StartDate, s.EndDate) == year);
     }
 
-    private static SemesterDetailDto MapDetail(DateTime now, semester s)
+    private static SemesterDetailDto MapDetail(DateTime now, Models.Semester s)
     {
         SemesterPolicyDto? p = null;
-        if (s.semester_policy is not null)
+        if (s.SemesterPolicy is not null)
         {
-            var sp = s.semester_policy;
+            var sp = s.SemesterPolicy;
             p = new SemesterPolicyDto(
-                sp.team_self_select_start,
-                sp.team_self_select_end,
-                sp.team_suggest_start,
-                sp.topic_self_select_start,
-                sp.topic_self_select_end,
-                sp.topic_suggest_start,
-                sp.desired_group_size_min,
-                sp.desired_group_size_max
+                sp.TeamSelfSelectStart,
+                sp.TeamSelfSelectEnd,
+                sp.TeamSuggestStart,
+                sp.TopicSelfSelectStart,
+                sp.TopicSelfSelectEnd,
+                sp.TopicSuggestStart,
+                sp.DesiredGroupSizeMin,
+                sp.DesiredGroupSizeMax
             );
         }
 
         return new SemesterDetailDto(
-            s.semester_id,
-            s.season ?? string.Empty,
-            s.year ?? 0,
-            s.start_date ?? default,
-            s.end_date ?? default,
-            s.is_active,
+            s.SemesterId,
+            s.Season ?? string.Empty,
+            s.Year ?? 0,
+            s.StartDate ?? default,
+            s.EndDate ?? default,
+            s.IsActive,
             GetPhase(now, s),
             p
         );
     }
 
-    private static SemesterPhase GetPhase(DateTime nowUtc, semester s)
+    private static SemesterPhase GetPhase(DateTime nowUtc, Models.Semester s)
     {
-        var p = s.semester_policy;
+        var p = s.SemesterPolicy;
         if (p is null) return SemesterPhase.Unknown;
         var today = DateOnly.FromDateTime(nowUtc);
-        var teamSelfStart = p.team_self_select_start;
-        var teamSelfEnd = p.team_self_select_end;
-        var topicSelfStart = p.topic_self_select_start;
-        var topicSelfEnd = p.topic_self_select_end;
-        var semesterEnd = s.end_date ?? topicSelfEnd;
+        var teamSelfStart = p.TeamSelfSelectStart;
+        var teamSelfEnd = p.TeamSelfSelectEnd;
+        var topicSelfStart = p.TopicSelfSelectStart;
+        var topicSelfEnd = p.TopicSelfSelectEnd;
+        var semesterEnd = s.EndDate ?? topicSelfEnd;
         if (teamSelfStart == default ||
             teamSelfEnd == default ||
             topicSelfStart == default ||
