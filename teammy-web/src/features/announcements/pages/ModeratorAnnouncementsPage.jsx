@@ -1,4 +1,5 @@
 ﻿import React, { useMemo, useState, useEffect } from "react";
+import { useAuthStore } from "@/features/auth/store/authStore";
 import {
   Card,
   Select,
@@ -60,7 +61,7 @@ export default function ModeratorAnnouncementsPage() {
 
   const [isDirty, setIsDirty] = useState(false);
 
-  const savedUser = JSON.parse(localStorage.getItem("userInfo") || "{}");
+  const savedUser = useAuthStore((state) => state.userInfo);
 
   useEffect(() => {
      

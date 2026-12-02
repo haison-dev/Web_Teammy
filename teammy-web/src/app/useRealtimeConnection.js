@@ -5,15 +5,15 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 
 /** Mở kết nối realtime khi đã đăng nhập và đóng lại khi đăng xuất. */
 export const useRealtimeConnection = () => {
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!isAuthenticated) return undefined;
     realtimeClient
       .start()
       .catch((error) => logger.warn("Không kết nối được realtime", error));
     return () => {
       realtimeClient.stop();
     };
-  }, [token]);
+  }, [isAuthenticated]);
 };

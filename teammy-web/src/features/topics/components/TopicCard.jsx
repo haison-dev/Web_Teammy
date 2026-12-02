@@ -1,5 +1,5 @@
 ﻿import React, { useState } from "react";
-import { Sparkles, Users, Download, FileText } from "lucide-react";
+import { Users, Download, FileText } from "lucide-react";
 import { notification } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "@/shared/hooks/useTranslation";
@@ -12,7 +12,6 @@ const TopicCard = ({
   onSelectTopic,
   onViewDetail,
   hasGroupTopic = false,
-  isAISuggestion = false,
   membership = {},
   myGroupDetails = null,
   allProjects = [],
@@ -61,11 +60,7 @@ const TopicCard = ({
 
   return (
     <div
-      className={`rounded-2xl shadow-sm hover:shadow-lg transition-all duration-200 p-6 flex flex-row gap-6 cursor-pointer ${
-        isAISuggestion
-          ? "bg-gradient-to-br from-purple-50 via-indigo-50 to-blue-50 border-2 border-purple-300"
-          : "bg-white border border-gray-100"
-      }`}
+      className="rounded-2xl shadow-sm hover:shadow-lg transition-all duration-200 p-6 flex flex-row gap-6 cursor-pointer bg-white border border-gray-100"
       onClick={() => onViewDetail && onViewDetail(project)}
     >
       <div className="flex-1 flex flex-col gap-4">
@@ -120,21 +115,6 @@ const TopicCard = ({
               <span className="font-medium text-gray-800">
                 {displayMentors.join(", ")}
               </span>
-            </div>
-          )}
-          {isAISuggestion && project.aiReason && (
-            <div className="mt-2 p-3 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-              <div className="flex items-start gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold text-purple-900 mb-1">
-                    {t("aiRecommendationReason") || "Why AI Recommends This"}
-                  </p>
-                  <p className="text-xs text-gray-700 leading-relaxed">
-                    {project.aiReason}
-                  </p>
-                </div>
-              </div>
             </div>
           )}
           {otherGroupsSelecting.length > 0 && (
@@ -197,11 +177,6 @@ const TopicCard = ({
 
       <div className="flex-shrink-0 w-40 flex flex-col justify-between">
         <div className="flex flex-col items-end gap-2">
-          {isAISuggestion && (
-            <div className="text-xs text-gray-400 flex items-center gap-1">
-              <Sparkles className="w-4 h-4" /> {t("ai") || "AI"}
-            </div>
-          )}
           <div className="text-xs text-gray-500">{formattedDate}</div>
         </div>
         {!hasGroupTopic && membership?.status === "leader" && (

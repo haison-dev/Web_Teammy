@@ -6,7 +6,6 @@ import {
   Calendar,
   FileText,
   Download,
-  Sparkles,
   Award,
 } from "lucide-react";
 import { useTranslation } from "@/shared/hooks/useTranslation";
@@ -20,7 +19,6 @@ const TopicDetailModal = ({
   loading,
   detailLoading = false,
   hasGroupTopic = false,
-  isAISuggestion = false,
   membership = {},
   myGroupDetails = null,
   allProjects = [],
@@ -121,18 +119,6 @@ const TopicDetailModal = ({
                 <h2 className="text-2xl font-bold text-gray-900 mb-2">
                   {topic.title}
                 </h2>
-                {isAISuggestion && topic.score && (
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-bold rounded-full">
-                      <Sparkles className="w-4 h-4 fill-white" />
-                      {t("aiRecommended") || "aiRecommended"}
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-sm font-bold rounded-full">
-                      <Award className="w-4 h-4 fill-white" />
-                      {topic.score}% {t("match") || "Match"}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 
@@ -183,38 +169,7 @@ const TopicDetailModal = ({
               </div>
             )}
 
-            {isAISuggestion && (topic.matchingSkills || []).length > 0 && (
-              <div className="mb-6">
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">
-                  {t("matchingSkills") || "Your Matching Skills"}
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {(topic.matchingSkills || []).map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center px-3 py-1.5 text-sm font-medium bg-green-50 text-green-700 rounded-lg border border-green-200"
-                    >
-                      ✓ {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
 
-            {/* AI Reasoning */}
-            {isAISuggestion && topic.aiReason && (
-              <div className="mb-6">
-                <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-purple-600" />
-                  {t("aiRecommendationReason") || "Why AI Recommends This"}
-                </h3>
-                <div className="p-4 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                  <p className="text-sm text-gray-700 leading-relaxed">
-                    {topic.aiReason}
-                  </p>
-                </div>
-              </div>
-            )}
 
             {displayMentors.length > 0 && (
               <div className="mb-6">

@@ -41,7 +41,6 @@ const UnauthorizedPage = lazy(() => import("@/features/auth/pages/UnauthorizedPa
 const ModeratorDashboardPage = lazy(() => import("@/features/dashboard/pages/ModeratorDashboardPage"));
 const TopicManagementPage = lazy(() => import("@/features/topics/pages/TopicManagementPage"));
 const GroupManagementPage = lazy(() => import("@/features/groups/pages/GroupManagementPage"));
-const AiAssistantPage = lazy(() => import("@/features/ai/pages/AiAssistantPage"));
 const ModeratorAnnouncementsPage = lazy(() => import("@/features/announcements/pages/ModeratorAnnouncementsPage"));
 const ImportTopicsPage = lazy(() => import("@/features/topics/pages/ImportTopicsPage"));
 
@@ -137,7 +136,6 @@ const routes = [
           { path: "dashboard", element: <ModeratorDashboardPage /> },
           { path: "group", element: <GroupManagementPage /> },
           { path: "topic", element: <TopicManagementPage /> },
-          { path: "ai-assistant", element: <AiAssistantPage /> },
           { path: "notifications", element: <ModeratorAnnouncementsPage /> },
           { path: "import-topics", element: <ImportTopicsPage /> },
         ],

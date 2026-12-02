@@ -93,7 +93,7 @@ export default function GroupPostsList({ groupId, isLeader = false }) {
         <div className="text-center text-gray-600">
           <p className="mb-2">This group hasn't created any recruitment posts yet.</p>
           {isLeader && (
-            <Button type="primary" onClick={() => console.log("Create post")}>
+            <Button type="primary" onClick={() => {}}>
               Create First Post
             </Button>
           )}

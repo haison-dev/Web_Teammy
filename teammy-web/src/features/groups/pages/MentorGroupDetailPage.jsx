@@ -177,7 +177,6 @@ export default function MentorGroupDetailPage() {
       if (!payload || !payload.groupId) return;
       if (String(payload.groupId) !== String(id)) return;
 
-      console.log("[GroupStatusChanged][mentor-view]", payload);
       const { action } = payload;
       if (
         action === "close_requested" ||

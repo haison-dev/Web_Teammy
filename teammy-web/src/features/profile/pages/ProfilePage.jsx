@@ -19,7 +19,7 @@ const ProfilePage = () => {
   const updateUserInfo = useAuthStore((state) => state.updateUserInfo);
   const role = useAuthStore((state) => state.role);
   const refreshUser = useAuthStore((state) => state.refreshUser);
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const navigate = useNavigate();
   const { userId: profileUserId } = useParams();
   const [profileData, setProfileData] = useState(null);
@@ -29,9 +29,9 @@ const ProfilePage = () => {
   // tab: overview | groups | settings
   const [activeTab, setActiveTab] = useState("overview");
 
-  // Có token nhưng chưa có thông tin người dùng thì tải lại từ máy chủ.
+  // Đã đăng nhập nhưng chưa có thông tin người dùng thì tải lại từ máy chủ.
   useEffect(() => {
-    if (!token || userInfo) return;
+    if (!isAuthenticated || userInfo) return;
     refreshUser().catch(() => {
       notification.error({
         message: t("fetchProfileFailed") || "Failed to fetch profile",
@@ -39,13 +39,13 @@ const ProfilePage = () => {
       });
       navigate("/login");
     });
-  }, [token, userInfo, refreshUser, navigate, t]);
+  }, [isAuthenticated, userInfo, refreshUser, navigate, t]);
 
   // Fetch detailed profile data
   useEffect(() => {
     let mounted = true;
     const fetchProfileData = async () => {
-      if (!token) return;
+      if (!isAuthenticated) return;
       try {
         setProfileLoading(true);
         setProfileData(null);
@@ -71,7 +71,7 @@ const ProfilePage = () => {
     return () => {
       mounted = false;
     };
-  }, [token, profileUserId]);
+  }, [isAuthenticated, profileUserId]);
 
   const handleUpdateProfile = (updatedData) => {
     if (profileUserId) return;
