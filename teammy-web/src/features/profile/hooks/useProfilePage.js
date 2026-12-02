@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
@@ -18,7 +17,6 @@ const toSkillList = (skills) =>
  * profile là dữ liệu đã chuẩn hóa để hiển thị; tab "settings" chỉ có ở hồ sơ của mình.
  */
 export const useProfilePage = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const userInfo = useAuthStore((state) => state.userInfo);
@@ -35,10 +33,10 @@ export const useProfilePage = () => {
   useEffect(() => {
     if (!isAuthenticated || userInfo) return;
     refreshUser().catch(() => {
-      notify.error(t("fetchProfileFailed") || "Failed to fetch profile", t("pleaseLoginAgain") || "Please log in again.");
+      notify.error("Không tải được hồ sơ", "Vui lòng đăng nhập lại.");
       navigate("/login");
     });
-  }, [isAuthenticated, userInfo, refreshUser, navigate, t]);
+  }, [isAuthenticated, userInfo, refreshUser, navigate]);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -48,7 +46,7 @@ export const useProfilePage = () => {
     (profileUserId ? profileApi.getByUserId(profileUserId) : profileApi.getMine())
       .then((response) => mounted && setProfileData(response?.data || null))
       .catch((error) =>
-        notify.error(t("fetchProfileFailed") || "Failed to fetch profile", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again."),
+        notify.error("Không tải được hồ sơ", getErrorMessage(error) || "Vui lòng thử lại."),
       )
       .finally(() => mounted && setProfileLoading(false));
     return () => {

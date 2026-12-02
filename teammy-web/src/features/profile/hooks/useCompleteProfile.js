@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { isStaffRole as isStaff } from "@/features/auth/utils/roleUtils";
 import { profileApi } from "@/features/profile/api/profileApi";
@@ -31,7 +30,6 @@ const MAX_SECONDARY_ROLES_WARNING_THRESHOLD = 2;
  */
 export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) => {
   const role = useAuthStore((state) => state.role);
-  const { t } = useTranslation();
   const isStudent = !isStaff(role);
 
   const [formData, setFormData] = useState({ displayName: "", phone: "", gender: "", majorId: "", desiredPositionId: "" });
@@ -115,8 +113,8 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
       if (fallbackWarnKeyRef.current !== key) {
         fallbackWarnKeyRef.current = key;
         notify.info(
-          t("info") || "Info",
-          t("positionNoRoleSkillsFallback") || "Position này chưa có bộ skill theo role tương ứng, bạn có thể chọn skill bất kỳ.",
+          "Thông tin",
+          "Vị trí này chưa có bộ kỹ năng theo vai trò tương ứng. Bạn có thể chọn bất kỳ kỹ năng nào.",
         );
       }
       reset();
@@ -155,28 +153,22 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
     const key = `${[...enabledRoles].sort().join(",")}-${removed.sort().join(",")}`;
     if (pruneWarnKeyRef.current !== key) {
       pruneWarnKeyRef.current = key;
-      setRoleToggleWarning(t("removedSkillsByRoleToggle") || "Một số skill đã bị bỏ chọn vì bạn vừa tắt role tương ứng.");
+      setRoleToggleWarning("Một số kỹ năng đã bị bỏ chọn vì bạn đã tắt vai trò tương ứng.");
     }
-  }, [enabledRoles, availableSkills, selectedSkills, t]);
+  }, [enabledRoles, availableSkills, selectedSkills]);
 
   const selectedSkillCounts = useMemo(() => countSkillsByRole(selectedSkills, availableSkills), [selectedSkills, availableSkills]);
 
   const secondaryCount = enabledRoles.filter((r) => r !== primaryRole).length;
   const tooManyRolesWarning =
     formData.desiredPositionId && primaryRole !== "all" && !enabledRoles.includes("all") && secondaryCount >= MAX_SECONDARY_ROLES_WARNING_THRESHOLD
-      ? (
-          t("tooManyRolesWarning") ||
-          `Bạn đang bật ${secondaryCount} secondary roles. Position của bạn là ${primaryRole.toUpperCase()}, hãy chắc là bạn có thể đảm nhận các role này.`
-        ).replace("{role}", primaryRole.toUpperCase())
+      ? `Bạn đang bật ${secondaryCount} vai trò phụ. Vị trí của bạn là ${primaryRole.toUpperCase()}, hãy chắc chắn bạn có thể đảm nhận các vai trò này.`
       : "";
 
   const primaryRemaining = MIN_PRIMARY_SKILLS - (selectedSkillCounts[primaryRole] || 0);
   const primarySkillsAlert =
     isStudent && formData.desiredPositionId && primaryRole !== "all" && selectedSkills.length > 0 && primaryRemaining > 0
-      ? (t("needMorePrimarySkills") || `Cần thêm ${primaryRemaining} skill ${primaryRole.toUpperCase()} (tối thiểu ${MIN_PRIMARY_SKILLS})`)
-          .replace("{count}", primaryRemaining)
-          .replace("{role}", primaryRole.toUpperCase())
-          .replace("{min}", MIN_PRIMARY_SKILLS)
+      ? `Cần thêm ${primaryRemaining} kỹ năng ${primaryRole.toUpperCase()} (tối thiểu ${MIN_PRIMARY_SKILLS} kỹ năng)`
       : "";
 
   const isSkillAllowed = (skill) => !skill?.role || enabledRoles.includes("all") || enabledRoles.includes(skill.role);
@@ -196,10 +188,7 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
     const skill = availableSkills.find((s) => s.token === token);
     if (skill && !isSkillAllowed(skill)) {
       setSkillNotAllowedWarning(
-        (t("enableRoleToPickSkill") || `Skill này thuộc "${skill.role}". Hãy bật role "${skill.role}" ở phần "I can also work on" để chọn.`).replace(
-          /{role}/g,
-          skill.role,
-        ),
+        `Kỹ năng này thuộc "${skill.role}". Hãy bật vai trò "${skill.role}" ở phần "Tôi cũng có thể làm việc về" để chọn kỹ năng này.`,
       );
       return;
     }
@@ -241,17 +230,12 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
 
   const validate = () => {
     const next = {};
-    if (isStudent && !formData.majorId) next.majorId = t("required") || "Required";
-    if (isStudent && !formData.desiredPositionId) next.desiredPositionId = t("desiredPositionRequired") || "Required";
-    if (isStudent && selectedSkills.length === 0) next.skills = t("skillsRequired") || "Please select at least 1 skill";
+    if (isStudent && !formData.majorId) next.majorId = "Bắt buộc";
+    if (isStudent && !formData.desiredPositionId) next.desiredPositionId = "Vui lòng nhập vị trí mong muốn";
+    if (isStudent && selectedSkills.length === 0) next.skills = "Vui lòng chọn ít nhất một kỹ năng để tiếp tục.";
     if (isStudent && formData.desiredPositionId && primaryRole !== "all" && availableSkills.length > 0 && selectedSkills.length > 0) {
       if ((selectedSkillCounts[primaryRole] || 0) < MIN_PRIMARY_SKILLS) {
-        next.skills = (
-          t("minPrimarySkillsRequired") ||
-          `Bạn cần chọn ít nhất ${MIN_PRIMARY_SKILLS} skill thuộc ${primaryRole.toUpperCase()} (theo position đã chọn).`
-        )
-          .replace("{min}", MIN_PRIMARY_SKILLS)
-          .replace("{role}", primaryRole.toUpperCase());
+        next.skills = `Bạn cần chọn ít nhất ${MIN_PRIMARY_SKILLS} kỹ năng thuộc ${primaryRole.toUpperCase()} (theo vị trí bạn đã chọn).`;
       }
     }
     setErrors(next);
@@ -264,10 +248,10 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
     if (
       tooManyRolesWarning &&
       !(await confirm({
-        title: t("confirmTitle") || "Xác nhận",
-        content: `${tooManyRolesWarning}\n\n${t("confirmTooManyRolesContent") || "Bạn có chắc chắn muốn tiếp tục?"}`,
-        okText: t("continue") || "Tiếp tục",
-        cancelText: t("goBack") || "Quay lại",
+        title: "Xác nhận",
+        content: `${tooManyRolesWarning}\n\n${"Bạn có chắc chắn muốn tiếp tục?"}`,
+        okText: "Tiếp tục",
+        cancelText: "Quay lại",
         danger: true,
       }))
     ) {
@@ -277,11 +261,11 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
     try {
       const payload = { ...formData, skills: selectedSkills, desiredPositionId: formData.desiredPositionId || null, skillsCompleted: true };
       const res = await profileApi.updateMine(payload);
-      notify.success(t("success") || "Success", t("profileUpdatedSuccessfully") || "Profile updated successfully");
+      notify.success("Thành công", "Cập nhật hồ sơ thành công.");
       onComplete?.(res?.data ?? payload);
       onClose?.();
     } catch (error) {
-      notify.error(t("error") || "Error", getErrorMessage(error) || t("updateProfileFailed") || "Update profile failed");
+      notify.error("Lỗi", getErrorMessage(error) || "Cập nhật hồ sơ thất bại");
     } finally {
       setIsSubmitting(false);
     }
@@ -292,7 +276,7 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
   return {
     isStudent,
     formData,
-    majorName: major?.majorName || major?.name || formData.majorId || t("notSpecified") || "Not specified",
+    majorName: major?.majorName || major?.name || formData.majorId || "Chưa xác định",
     positions,
     isLoadingPositions,
     setDesiredPosition,
