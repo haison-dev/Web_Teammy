@@ -9,3 +9,7 @@ end_of_line = crlf
 [{.env,.env.*,*.sh}]
 charset = utf-8
 end_of_line = lf
+
+# Ngoại lệ: công cụ JS (enhanced-resolve của Tailwind, Vite...) đọc JSON không bỏ qua BOM
+[*.json]
+charset = utf-8

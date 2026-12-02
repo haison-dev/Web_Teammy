@@ -106,6 +106,8 @@ Viết bằng tiếng Việt, ngắn, giải thích **vì sao** thay vì lặp l
 - Công cụ hoặc script ghi file phải chỉ rõ UTF-8 có BOM và CRLF, không dựa vào mặc định của công cụ.
 - Ngoại lệ: `.env`, `.env.*` và `*.sh` lưu UTF-8 **không BOM**, xuống dòng **LF**. BOM làm sai tên biến đầu tiên
   trong `.env` (Vite đọc ra `undefined`) và làm hỏng dòng `#!` của shell script; CRLF làm bash báo lỗi `$'\r'`.
+- Ngoại lệ: `*.json` (gồm `package.json`) lưu UTF-8 **không BOM**. Công cụ JS như `enhanced-resolve` (Tailwind dùng
+  để đọc `package.json`) không bỏ qua BOM và báo `Unexpected token '﻿'`, làm Vite không chạy được.
 - `.editorconfig` đã khai báo sẵn các quy tắc này.
 
 ## 10. Thứ tự thêm tính năng mới
