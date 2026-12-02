@@ -88,6 +88,26 @@ export const useInvitationNotifications = () => {
     });
   }, [pendingInvitations, toRealtimeItem]);
 
+  // Đơn ứng tuyển vào nhóm mình (trưởng nhóm): luôn khớp với store, nên đơn mới qua realtime hiện ngay
+  // và đơn đã duyệt hoặc từ chối tự biến mất khỏi chuông.
+  useEffect(() => {
+    const items = applications
+      .filter((app) => app.status === "pending")
+      .map((app) => ({
+        id: `app-${app.id}`,
+        type: "application",
+        applicationId: app.id,
+        groupId: app.groupId,
+        title: "Đơn ứng tuyển mới",
+        message: `${app.userName || "Một sinh viên"} muốn vào nhóm ${app.groupName || "của bạn"}${app.message ? `: "${app.message}"` : "."}`,
+        name: app.userName,
+        avatarUrl: app.userAvatar,
+        time: formatRelative(app.appliedAt),
+        actions: [],
+      }));
+    setNotifications((prev) => [...items, ...prev.filter((n) => n.type !== "application")]);
+  }, [applications, formatRelative]);
+
   // Tải lời mời đang chờ một lần sau khi đăng nhập.
   useEffect(() => {
     if (!isAuthenticated) {
@@ -125,27 +145,13 @@ export const useInvitationNotifications = () => {
           time: formatRelative(p.createdAt),
           actions: ["reject", "accept"],
         }));
-        const applicationItems = applications
-          .filter((app) => app.status === "pending")
-          .map((app) => ({
-            id: `app-${app.id}`,
-            type: "application",
-            applicationId: app.id,
-            groupId: app.groupId,
-            title: "Đơn xin gia nhập mới",
-            message: `${app.userName || "A student"} applied to your group`,
-            name: app.userName,
-            avatarUrl: app.userAvatar,
-            time: formatRelative(app.appliedAt),
-            actions: [],
-          }));
-
         const unique = new Map();
-        [...realtimeItems, ...applicationItems, ...directItems, ...postItems].forEach((n) => {
+        [...realtimeItems, ...directItems, ...postItems].forEach((n) => {
           const key = getInviteKey(n) || n.id;
           if (key && !unique.has(key)) unique.set(key, n);
         });
-        setNotifications([...unique.values()]);
+        // Giữ lại thông báo đơn ứng tuyển và đóng nhóm đã có, chỉ thay phần lời mời.
+        setNotifications((prev) => [...prev.filter((n) => n.type === "application" || n.type === "group_status"), ...unique.values()]);
       } catch {
         setNotifications(realtimeItems);
       }

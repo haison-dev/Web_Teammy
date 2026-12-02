@@ -53,4 +53,6 @@ export const toApplication = (groupId, candidate) => ({
   appliedAt: candidate.appliedAt || new Date().toISOString(),
   skills: candidate.skills || [],
   major: candidate.major,
+  message: candidate.message || "",
+  groupName: candidate.groupName || "",
 });
