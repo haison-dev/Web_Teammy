@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import { getErrorMessage } from "@/shared/api/apiError";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { getImportMessage, showImportResult } from "@/shared/utils/importResult";
 
@@ -16,7 +15,6 @@ import { getImportMessage, showImportResult } from "@/shared/utils/importResult"
  *   inputProps        — gắn vào <input type="file" {...inputProps} />.
  */
 export const useExcelImport = ({ importFile, onImported, failedMessage }) => {
-  const { t } = useTranslation();
   const [isImporting, setIsImporting] = useState(false);
 
   const startImport = async (file) => {
@@ -24,11 +22,11 @@ export const useExcelImport = ({ importFile, onImported, failedMessage }) => {
     setIsImporting(true);
     try {
       const { data } = await importFile(file);
-      const hasDialog = showImportResult(data, t);
-      notify.success((!hasDialog && getImportMessage(data)) || t("importSuccess") || "Imported successfully");
+      const hasDialog = showImportResult(data);
+      notify.success((!hasDialog && getImportMessage(data)) || "Nhập thành công");
       await onImported?.();
     } catch (error) {
-      notify.error(getErrorMessage(error, failedMessage || t("importFailed") || "Import failed"));
+      notify.error(getErrorMessage(error, failedMessage || "Nhập thất bại"));
     } finally {
       setIsImporting(false);
     }

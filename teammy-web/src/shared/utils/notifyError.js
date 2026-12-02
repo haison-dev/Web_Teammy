@@ -1,6 +1,4 @@
 ﻿import { getErrorMessage } from "@/shared/api/apiError";
-import { getTranslation } from "@/shared/i18n/translations";
-import { useLanguageStore } from "@/shared/stores/languageStore";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { isValidationError } from "@/shared/hooks/useFormState";
 import logger from "@/shared/utils/logger";
@@ -13,11 +11,9 @@ export const notifyError = (error, fallback) => {
   if (isValidationError(error)) return;
   logger.error(error);
 
-  const { language } = useLanguageStore.getState();
   notify.error(
-    getTranslation("actionFailed", language) || "Action failed",
+    "Hành động thất bại",
     getErrorMessage(error, fallback) ||
-      getTranslation("pleaseTryAgain", language) ||
-      "Please try again.",
+      "Vui lòng thử lại.",
   );
 };
