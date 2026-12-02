@@ -1,17 +1,9 @@
-import { BookOpen, Check, Clock, Users } from "lucide-react";
+﻿import Avatar from "@/shared/components/Avatar";
+import { Check, Clock, Users } from "lucide-react";
 
 // Thẻ đề tài trên trang Chủ đề: chuyên ngành, tên, mô tả ngắn, kỹ năng, mentor và nút hành động.
 // selection: kết quả getSelectionState(topic) của useDiscoverTopics.
 
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
 
 /** Nút chọn đề tài và lý do không chọn được. */
 export function TopicSelectButton({ selection, hasGroupTopic, onSelect, className = "" }) {
@@ -23,7 +15,7 @@ export function TopicSelectButton({ selection, hasGroupTopic, onSelect, classNam
 
   if (disabledReason) {
     return (
-      <span className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-1.5 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400 ${className}`}>
+      <span className={`inline-flex items-center gap-1.5 rounded-full bg-sunken px-3.5 py-1.5 text-sm text-ink-faint ${className}`}>
         {selection.hasPendingInvitation && <Clock size={14} />}
         {disabledReason}
       </span>
@@ -47,61 +39,53 @@ export default function TopicCard({ topic, tone, selection, hasGroupTopic, canCh
   const selecting = selection.otherGroupsSelecting.length;
 
   return (
-    <article className="card-raised flex flex-col border-l-4 border-l-emerald-600 p-5 dark:border-l-emerald-500">
+    <article className="card-raised flex flex-col p-5 transition-shadow hover:shadow-pop">
       <div className="flex items-center justify-between gap-3">
         <span className={`truncate rounded-full border px-2.5 py-0.5 text-xs font-medium ${tone}`}>{topic.domain}</span>
         {selecting > 0 && (
-          <span className="flex shrink-0 items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+          <span className="flex shrink-0 items-center gap-1 text-xs text-ink-faint">
             <Users size={13} />
             {selecting} nhóm đang chọn
           </span>
         )}
       </div>
 
-      <h3 className="mt-3 font-display text-[17px] font-bold leading-snug text-slate-900 dark:text-slate-100">
-        <button type="button" onClick={onOpen} className="flex items-center gap-2.5 text-left hover:underline">
-          <span className="icon-tile size-8 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            <BookOpen aria-hidden="true" size={16} />
-          </span>
+      <h3 className="mt-3 font-display text-[17px] font-bold leading-snug text-ink">
+        <button type="button" onClick={onOpen} className="text-left hover:text-brand-600">
           {topic.title}
         </button>
       </h3>
-      <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600 dark:text-slate-400">{topic.description || "Chưa có mô tả."}</p>
+      <p className="mt-2 line-clamp-3 text-sm leading-6 text-ink-soft">{topic.description || "Chưa có mô tả."}</p>
 
       {skills.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {skills.slice(0, 5).map((s) => (
-            <span key={s} className="rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
+            <span key={s} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs text-ink-soft">
               #{s}
             </span>
           ))}
-          {skills.length > 5 && <span className="px-1 text-xs text-slate-400">+{skills.length - 5}</span>}
+          {skills.length > 5 && <span className="px-1 text-xs text-ink-faint">+{skills.length - 5}</span>}
         </div>
       )}
 
       {/* Đẩy phần mentor và nút xuống đáy thẻ để các thẻ cùng hàng thẳng nhau */}
       <div className="mt-auto pt-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {mentors.length > 0 ? (
             <>
               <div className="flex -space-x-2">
                 {mentors.slice(0, 3).map((m) => (
-                  <span
-                    key={m.mentorId || m.mentorName}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 ring-2 ring-white dark:bg-slate-700 dark:text-slate-200 dark:ring-slate-900"
-                  >
-                    {initials(m.mentorName || m.name)}
-                  </span>
+                  <Avatar key={m.mentorId || m.mentorName} name={m.mentorName || m.name} size="sm" className="ring-2 ring-surface" />
                 ))}
               </div>
               <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{topic.mentor}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Mentor{mentors.length > 1 ? ` · +${mentors.length - 1}` : ""}</p>
+                <p className="truncate text-sm font-medium text-ink">{topic.mentor}</p>
+                <p className="text-xs text-ink-faint">Mentor{mentors.length > 1 ? ` · +${mentors.length - 1}` : ""}</p>
               </div>
             </>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có mentor</p>
+            <p className="text-sm text-ink-faint">Chưa có mentor</p>
           )}
         </div>
         {canChoose ? (

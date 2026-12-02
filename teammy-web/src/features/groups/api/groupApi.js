@@ -9,7 +9,6 @@ export const groupApi = {
   getById: (groupId) => httpClient.get(`/groups/${groupId}`),
   create: (payload) => httpClient.post("/groups", payload),
   update: (groupId, payload) => httpClient.patch(`/groups/${groupId}`, payload),
-  assignTopic: (groupId, topicId) => httpClient.patch(`/groups/${groupId}`, { topicId }),
   activate: (groupId) => httpClient.post(`/groups/${groupId}/activate`),
 
   // Thành viên
