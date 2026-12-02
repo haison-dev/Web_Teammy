@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Api.Hubs;
 using Teammy.Application;
@@ -52,7 +53,9 @@ builder.Services.AddCors(options =>
         .WithOrigins(allowedOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
-        .AllowCredentials());
+        .AllowCredentials()
+        // Cho trình duyệt đọc tên tệp khi tải Excel từ domain khác.
+        .WithExposedHeaders("Content-Disposition"));
 });
 
 // Service của tầng Application
@@ -68,6 +71,10 @@ builder.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
 
 // Tầng Infrastructure (DbContext, xác thực, repository)
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Access token nằm trong cookie HttpOnly (xem AuthCookieWriter). Frontend không đọc được token.
+builder.Services.Configure<AuthCookieOptions>(builder.Configuration.GetSection(AuthCookieOptions.SectionName));
+builder.Services.AddSingleton<AuthCookieWriter>();
 
 // JWT. Khóa không nằm trong source: máy local dùng user-secrets, server dùng biến môi trường Auth__Jwt__Key.
 var key = builder.Configuration["Auth:Jwt:Key"];
@@ -90,17 +97,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
-            // Trình duyệt không gửi được header khi mở WebSocket nên SignalR truyền token qua query.
+            // Token lấy từ cookie HttpOnly. Header Authorization vẫn dùng được cho Swagger và công cụ test.
             OnMessageReceived = context =>
             {
-                var accessToken = context.Request.Query["access_token"];
-                var path = context.HttpContext.Request.Path;
-
-                if (!string.IsNullOrEmpty(accessToken) &&
-                    (path.StartsWithSegments("/groupChatHub")
-                     || path.StartsWithSegments("/notificationHub")))
+                if (string.IsNullOrEmpty(context.Request.Headers.Authorization))
                 {
-                    context.Token = accessToken;
+                    var cookieName = context.HttpContext.RequestServices.GetRequiredService<AuthCookieWriter>().CookieName;
+                    if (context.Request.Cookies.TryGetValue(cookieName, out var token))
+                        context.Token = token;
                 }
                 return Task.CompletedTask;
             }
@@ -126,6 +130,8 @@ app.UseApiResponses();
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 app.UseCors("TeammyPolicy");
+// Ép sang object: nếu truyền thẳng string[], UseMiddleware coi nó là cả mảng tham số (params object[]).
+app.UseMiddleware<CsrfProtectionMiddleware>((object)allowedOrigins);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

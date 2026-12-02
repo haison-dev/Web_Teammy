@@ -16,7 +16,7 @@ public sealed class AuthService(
 
     private const string InvalidCredentials = "Email hoặc mật khẩu không đúng.";
 
-    public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct)
+    public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
             throw new BadRequestException("Vui lòng nhập email và mật khẩu.");
@@ -48,7 +48,10 @@ public sealed class AuthService(
         var jwt = tokenService.CreateAccessToken(
             user.Id, user.Email, user.DisplayName, user.RoleName, semesterInfo);
 
-        return new LoginResponse(jwt, user.Id, user.Email, user.DisplayName, user.RoleName, semesterInfo);
+        return new LoginResult(
+            jwt,
+            tokenService.AccessTokenLifetime,
+            new LoginResponse(user.Id, user.Email, user.DisplayName, user.RoleName, semesterInfo));
     }
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct)
