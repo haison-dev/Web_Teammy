@@ -1,4 +1,4 @@
-namespace Teammy.Domain.Users;
+﻿namespace Teammy.Domain.Users;
 
 public sealed class Role
 {

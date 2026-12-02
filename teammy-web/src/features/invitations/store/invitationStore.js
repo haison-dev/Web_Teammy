@@ -1,4 +1,4 @@
-import { create } from "zustand";
+﻿import { create } from "zustand";
 import { getInvitationKey, toApplication } from "@/features/invitations/utils/invitationUtils";
 
 const INITIAL_STATE = {
@@ -40,17 +40,21 @@ export const useInvitationStore = create((set) => ({
     })),
 
   /** Thêm mới hoặc cập nhật đơn xin vào nhóm từ sự kiện PendingUpdated. */
-  upsertApplications: ({ groupId, candidates = [] }) =>
+  upsertApplications: ({ groupId, groupName, candidates = [] }) =>
     set((state) => {
       const byId = new Map(state.applications.map((item) => [item.id, item]));
       const added = [];
       candidates.forEach((candidate) => {
         if (!byId.has(candidate.id)) added.unshift(candidate.id);
-        byId.set(candidate.id, toApplication(groupId, candidate));
+        byId.set(candidate.id, toApplication(groupId, { groupName, ...candidate }));
       });
       const order = [...added, ...state.applications.map((item) => item.id)];
       return { applications: order.map((id) => byId.get(id)) };
     }),
+
+  /** Bỏ đơn khỏi danh sách khi đã duyệt hoặc từ chối. */
+  removeApplication: (applicationId) =>
+    set((state) => ({ applications: state.applications.filter((item) => item.id !== applicationId) })),
 
   reset: () => set(INITIAL_STATE),
 }));

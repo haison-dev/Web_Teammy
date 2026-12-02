@@ -1,4 +1,4 @@
-namespace Teammy.Api.Common;
+﻿namespace Teammy.Api.Common;
 
 // Các dữ liệu nhỏ trả về trong ResponseData<T>.data.
 

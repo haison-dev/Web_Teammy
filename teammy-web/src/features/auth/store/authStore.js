@@ -1,9 +1,10 @@
-import { create } from "zustand";
+﻿import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { authApi } from "@/features/auth/api/authApi";
 import { normalizeRole } from "@/features/auth/utils/roleUtils";
 
-const SIGNED_OUT = { token: null, role: null, userInfo: null };
+// Token nằm trong cookie HttpOnly nên frontend không giữ và không đọc được. Chỉ nhớ đã đăng nhập hay chưa.
+const SIGNED_OUT = { isAuthenticated: false, role: null, userInfo: null };
 
 const toUserInfo = (user) => {
   const displayName = user.displayName || user.name || "";
@@ -15,7 +16,8 @@ const toUserInfo = (user) => {
     phone: user.phone || "",
     gender: user.gender || "",
     majorId: user.majorId || "",
-    majorName: user.majorName || "",
+    // /auth/me trả chuyên ngành dạng major: { majorId, name }.
+    majorName: user.majorName || user.major?.name || "",
     skills: user.skills || "",
     photoURL: user.avatarUrl || user.photoURL || "",
     role: user.role,
@@ -32,8 +34,8 @@ export const useAuthStore = create(
 
       /** Đăng nhập rồi tải hồ sơ. Trả về userInfo; ném ApiError khi thất bại. */
       async login(email, password) {
-        const { data } = await authApi.login({ email, password });
-        set({ token: data.accessToken });
+        await authApi.login({ email, password });
+        set({ isAuthenticated: true });
         try {
           return await get().refreshUser();
         } catch (error) {
@@ -45,7 +47,7 @@ export const useAuthStore = create(
       async refreshUser() {
         const { data } = await authApi.getMe();
         const userInfo = toUserInfo(data);
-        set({ userInfo, role: normalizeRole(userInfo.role) || null });
+        set({ isAuthenticated: true, userInfo, role: normalizeRole(userInfo.role) || null });
         return userInfo;
       },
 
@@ -56,11 +58,20 @@ export const useAuthStore = create(
 
       logout() {
         set(SIGNED_OUT);
+        // Báo máy chủ xóa cookie; lỗi mạng không được chặn việc đăng xuất ở giao diện.
+        authApi.logout().catch(() => {});
       },
     }),
     {
       name: "teammy-auth",
-      partialize: ({ token, role, userInfo }) => ({ token, role, userInfo }),
+      version: 1,
+      // Bản cũ lưu accessToken trong localStorage: bỏ khỏi dữ liệu đã lưu.
+      migrate: (persisted) => ({
+        isAuthenticated: !!persisted?.userInfo,
+        role: persisted?.role ?? null,
+        userInfo: persisted?.userInfo ?? null,
+      }),
+      partialize: ({ isAuthenticated, role, userInfo }) => ({ isAuthenticated, role, userInfo }),
     },
   ),
 );

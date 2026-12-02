@@ -1,439 +1,242 @@
-import React, { useState, useCallback } from "react";
-import {
-  Table,
-  Button,
-  Space,
-  Card,
-  notification,
-  Tag,
-  Form,
-  Input,
-  Select,
-  Tooltip,
-} from "antd";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import SemesterDetailModal from "@/features/semesters/components/SemesterDetailModal";
-import SemesterFormModal from "@/features/semesters/components/SemesterFormModal";
-import SemesterPolicyModal from "@/features/semesters/components/SemesterPolicyModal";
+﻿import { CalendarDays, Eye, Pencil, Plus, Settings2 } from "lucide-react";
 import dayjs from "dayjs";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { PlusIcon, SquarePenIcon, EyeIcon, SettingsIcon, SearchIcon } from "lucide-react";
-import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { ALL_SEASONS, SEASONS, useManageSemesters } from "@/features/semesters/hooks/useManageSemesters";
+import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
+import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
-const { Option } = Select;
+// Quản lý học kỳ (admin): danh sách, thêm/sửa, xem chi tiết và chỉnh chính sách tự chọn nhóm/đề tài. Logic: useManageSemesters.
 
-const ManageSemestersPage = () => {
-  const { t } = useTranslation();
-  const {
-    semesters,
-    isLoading: loading,
-    refetch: fetchSemesters,
-  } = useSemesters({
-    onError: () =>
-      notification.error({
-        message: t("error") || "Error",
-        description: t("failedToFetchSemesters") || "Failed to fetch semesters",
-      }),
-  });
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [selectedSemester, setSelectedSemester] = useState(null);
-  const [modalMode, setModalMode] = useState("create");
-  const [form] = Form.useForm();
-  const [policyForm] = Form.useForm();
-  const [filters, setFilters] = useState({
-    search: "",
-    season: "All Seasons",
-  });
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [savingSemester, setSavingSemester] = useState(false);
-  const [savingPolicy, setSavingPolicy] = useState(false);
-  const handleCreate = () => {
-    setModalMode("create");
-    setSelectedSemester(null);
-    form.resetFields();
-    setIsModalOpen(true);
-  };
+const SEASON_TONE = { Fall: "amber", Spring: "emerald", Summer: "rose" };
+const SEASON_LABEL = { Fall: "Fall (Thu)", Spring: "Spring (Xuân)", Summer: "Summer (Hè)" };
 
-  const handleEdit = (record) => {
-    setModalMode("edit");
-    setSelectedSemester(record);
-    form.setFieldsValue({
-      season: record.season,
-      year: record.year,
-      startDate: record.startDate ? dayjs(record.startDate) : null,
-      endDate: record.endDate ? dayjs(record.endDate) : null,
-    });
-    setIsModalOpen(true);
-  };
+const PHASES = {
+  1: "Chưa tới giai đoạn chọn nhóm",
+  2: "Tự chọn nhóm",
+  3: "Gợi ý nhóm",
+  4: "Tự chọn đề tài",
+  5: "Gợi ý đề tài",
+  6: "Đang thực hiện",
+};
+const phaseLabel = (phase) => PHASES[phase] || (typeof phase === "string" ? phase.replace(/([a-z])([A-Z])/g, "$1 $2") : "—");
 
-  const handleView = async (record) => {
-    setIsDetailModalOpen(true);
-    setDetailLoading(true);
-    try {
-      const res = await semesterApi.getById(record.semesterId);
-      setSelectedSemester(res?.data ?? record);
-    } catch {
-      setSelectedSemester(record);
-    } finally {
-      setDetailLoading(false);
-    }
-  };
+const fmt = (value) => (value && dayjs(value).isValid() ? dayjs(value).format("DD/MM/YYYY") : "—");
 
-  const handleCloseDetail = useCallback(() => {
-    setIsDetailModalOpen(false);
-    setSelectedSemester(null);
-  }, []);
+const POLICY_FIELDS = [
+  { key: "teamSelfSelectStart", label: "Bắt đầu tự chọn nhóm", group: "Lập nhóm" },
+  { key: "teamSelfSelectEnd", label: "Kết thúc tự chọn nhóm", group: "Lập nhóm" },
+  { key: "teamSuggestStart", label: "Bắt đầu gợi ý nhóm", group: "Lập nhóm" },
+  { key: "topicSelfSelectStart", label: "Bắt đầu tự chọn đề tài", group: "Chọn đề tài" },
+  { key: "topicSelfSelectEnd", label: "Kết thúc tự chọn đề tài", group: "Chọn đề tài" },
+  { key: "topicSuggestStart", label: "Bắt đầu gợi ý đề tài", group: "Chọn đề tài" },
+];
 
-  const handleManagePolicy = async (record) => {
-    setSelectedSemester(record);
-    try {
-      const response = await semesterApi.getById(record.semesterId);
-      const data = response?.data || record;
-      setSelectedSemester(data);
-      const policy = data.policy || {};
-      policyForm.setFieldsValue({
-        teamSelfSelectStart: policy.teamSelfSelectStart
-          ? dayjs(policy.teamSelfSelectStart)
-          : null,
-        teamSelfSelectEnd: policy.teamSelfSelectEnd
-          ? dayjs(policy.teamSelfSelectEnd)
-          : null,
-        teamSuggestStart: policy.teamSuggestStart
-          ? dayjs(policy.teamSuggestStart)
-          : null,
-        topicSelfSelectStart: policy.topicSelfSelectStart
-          ? dayjs(policy.topicSelfSelectStart)
-          : null,
-        topicSelfSelectEnd: policy.topicSelfSelectEnd
-          ? dayjs(policy.topicSelfSelectEnd)
-          : null,
-        topicSuggestStart: policy.topicSuggestStart
-          ? dayjs(policy.topicSuggestStart)
-          : null,
-        desiredGroupSizeMin: policy.desiredGroupSizeMin,
-        desiredGroupSizeMax: policy.desiredGroupSizeMax,
-      });
-
-      setIsPolicyModalOpen(true);
-    } catch {
-      notification.error({
-        message: t("error") || "Error",
-        description: t("failedToFetchPolicy") || "Failed to fetch policy",
-      });
-    }
-  };
-
-  const handleSubmit = async () => {
-    let values;
-    try {
-      values = await form.validateFields();
-    } catch (validationError) {
-      if (validationError?.errorFields) return;
-      throw validationError;
-    }
-    const season = values.season;
-    const year = values.year;
-
-    const isDuplicate = semesters.some((s) => {
-      const sameSeason =
-        (s.season || "").toLowerCase() === (season || "").toLowerCase();
-      const sameYear = Number(s.year) === Number(year);
-
-      const notSelf =
-        modalMode !== "edit" || s.semesterId !== selectedSemester?.semesterId;
-
-      return sameSeason && sameYear && notSelf;
-    });
-
-    if (isDuplicate) {
-      notification.error({
-        message: "Duplicate semester",
-        description: `Semester ${season} ${year} already exists.`,
-      });
-      return;
-    }
-    setSavingSemester(true);
-    try {
-      const payload = {
-        season: values.season,
-        year: values.year,
-        startDate: values.startDate
-          ? values.startDate.format("YYYY-MM-DD")
-          : null,
-        endDate: values.endDate ? values.endDate.format("YYYY-MM-DD") : null,
-      };
-
-      if (modalMode === "create") {
-        await semesterApi.create(payload);
-        notification.success({
-          message: t("success") || "Success",
-          description: t("semesterCreated") || "Semester created successfully",
-        });
-      } else if (modalMode === "edit") {
-        await semesterApi.update(selectedSemester.semesterId, payload);
-        notification.success({
-          message: t("success") || "Success",
-          description: t("semesterUpdated") || "Semester updated successfully",
-        });
+function SemesterFormModal({ p }) {
+  const { form } = p;
+  const editing = p.modalMode === "edit";
+  return (
+    <Modal
+      open={p.isModalOpen}
+      onClose={p.closeModal}
+      title={editing ? "Sửa học kỳ" : "Thêm học kỳ"}
+      size="max-w-md"
+      footer={
+        <>
+          <button type="button" onClick={p.closeModal} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={p.submitSemester} disabled={p.savingSemester} className={BUTTON_PRIMARY}>
+            {p.savingSemester ? "Đang lưu..." : "Lưu"}
+          </button>
+        </>
       }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Mùa" error={form.errors.season}>
+          <select className={FIELD_CLASS} value={form.values.season ?? ""} onChange={(e) => form.setFieldValue("season", e.target.value || undefined)}>
+            <option value="">Chọn mùa</option>
+            {SEASONS.map((s) => (
+              <option key={s} value={s}>
+                {SEASON_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Năm" error={form.errors.year}>
+          <input className={FIELD_CLASS} inputMode="numeric" placeholder="2026" {...form.bind("year")} />
+        </Field>
+        <Field label="Ngày bắt đầu" error={form.errors.startDate}>
+          <input type="date" className={FIELD_CLASS} {...form.bind("startDate")} />
+        </Field>
+        <Field label="Ngày kết thúc" error={form.errors.endDate}>
+          <input type="date" className={FIELD_CLASS} {...form.bind("endDate")} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
 
-      setIsModalOpen(false);
-      fetchSemesters();
-      form.resetFields();
-    } catch {
-      notification.error({
-        message: t("error") || "Error",
-        description: t("failedToSaveSemester") || "Failed to save semester",
-      });
-    } finally {
-      setSavingSemester(false);
-    }
-  };
+function PolicyModal({ p }) {
+  const { policyForm: f } = p;
+  const groups = [...new Set(POLICY_FIELDS.map((x) => x.group))];
+  return (
+    <Modal
+      open={p.isPolicyModalOpen}
+      onClose={p.closePolicy}
+      title={`Chính sách học kỳ${p.selectedSemester ? `: ${p.selectedSemester.season} ${p.selectedSemester.year}` : ""}`}
+      size="max-w-2xl"
+      footer={
+        <>
+          <button type="button" onClick={p.closePolicy} className={BUTTON_SECONDARY}>
+            Hủy
+          </button>
+          <button type="button" onClick={p.submitPolicy} disabled={p.savingPolicy} className={BUTTON_PRIMARY}>
+            {p.savingPolicy ? "Đang lưu..." : "Lưu chính sách"}
+          </button>
+        </>
+      }
+    >
+      <p className="mb-4 text-sm text-ink-faint dark:text-ink-faint">Các mốc thời gian phải trước ngày bắt đầu học kỳ ({fmt(p.selectedSemester?.startDate)}).</p>
+      <div className="space-y-6">
+        {groups.map((group) => (
+          <fieldset key={group}>
+            <legend className="mb-3 text-xs font-extrabold uppercase tracking-wider text-brand-700 dark:text-brand-300">{group}</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {POLICY_FIELDS.filter((x) => x.group === group).map((x) => (
+                <Field key={x.key} label={x.label} error={f.errors[x.key]}>
+                  <input type="date" className={FIELD_CLASS} {...f.bind(x.key)} />
+                </Field>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        <fieldset>
+          <legend className="mb-3 text-xs font-extrabold uppercase tracking-wider text-brand-700 dark:text-brand-300">Quy mô nhóm mong muốn</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tối thiểu" error={f.errors.desiredGroupSizeMin}>
+              <input className={FIELD_CLASS} inputMode="numeric" {...f.bind("desiredGroupSizeMin")} />
+            </Field>
+            <Field label="Tối đa" error={f.errors.desiredGroupSizeMax}>
+              <input className={FIELD_CLASS} inputMode="numeric" {...f.bind("desiredGroupSizeMax")} />
+            </Field>
+          </div>
+        </fieldset>
+      </div>
+    </Modal>
+  );
+}
 
-  const handlePolicySubmit = async () => {
-    let values;
-    try {
-      values = await policyForm.validateFields();
-    } catch (validationError) {
-      if (validationError?.errorFields) return;
-      throw validationError;
-    }
-    setSavingPolicy(true);
-    try {
-      const payload = {
-        teamSelfSelectStart: values.teamSelfSelectStart
-          ? values.teamSelfSelectStart.format("YYYY-MM-DD")
-          : null,
-        teamSelfSelectEnd: values.teamSelfSelectEnd
-          ? values.teamSelfSelectEnd.format("YYYY-MM-DD")
-          : null,
-        teamSuggestStart: values.teamSuggestStart
-          ? values.teamSuggestStart.format("YYYY-MM-DD")
-          : null,
-        topicSelfSelectStart: values.topicSelfSelectStart
-          ? values.topicSelfSelectStart.format("YYYY-MM-DD")
-          : null,
-        topicSelfSelectEnd: values.topicSelfSelectEnd
-          ? values.topicSelfSelectEnd.format("YYYY-MM-DD")
-          : null,
-        topicSuggestStart: values.topicSuggestStart
-          ? values.topicSuggestStart.format("YYYY-MM-DD")
-          : null,
-        desiredGroupSizeMin: values.desiredGroupSizeMin,
-        desiredGroupSizeMax: values.desiredGroupSizeMax,
-      };
+function DetailModal({ p }) {
+  const s = p.selectedSemester;
+  const policy = s?.policy;
+  return (
+    <Modal open={p.isDetailModalOpen} onClose={p.closeDetail} title="Chi tiết học kỳ" size="max-w-lg">
+      {p.detailLoading && <p className="mb-3 text-sm text-ink-faint">Đang tải...</p>}
+      {s && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-xl font-bold text-ink">
+              {s.season} {s.year}
+            </h3>
+            <Badge tone={s.isActive ? "emerald" : "slate"}>{s.isActive ? "Đang hoạt động" : "Không hoạt động"}</Badge>
+            <Badge tone="blue">{phaseLabel(s.phase)}</Badge>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-xl bg-sunken p-3">
+              <dt className="text-xs font-bold uppercase text-ink-faint">Bắt đầu</dt>
+              <dd className="mt-1 font-semibold text-ink">{fmt(s.startDate)}</dd>
+            </div>
+            <div className="rounded-xl bg-sunken p-3">
+              <dt className="text-xs font-bold uppercase text-ink-faint">Kết thúc</dt>
+              <dd className="mt-1 font-semibold text-ink">{fmt(s.endDate)}</dd>
+            </div>
+          </dl>
+          {policy ? (
+            <ul className="divide-y divide-line rounded-xl border border-line text-sm dark:divide-line">
+              {POLICY_FIELDS.map((x) => (
+                <li key={x.key} className="flex justify-between px-4 py-2.5">
+                  <span className="text-ink-faint dark:text-ink-faint">{x.label}</span>
+                  <span className="font-semibold text-ink">{fmt(policy[x.key])}</span>
+                </li>
+              ))}
+              <li className="flex justify-between px-4 py-2.5">
+                <span className="text-ink-faint dark:text-ink-faint">Quy mô nhóm</span>
+                <span className="font-semibold text-ink">
+                  {policy.desiredGroupSizeMin} - {policy.desiredGroupSizeMax} người
+                </span>
+              </li>
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-faint">Học kỳ chưa có chính sách.</p>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
 
-      await semesterApi.updatePolicy(selectedSemester.semesterId, payload);
-
-      notification.success({
-        message: t("success") || "Success",
-        description: t("policyUpdated") || "Policy updated successfully",
-      });
-      setIsPolicyModalOpen(false);
-      policyForm.resetFields();
-      fetchSemesters();
-      // eslint-disable-next-line no-useless-catch
-    } catch (error) {
-      throw error;
-    } finally {
-      setSavingPolicy(false);
-    }
-  };
+export default function ManageSemestersPage() {
+  const p = useManageSemesters();
 
   const columns = [
     {
-      title: t("season") || "Season",
-      dataIndex: "season",
-      key: "season",
-      render: (season) => (
-        <span className="font-medium text-gray-800">{season}</span>
-      ),
-    },
-    {
-      title: t("year") || "Year",
-      dataIndex: "year",
-      key: "year",
-      render: (year) => <Tag color="blue">{year}</Tag>,
-    },
-    {
-      title: t("startDate") || "Start Date",
-      dataIndex: "startDate",
-      key: "startDate",
-      render: (date) => (
-        <span className="text-gray-500">
-          {date ? dayjs(date).format("DD/MM/YYYY") : "-"}
+      key: "name",
+      header: "Học kỳ",
+      render: (s) => (
+        <span className="flex items-center gap-3 font-semibold text-ink">
+          <span className={`icon-tile h-9 w-9 ${s.isActive ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-sunken text-ink-soft dark:text-ink-faint"}`}>
+            <CalendarDays size={17} />
+          </span>
+          {s.season} {s.year}
         </span>
       ),
     },
+    { key: "season", header: "Mùa", render: (s) => <Badge tone={SEASON_TONE[s.season] || "slate"}>{s.season}</Badge> },
+    { key: "range", header: "Thời gian", render: (s) => `${fmt(s.startDate)} → ${fmt(s.endDate)}` },
+    { key: "status", header: "Trạng thái", render: (s) => <Badge tone={s.isActive ? "emerald" : "slate"}>{s.isActive ? "Đang hoạt động" : "Không hoạt động"}</Badge> },
     {
-      title: t("endDate") || "End Date",
-      dataIndex: "endDate",
-      key: "endDate",
-      render: (date) => (
-        <span className="text-gray-500">
-          {date ? dayjs(date).format("DD/MM/YYYY") : "-"}
-        </span>
-      ),
-    },
-    {
-      title: t("actions") || "Actions",
       key: "actions",
-      render: (_, record) => (
-        <Space>
-          <Tooltip title={t("viewDetails") || "View Details"}>
-            <Button
-              icon={<EyeIcon size="1em" />}
-              shape="circle"
-              onClick={() => handleView(record)}
-            />
-          </Tooltip>
-          <Tooltip title={t("edit") || "Edit"}>
-            <Button
-              icon={<SquarePenIcon size="1em" />}
-              shape="circle"
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
-          <Tooltip title={t("managePolicy") || "Manage Policy"}>
-            <Button
-              icon={<SettingsIcon size="1em" />}
-              shape="circle"
-              onClick={() => handleManagePolicy(record)}
-            />
-          </Tooltip>
-        </Space>
+      header: "",
+      className: "w-36 text-right",
+      render: (s) => (
+        <span className="flex justify-end gap-1">
+          <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(s)} />
+          <RowAction icon={<Settings2 size={16} />} label="Chính sách" tone="blue" onClick={() => p.openPolicy(s)} />
+          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(s)} />
+        </span>
       ),
     },
   ];
 
-  const filteredSemesters = semesters.filter((semester) => {
-    const seasonMatch =
-      filters.season === "All Seasons" || semester.season === filters.season;
-    const searchText = filters.search.toLowerCase();
-    const searchMatch =
-      semester.season?.toLowerCase().includes(searchText) ||
-      semester.year?.toString().includes(searchText);
-
-    return seasonMatch && searchMatch;
-  });
-
-  const disableStartDate = (current) => {
-    if (!current) return false;
-    const year = form.getFieldValue("year");
-    if (year && current.year() !== year) return true;
-    return current.isBefore(dayjs(), "day");
-  };
-
-  const disableEndDate = (current) => {
-    if (!current) return false;
-    const year = form.getFieldValue("year");
-    if (year && current.year() !== year) return true;
-
-    const startDate = form.getFieldValue("startDate");
-    if (startDate) return current.isBefore(startDate, "day");
-    return current.isBefore(dayjs(), "day");
-  };
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-            {t("semesterManagement") || "Semester Management"}
-          </h1>
-        </div>
-        <Space className="flex-wrap">
-          <Button
-            icon={<PlusIcon size="1em" />}
-            onClick={handleCreate}
-            className="!bg-[#FF7A00] !text-white !border-none !rounded-md !px-6 !py-5 hover:!opacity-90"
-          >
-            <span className="hidden sm:inline">
-              {t("createSemester") || "Create Semester"}
-            </span>
-          </Button>
-        </Space>
-      </div>
+    <AdminPage
+      tone="emerald"
+      icon={<CalendarDays size={22} />}
+      title="Quản lý học kỳ"
+      description="Học kỳ và các mốc thời gian lập nhóm, chọn đề tài."
+      actions={
+        <button type="button" onClick={p.openCreate} className="btn-primary px-4 py-2 text-sm">
+          <Plus size={16} /> Thêm học kỳ
+        </button>
+      }
+    >
+      <Toolbar>
+        <SearchInput value={p.filters.search} onChange={p.setSearch} placeholder="Tìm học kỳ..." />
+        <SelectFilter
+          value={p.filters.season === ALL_SEASONS ? "" : p.filters.season}
+          onChange={(v) => p.setSeasonFilter(v || ALL_SEASONS)}
+          options={SEASONS.map((s) => ({ value: s, label: SEASON_LABEL[s] }))}
+          placeholder="Mọi mùa"
+        />
+      </Toolbar>
 
-      <div className="flex flex-col gap-6">
-        <Card
-          className="shadow-sm border-gray-100"
-          styles={{ body: { padding: "20px 24px" } }}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input
-              prefix={<SearchIcon size="1em" className="text-gray-400" />}
-              placeholder="Search by season or year..."
-              value={filters.search}
-              onChange={(e) =>
-                setFilters({ ...filters, search: e.target.value })
-              }
-            />
-            <Select
-              value={filters.season}
-              onChange={(v) => setFilters({ ...filters, season: v })}
-              className="w-full"
-            >
-              <Option value="All Seasons">
-                {t("allSeasons") || "All Seasons"}
-              </Option>
-              <Option value="Fall">Fall</Option>
-              <Option value="Spring">Spring</Option>
-              <Option value="Summer">Summer</Option>
-            </Select>
-          </div>
+      <Panel tone="emerald" padded={false}>
+        <DataTable columns={columns} rows={p.semesters} rowKey="semesterId" loading={p.loading} onRowClick={p.openDetail} empty={<EmptyBlock icon={<CalendarDays size={22} />} title="Chưa có học kỳ" />} />
+      </Panel>
 
-          <Table
-            columns={columns}
-            dataSource={filteredSemesters}
-            rowKey="semesterId"
-            loading={loading}
-            pagination={{ pageSize: 5 }}
-            bordered
-            scroll={{ x: "max-content" }}
-            className="rounded-lg mt-5"
-          />
-        </Card>
-      </div>
-
-      <SemesterFormModal
-        open={isModalOpen}
-        mode={modalMode}
-        form={form}
-        onSubmit={handleSubmit}
-        okLoading={savingSemester}
-        onCancel={() => {
-          setIsModalOpen(false);
-          form.resetFields();
-        }}
-        disableStartDate={disableStartDate}
-        disableEndDate={disableEndDate}
-        existingSemesters={semesters}
-        currentSemesterId={selectedSemester?.semesterId}
-      />
-
-      <SemesterPolicyModal
-        open={isPolicyModalOpen}
-        form={policyForm}
-        onSubmit={handlePolicySubmit}
-        okLoading={savingPolicy}
-        semester={selectedSemester}
-        onCancel={() => {
-          setIsPolicyModalOpen(false);
-          policyForm.resetFields();
-        }}
-      />
-
-      <SemesterDetailModal
-        open={isDetailModalOpen}
-        semester={selectedSemester}
-        loading={detailLoading}
-        onClose={handleCloseDetail}
-      />
-    </div>
+      <SemesterFormModal p={p} />
+      <PolicyModal p={p} />
+      <DetailModal p={p} />
+    </AdminPage>
   );
-};
-
-export default ManageSemestersPage;
+}

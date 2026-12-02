@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+﻿import { useEffect, useMemo, useState, useRef } from "react";
 import {
   filterColumns,
   findColumnOfTask,
   moveTaskAcrossColumns,
 } from "@/features/workspace/utils/kanbanUtils";
-import { notification } from "antd";
-import { useTranslation } from "@/shared/hooks/useTranslation";
+import { notify } from "@/shared/feedback/feedbackStore";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { boardApi } from "@/features/workspace/api/boardApi";
 import { toList } from "@/shared/utils/collection";
@@ -250,7 +249,6 @@ const commentsMetaEqual = (a = [], b = []) => {
 
 export function useKanbanBoard(groupId, options = {}) {
   const { skipApiCalls = false, groupStatus } = options;
-  const { t } = useTranslation();
   const [columns, setColumns] = useState({});
   const [columnMeta, setColumnMeta] = useState({});
   const [groupMembers, setGroupMembers] = useState([]);
@@ -591,10 +589,7 @@ export function useKanbanBoard(groupId, options = {}) {
       await boardApi.createColumn(groupId, payload);
       fetchBoard({ showLoading: false });
     } catch (error) {
-      notification.error({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(error, t("pleaseTryAgain") || "Please try again."),
-      });
+      notify.error("Hành động thất bại", getErrorMessage(error, "Vui lòng thử lại."));
     }
   };
 
@@ -602,16 +597,10 @@ export function useKanbanBoard(groupId, options = {}) {
     if (!groupId || !columnId || isGroupClosed()) return;
     try {
       await boardApi.removeColumn(groupId, columnId);
-      notification.success({
-        message: t("columnDeletedSuccess") || "Column deleted successfully",
-        duration: 2,
-      });
+      notify.success("Xóa cột thành công", undefined, { duration: 2000 });
       fetchBoard({ showLoading: false });
     } catch (error) {
-      notification.error({
-        message: t("actionFailed") || "Action failed",
-        description: getErrorMessage(error, t("pleaseTryAgain") || "Please try again."),
-      });
+      notify.error("Hành động thất bại", getErrorMessage(error, "Vui lòng thử lại."));
     }
   };
 
@@ -960,10 +949,7 @@ export function useKanbanBoard(groupId, options = {}) {
     });
     try {
       await boardApi.removeTask(groupId, taskId);
-      notification.success({
-        message: t("taskDeletedSuccess") || "Task deleted successfully",
-        duration: 2,
-      });
+      notify.success("Xóa nhiệm vụ thành công", undefined, { duration: 2000 });
     } catch (error) {
       notifyError(error);
 

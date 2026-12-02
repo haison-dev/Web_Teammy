@@ -1,300 +1,65 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Card, Spin, notification, Tag, Select } from "antd";
-import {
-  BarChart,
-  Bar,
-  Tooltip,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { userApi } from "@/features/users/api/userApi";
-import { dashboardApi } from "@/features/dashboard/api/dashboardApi";
-import { UserIcon, UsersIcon, FolderKanbanIcon, UserPlusIcon, ClockIcon } from "lucide-react";
-import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
-const { Option } = Select;
+﻿import { Activity, BookOpen, FileText, GraduationCap, LayoutDashboard, Users, UsersRound, UserCheck } from "lucide-react";
+import { useAdminDashboard } from "@/features/dashboard/hooks/useAdminDashboard";
+import { AdminPage, EmptyBlock, Panel, ProgressBar, SelectFilter, StatCard } from "@/shared/components/admin/AdminUi";
 
-const AdminDashboardPage = () => {
-  const { t } = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [dashboardData, setDashboardData] = useState(null);
-  const [majorsData, setMajorsData] = useState([]);
-  const { semesters: semesterList, selectedSemesterId, setSelectedSemesterId } =
-    useSemesterSelection({
-      onError: () =>
-        notification.error({
-          message: t("error") || "Error",
-          description: t("failedToFetchSemesters") || "Failed to fetch semesters",
-        }),
-    });
+// Dashboard quản trị viên theo học kỳ: các chỉ số tổng và số liệu theo chuyên ngành. Logic: useAdminDashboard.
 
-  useEffect(() => {
-     
-  }, []);
+const CARD_STYLES = {
+  totalUsers: { icon: <Users size={20} />, tone: "blue" },
+  activeUsers7d: { icon: <Activity size={20} />, tone: "emerald" },
+  totalGroups: { icon: <UsersRound size={20} />, tone: "violet" },
+  groupsWithMentor: { icon: <UserCheck size={20} />, tone: "amber" },
+  totalTopics: { icon: <BookOpen size={20} />, tone: "blue" },
+  openTopics: { icon: <BookOpen size={20} />, tone: "emerald" },
+  totalPosts: { icon: <FileText size={20} />, tone: "rose" },
+};
 
-  useEffect(() => {
-    if (!selectedSemesterId) return;
-    fetchDashboardData(selectedSemesterId);
-    fetchMajorsData(selectedSemesterId);
-     
-  }, [selectedSemesterId]);
-
-  const fetchDashboardData = async (semesterId) => {
-    try {
-      setLoading(true);
-      const response = await dashboardApi.getAdminStats({
-        semesterId,
-      });
-      if (response?.data) setDashboardData(response.data);
-    } catch {
-      notification.error({
-        message: t("error") || "Error",
-        description: "Failed to load dashboard statistics",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchMajorsData = async (semesterId) => {
-    try {
-      const response = await userApi.getMajorStats(
-        { semesterId });
-      const stats = Array.isArray(response?.data) ? response.data : [];
-
-      const chartData = stats
-        .map((major) => ({
-          name: major.majorName || "Unknown",
-          studentCount: major.studentCount ?? 0,
-          studentsWithoutGroup: major.studentsWithoutGroup ?? 0,
-          groupCount: major.groupCount ?? 0,
-        }))
-        .filter(
-          (x) =>
-            x.studentCount > 0 || x.studentsWithoutGroup > 0 || x.groupCount > 0
-        )
-        .sort((a, b) => b.studentCount - a.studentCount);
-
-      setMajorsData(chartData);
-    } catch {
-      setMajorsData([]);
-    }
-  };
-
-  const cardThemes = useMemo(
-    () => [
-      { ring: "ring-blue-200/60", grad: "from-blue-500 to-indigo-500" },
-      { ring: "ring-emerald-200/60", grad: "from-emerald-500 to-teal-500" },
-      { ring: "ring-orange-200/60", grad: "from-orange-500 to-rose-500" },
-      { ring: "ring-violet-200/60", grad: "from-violet-500 to-fuchsia-500" },
-      { ring: "ring-cyan-200/60", grad: "from-cyan-500 to-sky-500" },
-      { ring: "ring-amber-200/60", grad: "from-amber-500 to-orange-500" },
-      { ring: "ring-slate-200/60", grad: "from-slate-600 to-slate-800" },
-      { ring: "ring-lime-200/60", grad: "from-lime-500 to-emerald-500" },
-      { ring: "ring-pink-200/60", grad: "from-pink-500 to-rose-500" },
-    ],
-    []
+function SemesterSelect({ p }) {
+  return (
+    <SelectFilter
+      value={p.selectedSemesterId ?? ""}
+      onChange={p.setSelectedSemesterId}
+      options={p.semesters.map((s) => ({ value: s.semesterId, label: `${s.season} ${s.year}${s.isActive ? " (đang hoạt động)" : ""}` }))}
+      label="Học kỳ"
+      className="w-56"
+    />
   );
+}
 
-  const cards = [
-    {
-      title: t("totalUsers") || "Total Users",
-      value: dashboardData?.totalUsers || 0,
-      icon: <UserIcon size="1em" />,
-    },
-    {
-      title: t("activeUsers7d") || "Active Users (7d)",
-      value: dashboardData?.activeUsers || 0,
-      icon: <UserPlusIcon size="1em" />,
-    },
-    {
-      title: t("totalGroups") || "Total Groups",
-      value: dashboardData?.totalGroups || 0,
-      icon: <UsersIcon size="1em" />,
-    },
-    {
-      title: t("groupsWithMentor") || "Groups with Mentor",
-      value: dashboardData?.recruitingGroups || 0,
-      icon: <UsersIcon size="1em" />,
-    },
-    {
-      title: t("totalTopics") || "Total Topics",
-      value: dashboardData?.totalTopics || 0,
-      icon: <FolderKanbanIcon size="1em" />,
-    },
-    {
-      title: t("openTopics") || "Open Topics",
-      value: dashboardData?.openTopics || 0,
-      icon: <ClockIcon size="1em" />,
-    },
-    {
-      title: t("totalPosts") || "Total Posts",
-      value: dashboardData?.totalPosts || 0,
-      icon: <FolderKanbanIcon size="1em" />,
-    },
-    {
-      title: t("groupPosts") || "Group Posts",
-      value: dashboardData?.groupPosts || 0,
-      icon: <UsersIcon size="1em" />,
-    },
-    {
-      title: t("profilePosts") || "Profile Posts",
-      value: dashboardData?.profilePosts || 0,
-      icon: <UserIcon size="1em" />,
-    },
-  ];
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-96">
-        <Spin size="large" />
-      </div>
-    );
-  }
+export default function AdminDashboardPage() {
+  const p = useAdminDashboard();
+  const maxStudents = Math.max(1, ...p.majorsData.map((m) => m.studentCount));
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-            {t("dashboard") || "Dashboard"}
-          </h1>
-        </div>
-        <Select
-          value={selectedSemesterId}
-          onChange={(value) => setSelectedSemesterId(value)}
-          className="w-60"
-          placeholder={t("selectSemester") || "Select semester"}
-        >
-          {semesterList.map((s) => (
-            <Option key={s.semesterId} value={s.semesterId}>
-              {`${s.season || ""} ${s.year || ""}`.trim()}
-            </Option>
-          ))}
-        </Select>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {cards.map((card, i) => {
-          const theme = cardThemes[i % cardThemes.length];
-
-          return (
-            <Card
-              key={i}
-              className={`relative overflow-hidden rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all`}
-              styles={{ body: { padding: 18 } }}
-            >
-              <div
-                className={`pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full opacity-20 blur-2xl bg-gradient-to-br ${theme.grad}`}
-              />
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-slate-500 text-sm">{card.title}</p>
-                  <p className="text-3xl font-extrabold text-slate-800 mt-1">
-                    {typeof card.value === "number"
-                      ? card.value.toLocaleString()
-                      : card.value}
-                  </p>
-                </div>
-
-                <div
-                  className={`h-11 w-11 rounded-2xl grid place-items-center text-white shadow-sm bg-gradient-to-br ${theme.grad} ring-4 ${theme.ring}`}
-                >
-                  <span className="text-xl">{card.icon}</span>
-                </div>
-              </div>
-
-              <div className="mt-4 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className={`h-full w-2/3 bg-gradient-to-r ${theme.grad}`}
-                />
-              </div>
-            </Card>
-          );
+    <AdminPage tone="blue" icon={<LayoutDashboard size={22} />} title="Bảng điều khiển" description="Tổng quan hệ thống theo học kỳ." actions={<SemesterSelect p={p} />}>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {p.cards.map((c) => {
+          const s = CARD_STYLES[c.key] || { icon: <Activity size={20} />, tone: "slate" };
+          return <StatCard key={c.key} icon={s.icon} tone={s.tone} label={c.title} value={p.loading ? "…" : c.value} />;
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <Card
-          title={
-            <div className="flex items-center gap-2">
-              <span className="font-bold">
-                {t("majorsDistribution") || "Majors Distribution"}
-              </span>
-              <span className="text-xs text-slate-500">
-                •{" "}
-                {t("studentDistributionMajors") ||
-                  "Student & group statistics across majors"}
-              </span>
-            </div>
-          }
-          className="rounded-2xl border border-slate-100 shadow-sm"
-          styles={{
-            header: { borderBottom: "1px solid #f1f5f9" },
-            body: { padding: 16 },
-          }}
-        >
-          {majorsData.length > 0 ? (
-            <div className="rounded-2xl bg-gradient-to-br from-slate-50 via-white to-orange-50 p-3">
-              <ResponsiveContainer width="100%" height={480}>
-                <BarChart
-                  data={majorsData}
-                  layout="vertical"
-                  margin={{ top: 10, right: 24, left: 24, bottom: 10 }}
-                  barCategoryGap={14}
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" allowDecimals={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={190}
-                    tick={{ fontSize: 12 }}
-                  />
-                  <Tooltip
-                    formatter={(value, name) => [value, name]}
-                    labelFormatter={(label) =>
-                      `${t("major") || "Major"}: ${label}`
-                    }
-                  />
-                  <Legend verticalAlign="top" height={36} />
-
-                  <Bar
-                    dataKey="studentCount"
-                    name={t("students") || "Students"}
-                    fill="#3B82F6"
-                    radius={[8, 8, 8, 8]}
-                    barSize={14}
-                  />
-                  <Bar
-                    dataKey="studentsWithoutGroup"
-                    name={t("studentsWithoutGroup") || "Students without group"}
-                    fill="#F97316"
-                    radius={[8, 8, 8, 8]}
-                    barSize={14}
-                  />
-                  <Bar
-                    dataKey="groupCount"
-                    name={t("groups") || "Groups"}
-                    fill="#22C55E"
-                    radius={[8, 8, 8, 8]}
-                    barSize={14}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="flex justify-center items-center h-[420px] text-slate-400">
-              {t("noData") || "No data available"}
-            </div>
-          )}
-        </Card>
-      </div>
-    </div>
+      <Panel tone="emerald" title="Sinh viên theo chuyên ngành" icon={<GraduationCap size={16} />} padded={false}>
+        {p.majorsData.length === 0 ? (
+          <EmptyBlock icon={<GraduationCap size={22} />} title="Chưa có số liệu chuyên ngành" />
+        ) : (
+          <ul className="divide-y divide-line dark:divide-line">
+            {p.majorsData.map((m) => (
+              <li key={m.name} className="px-5 py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-semibold text-ink">{m.name}</p>
+                  <p className="text-sm text-ink-faint dark:text-ink-faint">
+                    <b className="text-ink">{m.studentCount}</b> sinh viên · <b className="text-amber-700 dark:text-amber-400">{m.studentsWithoutGroup}</b> chưa có nhóm · <b className="text-violet-700 dark:text-violet-400">{m.groupCount}</b> nhóm
+                  </p>
+                </div>
+                <div className="mt-2">
+                  <ProgressBar value={(m.studentCount / maxStudents) * 100} tone="emerald" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </AdminPage>
   );
-};
-
-export default AdminDashboardPage;
+}

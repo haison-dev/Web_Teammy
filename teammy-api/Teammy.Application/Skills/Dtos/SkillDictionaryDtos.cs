@@ -1,4 +1,4 @@
-namespace Teammy.Application.Skills.Dtos;
+﻿namespace Teammy.Application.Skills.Dtos;
 
 public sealed record SkillDictionaryDto(
     string Token,

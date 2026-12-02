@@ -1,367 +1,119 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Search } from "lucide-react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import TopicCard from "@/features/topics/components/TopicCard";
-import TopicDetailModal from "@/features/topics/components/TopicDetailModal";
-import { majorApi } from "@/features/catalog/api/majorApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { topicApi } from "@/features/topics/api/topicApi";
+﻿import { BookOpen, Download, GraduationCap, UsersRound } from "lucide-react";
+import { useMentorTopics } from "@/features/topics/hooks/useMentorTopics";
+import Modal from "@/shared/components/Modal";
+import { AdminPage, Badge, EmptyBlock, Panel, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 
-const MentorTopicsPage = () => {
-  const { t } = useTranslation();
-  const [topics, setTopics] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [selectedSemesterId, setSelectedSemesterId] = useState("all");
-  const [selectedMajorId, setSelectedMajorId] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [semesterOptions, setSemesterOptions] = useState([]);
-  const [majorOptions, setMajorOptions] = useState([]);
-  const [filtersLoading, setFiltersLoading] = useState(false);
-  const [detailModalState, setDetailModalState] = useState({
-    open: false,
-    topic: null,
-    loading: false,
-  });
+// Đề tài của mentor: lọc theo học kỳ, chuyên ngành, trạng thái; xem chi tiết. Logic: useMentorTopics.
 
-  useEffect(() => {
-    fetchTopics();
-  }, []);
+const STATUS = {
+  open: { label: "Đang mở", tone: "emerald" },
+  closed: { label: "Đã đóng", tone: "rose" },
+  block: { label: "Bị khóa", tone: "amber" },
+};
+const statusOf = (s) => {
+  const n = String(s || "").toLowerCase();
+  return STATUS[n.includes("block") ? "block" : n.includes("close") ? "closed" : "open"];
+};
 
-  const fetchTopics = async () => {
-    try {
-      setLoading(true);
-      const res = await topicApi.listOwnedOpen();
-      const data = Array.isArray(res?.data) ? res.data : [];
-      setTopics(data);
-    } catch {
-      setTopics([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const mappedTopics = useMemo(() => {
-    return (topics || []).map((topic) => ({
-      ...topic,
-      topicId: topic.topicId || topic.id,
-      title: topic.title || topic.topicName || "Untitled",
-      description: topic.description || "",
-      domain: topic.majorName || topic.major?.name || "General",
-      majorId: topic.majorId || topic.major?.id || topic.major?.majorId,
-      majorName: topic.majorName || topic.major?.name || "",
-      semesterId:
-        topic.semesterId ||
-        topic.semester?.id ||
-        topic.semester?.semesterId ||
-        topic.semester?.semester_id ||
-        "",
-      semesterLabel:
-        topic.semesterLabel ||
-        topic.semester?.name ||
-        topic.semester?.semesterName ||
-        topic.semester?.code ||
-        topic.semester?.semesterCode ||
-        "",
-      semester: topic.semester || topic.semesterLabel || topic.semesterName,
-      status: topic.status || "open",
-      tags: [topic.status || "open"],
-      mentor:
-        (topic.mentors &&
-          topic.mentors[0] &&
-          (topic.mentors[0].mentorName || topic.mentors[0].name)) ||
-        topic.createdByName ||
-        "",
-      mentors: topic.mentors || [],
-      createdAt: topic.createdAt,
-      attachedFiles: topic.attachedFiles || [],
-      referenceDocs: topic.referenceDocs || [],
-      registrationFile: topic.registrationFile || null,
-      topicSkills: topic.skills || [],
-      groups: topic.groups || [],
-    }));
-  }, [topics]);
-  const formatSemesterValue = (value) => {
-    if (!value) return "";
-    if (typeof value === "string") return value;
-    if (typeof value === "object") {
-      const season =
-        value.season || value.term || value.name || value.semesterName;
-      const year = value.year || value.academicYear;
-      if (season && year) return `${season} ${year}`;
-      return (
-        season ||
-        year ||
-        value.semesterCode ||
-        value.code ||
-        value.semesterId ||
-        ""
-      );
-    }
-    return String(value);
-  };
-  const formatSemesterLabel = (value) =>
-    formatSemesterValue(value) || t("updating") || "Updating";
-  useEffect(() => {
-    const fetchFilters = async () => {
-      setFiltersLoading(true);
-      try {
-        const [semesterRes, majorRes] = await Promise.all([
-          semesterApi.list(),
-          majorApi.list(),
-        ]);
-        const semesterPayload = semesterRes?.data ?? semesterRes;
-        const semesterList = Array.isArray(semesterPayload?.data)
-          ? semesterPayload.data
-          : Array.isArray(semesterPayload)
-          ? semesterPayload
-          : semesterPayload?.items || [];
-        const majorPayload = majorRes?.data ?? majorRes;
-        const majorList = Array.isArray(majorPayload?.data)
-          ? majorPayload.data
-          : Array.isArray(majorPayload)
-          ? majorPayload
-          : majorPayload?.items || [];
-
-        setSemesterOptions(
-          semesterList
-            .map((item) => ({
-              id: item.id || item.semesterId || item._id,
-              label: formatSemesterLabel(item),
-            }))
-            .filter((item) => item.id && item.label)
-        );
-
-        setMajorOptions(
-          majorList
-            .map((item) => ({
-              id: item.id || item.majorId || item._id,
-              label: item.name || item.title || item.majorName || "",
-            }))
-            .filter((item) => item.id && item.label)
-        );
-      } catch {
-        setSemesterOptions([]);
-        setMajorOptions([]);
-      } finally {
-        setFiltersLoading(false);
-      }
-    };
-
-    fetchFilters();
-  }, [t]);
-  const derivedSemesterOptions = Array.from(
-    new Map(
-      mappedTopics
-        .map((topic) => ({
-          id: topic.semesterId,
-          label: formatSemesterLabel(topic.semesterLabel || topic.semester),
-        }))
-        .filter((item) => item.id)
-        .map((item) => [String(item.id), item])
-    ).values()
-  );
-  const derivedMajorOptions = Array.from(
-    new Map(
-      mappedTopics
-        .map((topic) => ({
-          id: topic.majorId,
-          label: topic.majorName || topic.domain,
-        }))
-        .filter((item) => item.id && item.label)
-        .map((item) => [String(item.id), item])
-    ).values()
-  );
-  const semesterOptionsToShow =
-    semesterOptions.length > 0 ? semesterOptions : derivedSemesterOptions;
-  const majorOptionsToShow =
-    majorOptions.length > 0 ? majorOptions : derivedMajorOptions;
-  const filteredTopics = useMemo(() => {
-    const query = (searchText || "").trim().toLowerCase();
-    const semesterFilter = selectedSemesterId || "all";
-    const majorIdFilter = selectedMajorId || "all";
-    const statusFilter = selectedStatus || "all";
-    return mappedTopics.filter((topic) => {
-      if (semesterFilter !== "all") {
-        if (String(topic.semesterId) !== String(semesterFilter)) return false;
-      }
-      if (majorIdFilter !== "all") {
-        if (String(topic.majorId) !== String(majorIdFilter)) return false;
-      }
-      if (statusFilter !== "all") {
-        const rawStatus = (topic.status || "").toString().trim().toLowerCase();
-        const normalizedStatus = rawStatus.replace(/[\s_-]+/g, "");
-        const statusKey = normalizedStatus.includes("block")
-          ? "block"
-          : normalizedStatus.includes("close")
-          ? "closed"
-          : normalizedStatus.includes("open")
-          ? "open"
-          : normalizedStatus || "open";
-        if (statusKey !== statusFilter) return false;
-      }
-      if (!query) return true;
-      const title = (topic.title || "").toLowerCase();
-      const description = (topic.description || "").toLowerCase();
-      const domain = (topic.domain || "").toLowerCase();
-      const mentor = (topic.mentor || "").toLowerCase();
-      const skills = Array.isArray(topic.topicSkills)
-        ? topic.topicSkills.join(" ").toLowerCase()
-        : "";
-      return (
-        title.includes(query) ||
-        description.includes(query) ||
-        domain.includes(query) ||
-        mentor.includes(query) ||
-        skills.includes(query)
-      );
-    });
-  }, [mappedTopics, searchText, selectedMajorId, selectedSemesterId, selectedStatus]);
-
-  const handleViewTopicDetail = useCallback(async (topic) => {
-    if (!topic?.topicId) return;
-
-    setDetailModalState({ open: true, topic, loading: true });
-
-    try {
-      const res = await topicApi.getById(topic.topicId);
-      const fullTopic = res.data;
-
-      if (fullTopic) {
-        const mergedTopic = {
-          ...topic,
-          ...fullTopic,
-          registrationFile:
-            fullTopic.registrationFile || topic.registrationFile,
-          topicSkills: fullTopic.skills || topic.topicSkills,
-        };
-
-        setDetailModalState({
-          open: true,
-          topic: mergedTopic,
-          loading: false,
-        });
-      } else {
-        setDetailModalState({ open: true, topic, loading: false });
-      }
-    } catch {
-      setDetailModalState({ open: true, topic, loading: false });
-    }
-  }, []);
-
+function TopicModal({ p }) {
+  const t = p.detail.topic;
+  const file = t?.registrationFile;
   return (
-    <div className="min-h-screen pb-12">
-      <div className="space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-black">
-            {t("topics") || "Topics"}
-          </h1>
-          <p className="text-gray-600">
-            {t("browseAllTopics") || "Topics assigned to you."}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-          <div className="mb-4 flex flex-col gap-3">
-            <div className="flex items-center gap-2 flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500">
-              <Search className="w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                className="w-full bg-transparent outline-none text-sm"
-                placeholder={t("searchTopics") || "Search topics..."}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-              <label className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {t("semester") || "Semester"}
-                </span>
-                <select
-                  value={selectedSemesterId}
-                  onChange={(e) => setSelectedSemesterId(e.target.value)}
-                  disabled={filtersLoading}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
-                >
-                  <option value="all">{t("all") || "All"}</option>
-                  {semesterOptionsToShow.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {t("major") || "Major"}
-                </span>
-                <select
-                  value={selectedMajorId}
-                  onChange={(e) => setSelectedMajorId(e.target.value)}
-                  disabled={filtersLoading}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
-                >
-                  <option value="all">{t("all") || "All"}</option>
-                  {majorOptionsToShow.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {t("status") || "Status"}
-                </span>
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
-                >
-                  <option value="all">{t("all") || "All"}</option>
-                  <option value="open">{t("open") || "Open"}</option>
-                  <option value="closed">{t("closed") || "Closed"}</option>
-                  <option value="block">{t("blocked") || t("block") || "Block"}</option>
-                </select>
-              </label>
-            </div>
+    <Modal open={p.detail.open} onClose={p.closeDetail} title="Chi tiết đề tài" size="max-w-xl">
+      {p.detail.loading && <p className="mb-3 text-sm text-ink-faint">Đang tải...</p>}
+      {t && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-xl font-bold text-ink">{t.title}</h3>
+            <Badge tone={statusOf(t.status).tone}>{statusOf(t.status).label}</Badge>
           </div>
-          {loading ? (
-            <div className="flex justify-center items-center py-10">
-              <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
-            </div>
-          ) : filteredTopics.length === 0 ? (
-            <div className="text-sm text-gray-500 py-6 text-center">
-              {t("noTopicsFound") || "No topics found."}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {filteredTopics.map((topic) => (
-                <TopicCard
-                  key={topic.topicId}
-                  project={topic}
-                  onViewDetail={handleViewTopicDetail}
-                  hasGroupTopic
-                />
+          <div className="flex flex-wrap gap-2">
+            {t.majorName && (
+              <Badge tone="emerald">
+                <GraduationCap size={12} /> {t.majorName}
+              </Badge>
+            )}
+            {t.semesterLabel && <Badge tone="blue">{t.semesterLabel}</Badge>}
+          </div>
+          <p className="whitespace-pre-line text-sm leading-6 text-ink-soft dark:text-ink-faint">{t.description || "Chưa có mô tả."}</p>
+          {t.topicSkills?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {t.topicSkills.map((s) => (
+                <Badge key={s} tone="amber">
+                  {s}
+                </Badge>
               ))}
             </div>
           )}
+          {t.groups?.length > 0 && (
+            <p className="flex items-center gap-2 text-sm text-ink-soft dark:text-ink-faint">
+              <UsersRound size={15} className="text-violet-600" /> Nhóm đã nhận: {t.groups.map((g) => g.groupName || g.name).join(", ")}
+            </p>
+          )}
+          {file?.url && (
+            <a href={file.url} target="_blank" rel="noreferrer" className="btn-outline inline-flex px-4 py-2 text-sm">
+              <Download size={15} /> {file.name || "Tệp đăng ký"}
+            </a>
+          )}
         </div>
-      </div>
-
-      <TopicDetailModal
-        isOpen={detailModalState.open}
-        onClose={() =>
-          setDetailModalState({ open: false, topic: null, loading: false })
-        }
-        topic={detailModalState.topic}
-        detailLoading={detailModalState.loading}
-        hasGroupTopic
-        membership={{ status: "mentor" }}
-      />
-    </div>
+      )}
+    </Modal>
   );
-};
+}
 
-export default MentorTopicsPage;
+export default function MentorTopicsPage() {
+  const p = useMentorTopics();
+
+  return (
+    <AdminPage tone="violet" icon={<BookOpen size={22} />} title="Đề tài của tôi" description="Các đề tài bạn phụ trách.">
+      <Toolbar>
+        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm đề tài, kỹ năng..." />
+        <SelectFilter
+          value={p.filters.semesterId === "all" ? "" : p.filters.semesterId}
+          onChange={(v) => p.setFilter("semesterId", v || "all")}
+          options={p.semesterOptions.map((o) => ({ value: o.id, label: o.label }))}
+          placeholder="Mọi học kỳ"
+        />
+        <SelectFilter
+          value={p.filters.majorId === "all" ? "" : p.filters.majorId}
+          onChange={(v) => p.setFilter("majorId", v || "all")}
+          options={p.majorOptions.map((o) => ({ value: o.id, label: o.label }))}
+          placeholder="Mọi chuyên ngành"
+        />
+        <SelectFilter
+          value={p.filters.status === "all" ? "" : p.filters.status}
+          onChange={(v) => p.setFilter("status", v || "all")}
+          options={Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))}
+          placeholder="Mọi trạng thái"
+        />
+      </Toolbar>
+
+      {p.loading ? (
+        <p className="py-14 text-center text-sm text-ink-faint">Đang tải đề tài...</p>
+      ) : p.topics.length === 0 ? (
+        <Panel tone="violet" padded={false}>
+          <EmptyBlock icon={<BookOpen size={22} />} title="Không có đề tài phù hợp" />
+        </Panel>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {p.topics.map((t) => (
+            <button key={t.topicId} type="button" onClick={() => p.openDetail(t)} className="card-raised flex flex-col p-5 text-left transition hover:border-violet-400 hover:shadow-md">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="line-clamp-2 font-display text-lg font-bold text-ink">{t.title}</h3>
+                <Badge tone={statusOf(t.status).tone}>{statusOf(t.status).label}</Badge>
+              </div>
+              <p className="mt-2 line-clamp-3 flex-1 text-sm text-ink-faint dark:text-ink-faint">{t.description || "Chưa có mô tả."}</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {t.majorName && <Badge tone="emerald">{t.majorName}</Badge>}
+                {t.semesterLabel && <Badge tone="blue">{t.semesterLabel}</Badge>}
+                {t.groups?.length > 0 && <Badge tone="violet">{t.groups.length} nhóm</Badge>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <TopicModal p={p} />
+    </AdminPage>
+  );
+}

@@ -1,4 +1,4 @@
-# TEAMMY API
+﻿# TEAMMY API
 
 Backend for managing student project groups: forming groups, recruitment posts and invitations,
 topics and mentors, Kanban boards and backlog, chat (SignalR), announcements, feedback and reports.

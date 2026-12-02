@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Kanban.Dtos;
 using Teammy.Application.Common.Interfaces;
@@ -13,28 +13,28 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     public async Task<Guid> EnsureBoardForGroupAsync(Guid groupId, CancellationToken ct)
     {
-        var b = await db.boards.FirstOrDefaultAsync(x => x.group_id == groupId, ct);
+        var b = await db.Boards.FirstOrDefaultAsync(x => x.GroupId == groupId, ct);
         if (b is null)
         {
-            b = new board { board_id = Guid.NewGuid(), group_id = groupId, board_name = "Board", status = null };
-            db.boards.Add(b);
+            b = new Board { BoardId = Guid.NewGuid(), GroupId = groupId, BoardName = "Board", Status = null };
+            db.Boards.Add(b);
             await db.SaveChangesAsync(ct);
         }
 
         // Nếu chưa có cột thì tạo 3 cột mặc định (To Do / In Progress / Done)
-        var hasAnyCol = await db.columns.AsNoTracking().AnyAsync(c => c.board_id == b.board_id, ct);
+        var hasAnyCol = await db.Columns.AsNoTracking().AnyAsync(c => c.BoardId == b.BoardId, ct);
         if (!hasAnyCol)
         {
             var now = DateTime.UtcNow;
-            db.columns.AddRange(
-                new column { column_id = Guid.NewGuid(), board_id = b.board_id, column_name = "To Do", position = 1, is_done = false, created_at = now, updated_at = now },
-                new column { column_id = Guid.NewGuid(), board_id = b.board_id, column_name = "In Progress", position = 2, is_done = false, created_at = now, updated_at = now },
-                new column { column_id = Guid.NewGuid(), board_id = b.board_id, column_name = "Done", position = 3, is_done = true, created_at = now, updated_at = now }
+            db.Columns.AddRange(
+                new Column { ColumnId = Guid.NewGuid(), BoardId = b.BoardId, ColumnName = "To Do", Position = 1, IsDone = false, CreatedAt = now, UpdatedAt = now },
+                new Column { ColumnId = Guid.NewGuid(), BoardId = b.BoardId, ColumnName = "In Progress", Position = 2, IsDone = false, CreatedAt = now, UpdatedAt = now },
+                new Column { ColumnId = Guid.NewGuid(), BoardId = b.BoardId, ColumnName = "Done", Position = 3, IsDone = true, CreatedAt = now, UpdatedAt = now }
             );
             await db.SaveChangesAsync(ct);
         }
 
-        return b.board_id;
+        return b.BoardId;
     }
 
     // Cột
@@ -42,91 +42,119 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     {
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
-        var count = await db.columns.Where(c => c.board_id == boardId).CountAsync(ct);
+        var count = await db.Columns.Where(c => c.BoardId == boardId).CountAsync(ct);
         var desired = Math.Clamp(position ?? (count + 1), 1, count + 1);
 
         // Dồn đuôi: [desired..N] -> +1
-        await db.columns
-            .Where(c => c.board_id == boardId && c.position >= desired)
-            .ExecuteUpdateAsync(u => u.SetProperty(c => c.position, c => c.position + 1), ct);
+        await ShiftPositionsAsync(boardId, desired, int.MaxValue, +1, ct);
 
         var now = DateTime.UtcNow;
-        var e = new column
+        var e = new Column
         {
-            column_id = Guid.NewGuid(),
-            board_id = boardId,
-            column_name = name,
-            position = desired,
-            is_done = false,
-            created_at = now,
-            updated_at = now
+            ColumnId = Guid.NewGuid(),
+            BoardId = boardId,
+            ColumnName = name,
+            Position = desired,
+            IsDone = false,
+            CreatedAt = now,
+            UpdatedAt = now
         };
-        db.columns.Add(e);
-        await db.SaveChangesAsync(ct);
+        db.Columns.Add(e);
+        await SaveColumnChangesAsync(ct);
 
         await tx.CommitAsync(ct);
-        return e.column_id;
+        return e.ColumnId;
     }
 
     public async Task UpdateColumnAsync(Guid columnId, string name, int position, bool isDone, DateTime? dueDate, CancellationToken ct)
     {
-        var col = await db.columns.FirstOrDefaultAsync(c => c.column_id == columnId, ct)
+        var col = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == columnId, ct)
                  ?? throw new NotFoundException("Không tìm thấy cột.");
 
-        var boardId = col.board_id;
-        var oldPos = col.position;
+        var boardId = col.BoardId;
+        var oldPos = col.Position;
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
 
-        var count = await db.columns.Where(c => c.board_id == boardId).CountAsync(ct);
+        var count = await db.Columns.Where(c => c.BoardId == boardId).CountAsync(ct);
         var newPos = Math.Clamp(position, 1, count);
 
         if (newPos != oldPos)
         {
+            // Đưa cột đang di chuyển ra vị trí tạm 0 trước khi dồn các cột khác,
+            // nếu không cột bị dồn sẽ trùng vị trí với chính nó (vi phạm chỉ mục duy nhất, lỗi 500).
+            await db.Columns.Where(c => c.ColumnId == columnId)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, 0), ct);
+
             if (newPos < oldPos)
             {
                 // Kéo lên: [newPos .. oldPos-1] +1
-                await db.columns
-                  .Where(c => c.board_id == boardId && c.position >= newPos && c.position < oldPos)
-                  .ExecuteUpdateAsync(u => u.SetProperty(c => c.position, c => c.position + 1), ct);
+                await ShiftPositionsAsync(boardId, newPos, oldPos - 1, +1, ct);
             }
             else
             {
                 // Kéo xuống: [oldPos+1 .. newPos] -1
-                await db.columns
-                  .Where(c => c.board_id == boardId && c.position > oldPos && c.position <= newPos)
-                  .ExecuteUpdateAsync(u => u.SetProperty(c => c.position, c => c.position - 1), ct);
+                await ShiftPositionsAsync(boardId, oldPos + 1, newPos, -1, ct);
             }
 
             // Đặt cột về vị trí đích
-            await db.columns.Where(c => c.column_id == columnId)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.position, newPos), ct);
+            await db.Columns.Where(c => c.ColumnId == columnId)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, newPos), ct);
         }
 
         // Cập nhật thông tin cột
-        col.column_name = name;
-        col.is_done = isDone;
-        col.due_date = dueDate;
-        col.updated_at = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        col.ColumnName = name;
+        col.IsDone = isDone;
+        col.DueDate = dueDate;
+        col.UpdatedAt = DateTime.UtcNow;
+        await SaveColumnChangesAsync(ct);
 
         await tx.CommitAsync(ct);
     }
 
+    /// <summary>
+    /// Dịch vị trí các cột trong [from..to] đi delta. Chỉ mục (board_id, position) là duy nhất nên không thể
+    /// cộng/trừ trực tiếp (có thể trùng giữa chừng); đổi dấu trước rồi mới dịch để không bao giờ trùng.
+    /// Vị trí hợp lệ luôn &gt;= 1, vị trí tạm 0 của cột đang di chuyển nằm ngoài phạm vi này.
+    /// </summary>
+    private async Task ShiftPositionsAsync(Guid boardId, int from, int to, int delta, CancellationToken ct)
+    {
+        if (from > to) return;
+
+        await db.Columns
+            .Where(c => c.BoardId == boardId && c.Position >= from && c.Position <= to)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => -c.Position), ct);
+
+        await db.Columns
+            .Where(c => c.BoardId == boardId && c.Position >= -to && c.Position <= -from)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.Position, c => -c.Position + delta), ct);
+    }
+
+    // Tên cột là duy nhất trong bảng; báo đúng nguyên nhân thay vì "Dữ liệu này đã tồn tại.".
+    private async Task SaveColumnChangesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException ex) when (ex.Violates("columns_board_id_column_name_key"))
+        {
+            throw new ConflictException("Tên cột đã tồn tại trong bảng. Hãy chọn tên khác.", ex);
+        }
+    }
+
     public async Task DeleteColumnAsync(Guid columnId, CancellationToken ct)
     {
-        var col = await db.columns.FirstOrDefaultAsync(c => c.column_id == columnId, ct)
+        var col = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == columnId, ct)
                  ?? throw new NotFoundException("Không tìm thấy cột.");
-        var boardId = col.board_id;
-        var pos = col.position;
+        var boardId = col.BoardId;
+        var pos = col.Position;
 
         await using var tx = await db.BeginOwnedTransactionAsync(ct);
-        db.columns.Remove(col);
+        db.Columns.Remove(col);
         await db.SaveChangesAsync(ct);
 
-        await db.columns
-            .Where(c => c.board_id == boardId && c.position > pos)
-            .ExecuteUpdateAsync(u => u.SetProperty(c => c.position, c => c.position - 1), ct);
+        await ShiftPositionsAsync(boardId, pos + 1, int.MaxValue, -1, ct);
 
         await tx.CommitAsync(ct);
     }
@@ -134,96 +162,96 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     // Công việc
     public async Task<Guid> CreateTaskAsync(Guid groupId, Guid columnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct)
     {
-        var column = await db.columns.FirstOrDefaultAsync(c => c.column_id == columnId, ct)
+        var column = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == columnId, ct)
             ?? throw new NotFoundException("Không tìm thấy cột.");
 
         var backlog = backlogItemId is Guid backlogId
-            ? await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogId, ct)
+            ? await db.BacklogItems.FirstOrDefaultAsync(b => b.BacklogItemId == backlogId, ct)
             : null;
 
-        var tail = await db.tasks.Where(t => t.column_id == columnId).MaxAsync(t => (decimal?)t.sort_order, ct) ?? 0m;
+        var tail = await db.Tasks.Where(t => t.ColumnId == columnId).MaxAsync(t => (decimal?)t.SortOrder, ct) ?? 0m;
 
         var now = DateTime.UtcNow;
-        var e = new task
+        var e = new TaskItem
         {
-            task_id = Guid.NewGuid(),
-            group_id = groupId,
-            column_id = columnId,
-            backlog_item_id = backlogItemId,
-            title = title,
-            description = string.IsNullOrWhiteSpace(description) ? null : description,
-            priority = string.IsNullOrWhiteSpace(priority) ? null : priority,
-            status = string.IsNullOrWhiteSpace(status) ? null : status,
-            due_date = dueDate,
-            sort_order = tail + GAP,
-            created_at = now,
-            updated_at = now
+            TaskId = Guid.NewGuid(),
+            GroupId = groupId,
+            ColumnId = columnId,
+            BacklogItemId = backlogItemId,
+            Title = title,
+            Description = string.IsNullOrWhiteSpace(description) ? null : description,
+            Priority = string.IsNullOrWhiteSpace(priority) ? null : priority,
+            Status = string.IsNullOrWhiteSpace(status) ? null : status,
+            DueDate = dueDate,
+            SortOrder = tail + GAP,
+            CreatedAt = now,
+            UpdatedAt = now
         };
-        db.tasks.Add(e);
+        db.Tasks.Add(e);
 
         if (backlog is not null)
         {
-            ApplyBacklogProgress(backlog, column.is_done);
+            ApplyBacklogProgress(backlog, column.IsDone);
         }
 
         await db.SaveChangesAsync(ct);
-        return e.task_id;
+        return e.TaskId;
     }
 
     public async Task UpdateTaskAsync(Guid taskId, Guid? newColumnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct)
     {
-        var t = await db.tasks.Include(x => x.column)
-              .FirstOrDefaultAsync(x => x.task_id == taskId, ct)
+        var t = await db.Tasks.Include(x => x.Column)
+              .FirstOrDefaultAsync(x => x.TaskId == taskId, ct)
               ?? throw new NotFoundException("Không tìm thấy công việc.");
 
-        var targetColumn = t.column;
+        var targetColumn = t.Column;
         var columnChanged = false;
 
-        if (newColumnId is not null && newColumnId.Value != t.column_id)
+        if (newColumnId is not null && newColumnId.Value != t.ColumnId)
         {
-            var dest = await db.columns.FirstOrDefaultAsync(c => c.column_id == newColumnId, ct)
+            var dest = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == newColumnId, ct)
                 ?? throw new NotFoundException("Không tìm thấy cột.");
 
-            var tail = await db.tasks.Where(z => z.column_id == newColumnId).MaxAsync(z => (decimal?)z.sort_order, ct) ?? 0m;
-            t.column_id = newColumnId.Value;
-            t.sort_order = tail + GAP;
+            var tail = await db.Tasks.Where(z => z.ColumnId == newColumnId).MaxAsync(z => (decimal?)z.SortOrder, ct) ?? 0m;
+            t.ColumnId = newColumnId.Value;
+            t.SortOrder = tail + GAP;
             targetColumn = dest;
             columnChanged = true;
         }
 
-        t.title = title;
-        t.description = string.IsNullOrWhiteSpace(description) ? null : description;
-        t.priority = string.IsNullOrWhiteSpace(priority) ? null : priority;
-        t.status = string.IsNullOrWhiteSpace(status) ? null : status;
-        t.due_date = dueDate;
-        t.updated_at = DateTime.UtcNow;
+        t.Title = title;
+        t.Description = string.IsNullOrWhiteSpace(description) ? null : description;
+        t.Priority = string.IsNullOrWhiteSpace(priority) ? null : priority;
+        t.Status = string.IsNullOrWhiteSpace(status) ? null : status;
+        t.DueDate = dueDate;
+        t.UpdatedAt = DateTime.UtcNow;
 
         var backlogPayloadProvided = backlogItemId.HasValue;
         if (backlogPayloadProvided)
         {
             if (backlogItemId == Guid.Empty)
             {
-                if (t.backlog_item_id is Guid existing)
+                if (t.BacklogItemId is Guid existing)
                 {
-                    await ResetBacklogAsync(existing, targetColumn.is_done, ct);
-                    t.backlog_item_id = null;
+                    await ResetBacklogAsync(existing, targetColumn.IsDone, ct);
+                    t.BacklogItemId = null;
                 }
             }
-            else if (backlogItemId != t.backlog_item_id)
+            else if (backlogItemId != t.BacklogItemId)
             {
-                var backlog = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct)
+                var backlog = await db.BacklogItems.FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct)
                     ?? throw new NotFoundException("Không tìm thấy hạng mục backlog.");
-                t.backlog_item_id = backlog.backlog_item_id;
-                ApplyBacklogProgress(backlog, targetColumn.is_done);
+                t.BacklogItemId = backlog.BacklogItemId;
+                ApplyBacklogProgress(backlog, targetColumn.IsDone);
             }
-            else if (columnChanged && t.backlog_item_id is Guid linkedId)
+            else if (columnChanged && t.BacklogItemId is Guid linkedId)
             {
-                await UpdateLinkedBacklogAsync(linkedId, targetColumn.is_done, ct);
+                await UpdateLinkedBacklogAsync(linkedId, targetColumn.IsDone, ct);
             }
         }
-        else if (columnChanged && t.backlog_item_id is Guid existingBacklogId)
+        else if (columnChanged && t.BacklogItemId is Guid existingBacklogId)
         {
-            await UpdateLinkedBacklogAsync(existingBacklogId, targetColumn.is_done, ct);
+            await UpdateLinkedBacklogAsync(existingBacklogId, targetColumn.IsDone, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -231,30 +259,30 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     public async Task DeleteTaskAsync(Guid taskId, CancellationToken ct)
     {
-        var t = await db.tasks.Include(x => x.column)
-            .FirstOrDefaultAsync(x => x.task_id == taskId, ct)
+        var t = await db.Tasks.Include(x => x.Column)
+            .FirstOrDefaultAsync(x => x.TaskId == taskId, ct)
             ?? throw new NotFoundException("Không tìm thấy công việc.");
 
-        var wasDone = t.column?.is_done ?? false;
-        await ResetBacklogAsync(t.backlog_item_id, wasDone, ct);
+        var wasDone = t.Column?.IsDone ?? false;
+        await ResetBacklogAsync(t.BacklogItemId, wasDone, ct);
 
-        db.tasks.Remove(t); // Bình luận và phân công được xóa dây chuyền
+        db.Tasks.Remove(t); // Bình luận và phân công được xóa dây chuyền
         await db.SaveChangesAsync(ct);
     }
 
     public async Task<MoveTaskResponse> MoveTaskAsync(Guid taskId, MoveTaskRequest req, CancellationToken ct)
     {
-        var task = await db.tasks.FirstOrDefaultAsync(t => t.task_id == taskId, ct)
+        var task = await db.Tasks.FirstOrDefaultAsync(t => t.TaskId == taskId, ct)
                  ?? throw new NotFoundException("Không tìm thấy công việc.");
 
-        var dstCol = await db.columns.FirstOrDefaultAsync(c => c.column_id == req.ColumnId, ct)
+        var dstCol = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == req.ColumnId, ct)
                     ?? throw new NotFoundException("Không tìm thấy cột đích.");
 
         decimal? prev = null, next = null;
         if (req.PrevTaskId is Guid pId)
-            prev = await db.tasks.Where(t => t.task_id == pId && t.column_id == req.ColumnId).Select(t => (decimal?)t.sort_order).FirstOrDefaultAsync(ct);
+            prev = await db.Tasks.Where(t => t.TaskId == pId && t.ColumnId == req.ColumnId).Select(t => (decimal?)t.SortOrder).FirstOrDefaultAsync(ct);
         if (req.NextTaskId is Guid nId)
-            next = await db.tasks.Where(t => t.task_id == nId && t.column_id == req.ColumnId).Select(t => (decimal?)t.sort_order).FirstOrDefaultAsync(ct);
+            next = await db.Tasks.Where(t => t.TaskId == nId && t.ColumnId == req.ColumnId).Select(t => (decimal?)t.SortOrder).FirstOrDefaultAsync(ct);
 
         decimal newSort;
         if (prev is null && next is null) newSort = GAP;
@@ -267,11 +295,11 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
                                      : prev.Value + gap / 2m;
         }
 
-        task.column_id = req.ColumnId;
-        task.sort_order = newSort;
-        task.updated_at = DateTime.UtcNow;
+        task.ColumnId = req.ColumnId;
+        task.SortOrder = newSort;
+        task.UpdatedAt = DateTime.UtcNow;
 
-        await UpdateLinkedBacklogAsync(task.backlog_item_id, dstCol.is_done, ct);
+        await UpdateLinkedBacklogAsync(task.BacklogItemId, dstCol.IsDone, ct);
 
         await db.SaveChangesAsync(ct);
 
@@ -280,40 +308,40 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     private async Task<decimal> ResequenceAndMidAsync(Guid columnId, Guid prevId, Guid nextId, CancellationToken ct)
     {
-        var ids = await db.tasks.AsNoTracking()
-            .Where(t => t.column_id == columnId)
-            .OrderBy(t => t.sort_order).ThenBy(t => t.created_at)
-            .Select(t => t.task_id)
+        var ids = await db.Tasks.AsNoTracking()
+            .Where(t => t.ColumnId == columnId)
+            .OrderBy(t => t.SortOrder).ThenBy(t => t.CreatedAt)
+            .Select(t => t.TaskId)
             .ToListAsync(ct);
 
         var i = 1;
         foreach (var id in ids)
         {
             var seq = i * GAP;
-            await db.tasks.Where(t => t.task_id == id)
+            await db.Tasks.Where(t => t.TaskId == id)
                 .ExecuteUpdateAsync(s =>
-                    s.SetProperty(t => t.sort_order, _ => seq)
+                    s.SetProperty(t => t.SortOrder, _ => seq)
                 , ct);
             i++;
         }
-        var prev = await db.tasks.Where(t => t.task_id == prevId).Select(t => t.sort_order).FirstAsync(ct);
-        var next = await db.tasks.Where(t => t.task_id == nextId).Select(t => t.sort_order).FirstAsync(ct);
+        var prev = await db.Tasks.Where(t => t.TaskId == prevId).Select(t => t.SortOrder).FirstAsync(ct);
+        var next = await db.Tasks.Where(t => t.TaskId == nextId).Select(t => t.SortOrder).FirstAsync(ct);
         return prev + (next - prev) / 2m;
     }
 
     // Phân công
     public async Task ReplaceAssigneesAsync(Guid taskId, IEnumerable<Guid> userIds, CancellationToken ct)
     {
-        var cur = await db.task_assignments.Where(a => a.task_id == taskId).ToListAsync(ct);
-        db.task_assignments.RemoveRange(cur);
+        var cur = await db.TaskAssignments.Where(a => a.TaskId == taskId).ToListAsync(ct);
+        db.TaskAssignments.RemoveRange(cur);
         foreach (var uid in userIds.Distinct())
         {
-            db.task_assignments.Add(new task_assignment
+            db.TaskAssignments.Add(new TaskAssignment
             {
-                task_assignment_id = Guid.NewGuid(),
-                task_id = taskId,
-                user_id = uid,
-                assigned_at = DateTime.UtcNow
+                TaskAssignmentId = Guid.NewGuid(),
+                TaskId = taskId,
+                UserId = uid,
+                AssignedAt = DateTime.UtcNow
             });
         }
         await db.SaveChangesAsync(ct);
@@ -322,33 +350,33 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     // Bình luận
     public async Task<Guid> AddCommentAsync(Guid taskId, Guid userId, string content, CancellationToken ct)
     {
-        var e = new comment
+        var e = new Comment
         {
-            comment_id = Guid.NewGuid(),
-            task_id = taskId,
-            user_id = userId,
-            content = content,
-            created_at = DateTime.UtcNow,
-            updated_at = DateTime.UtcNow
+            CommentId = Guid.NewGuid(),
+            TaskId = taskId,
+            UserId = userId,
+            Content = content,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
-        db.comments.Add(e);
+        db.Comments.Add(e);
         await db.SaveChangesAsync(ct);
-        return e.comment_id;
+        return e.CommentId;
     }
 
     public Task DeleteCommentAsync(Guid commentId, CancellationToken ct)
-        => db.comments.Where(x => x.comment_id == commentId).ExecuteDeleteAsync(ct);
+        => db.Comments.Where(x => x.CommentId == commentId).ExecuteDeleteAsync(ct);
 
-    private static void ApplyBacklogProgress(backlog_item backlog, bool columnIsDone)
+    private static void ApplyBacklogProgress(BacklogItem backlog, bool columnIsDone)
     {
-        backlog.status = columnIsDone ? "completed" : "in_progress";
-        backlog.updated_at = DateTime.UtcNow;
+        backlog.Status = columnIsDone ? "completed" : "in_progress";
+        backlog.UpdatedAt = DateTime.UtcNow;
     }
 
     private async Task UpdateLinkedBacklogAsync(Guid? backlogItemId, bool columnIsDone, CancellationToken ct)
     {
         if (backlogItemId is null) return;
-        var backlog = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct);
+        var backlog = await db.BacklogItems.FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct);
         if (backlog is null) return;
         ApplyBacklogProgress(backlog, columnIsDone);
     }
@@ -356,10 +384,10 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
     private async Task ResetBacklogAsync(Guid? backlogItemId, bool columnWasDone, CancellationToken ct)
     {
         if (backlogItemId is null) return;
-        var backlog = await db.backlog_items.FirstOrDefaultAsync(b => b.backlog_item_id == backlogItemId, ct);
+        var backlog = await db.BacklogItems.FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct);
         if (backlog is null) return;
-        backlog.status = columnWasDone ? "completed" : "ready";
-        backlog.updated_at = DateTime.UtcNow;
+        backlog.Status = columnWasDone ? "completed" : "ready";
+        backlog.UpdatedAt = DateTime.UtcNow;
     }
 
 }

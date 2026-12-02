@@ -1,4 +1,4 @@
-import { httpClient, toFileForm } from "@/shared/api/httpClient";
+﻿import { httpClient, toFileForm } from "@/shared/api/httpClient";
 
 export const topicApi = {
   list: (params) => httpClient.get("/topics", { params }),

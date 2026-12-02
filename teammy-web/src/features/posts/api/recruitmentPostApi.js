@@ -1,4 +1,4 @@
-import { httpClient } from "@/shared/api/httpClient";
+﻿import { httpClient } from "@/shared/api/httpClient";
 
 export const recruitmentPostApi = {
   list: (params) => httpClient.get("/recruitment-posts", { params }),

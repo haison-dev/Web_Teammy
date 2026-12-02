@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { notification } from "antd";
+﻿import { useCallback, useEffect, useState } from "react";
+import { notify } from "@/shared/feedback/feedbackStore";
 import dayjs from "dayjs";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -11,7 +11,6 @@ export default function useMilestoneOverdueActions({
   groupId,
   milestone,
   isActive,
-  t,
   onRefresh,
   onExtended,
 }) {
@@ -42,13 +41,12 @@ export default function useMilestoneOverdueActions({
       setOverdueActions(null);
       setOverdueError(
         getErrorMessage(err) ||
-          t("failedLoadOverdueActions") ||
-          "Failed to load overdue actions."
+          "Không tải được các việc quá hạn"
       );
     } finally {
       setOverdueLoading(false);
     }
-  }, [groupId, milestoneId, t]);
+  }, [groupId, milestoneId]);
 
   useEffect(() => {
     if (!isActive || !milestoneId) {
@@ -61,9 +59,7 @@ export default function useMilestoneOverdueActions({
   const handleExtendMilestone = useCallback(async (options = {}) => {
     if (!groupId || !milestoneId) return;
     if (!extendDate) {
-      notification.info({
-        message: t("pleaseSelectDate") || "Please select a date.",
-      });
+      notify.info("Vui lòng chọn ngày.");
       return;
     }
     setExtendLoading(true);
@@ -72,9 +68,7 @@ export default function useMilestoneOverdueActions({
         newTargetDate: dayjs(extendDate).format("YYYY-MM-DD"),
         ...options,
       });
-      notification.success({
-        message: t("updated") || "Updated",
-      });
+      notify.success("Backlog đã cập nhật");
       setExtendDate(null);
       if (typeof onExtended === "function") {
         onExtended(extendDate);
@@ -85,13 +79,8 @@ export default function useMilestoneOverdueActions({
       }
       return true;
     } catch (err) {
-      notification.info({
-        message: t("actionFailed") || "Action failed",
-        description:
-          getErrorMessage(err) ||
-          t("pleaseTryAgain") ||
-          "Please try again.",
-      });
+      notify.info("Hành động thất bại", getErrorMessage(err) ||
+          "Vui lòng thử lại.");
       return false;
     } finally {
       setExtendLoading(false);
@@ -100,7 +89,6 @@ export default function useMilestoneOverdueActions({
     groupId,
     milestoneId,
     extendDate,
-    t,
     onExtended,
     onRefresh,
     fetchOverdueActions,

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;
@@ -15,6 +15,7 @@ using Teammy.Application.ProjectTracking.Services;
 using Teammy.Application.Reports.Services;
 using Teammy.Application.Semesters.Services;
 using Teammy.Application.Skills.Services;
+using Teammy.Application.Todos.Services;
 using Teammy.Application.Topics.Services;
 using Teammy.Application.Users.Services;
 
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<ISkillDictionaryService, SkillDictionaryService>();
+        services.AddScoped<ITodoService, TodoService>();
         services.AddScoped<ITopicService, TopicService>();
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<IUserProfileService, UserProfileService>();

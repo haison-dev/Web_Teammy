@@ -1,297 +1,85 @@
-import React, { useState, useEffect } from "react";
-import { Card, Select, DatePicker, Button, Table } from "antd";
-import { useTranslation } from "@/shared/hooks/useTranslation";
-import { notification } from "antd";
-import { majorApi } from "@/features/catalog/api/majorApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { reportApi } from "@/features/reports/api/reportApi";
-import { downloadBlob } from "@/shared/utils/fileUtils";
-import { UploadIcon } from "lucide-react";
-const { Option } = Select;
+﻿import { BarChart3, Download, Users } from "lucide-react";
+import { useReports } from "@/features/reports/hooks/useReports";
+import { AdminPage, EmptyBlock, Field, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
+import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
-const ReportsPage = () => {
-  const { t } = useTranslation();
+// Báo cáo (admin): chọn chuyên ngành, học kỳ, khoảngày; xem các chỉ số và xuất Excel. Logic: useReports.
 
-  const [majors, setMajors] = useState([]);
-  const [semesters, setSemesters] = useState([]);
+const METRIC_TONES = ["blue", "emerald", "amber", "violet", "rose"];
 
-  const [filters, setFilters] = useState({
-    majorId: null,
-    semesterId: null,
-    startDate: null,
-    endDate: null,
-  });
-  const [reportFilter, setReportFilter] = useState(null);
-  const [reportMetrics, setReportMetrics] = useState([]);
-
-  // Gọi API lấy major + semester
-  useEffect(() => {
-    const fetchFilters = async () => {
-      try {
-        // majors
-        const majorRes = await majorApi.list();
-        const majorList = majorRes?.data || majorRes || [];
-        setMajors(majorList);
-
-        // semesters
-        const semesterRes = await semesterApi.list();
-        const semesterList = semesterRes?.data || semesterRes || [];
-        const activeSemesters = semesterList.filter((s) => s.isActive);
-        const visibleSemesters =
-          activeSemesters.length > 0 ? activeSemesters : semesterList;
-        setSemesters(visibleSemesters);
-
-        // set default nếu có dữ liệu
-        if (majorList.length && !filters.majorId) {
-          filters.majorId = majorList[0].majorId || majorList[0].id;
-        }
-        if (visibleSemesters.length && !filters.semesterId) {
-          filters.semesterId =
-            visibleSemesters[0].semesterId || visibleSemesters[0].id;
-        }
-        setFilters({ ...filters });
-      } catch (err) {
-        console.error("Failed to fetch majors/semesters", err);
-      }
-    };
-
-    fetchFilters();
-     
-  }, []);
-
-  const handleExport = async () => {
-    try {
-      if (!filters.semesterId || !filters.majorId) {
-        notification.info({
-          message: "Please select semester and major first",
-        });
-        return;
-      }
-
-      const payload = {
-        semesterId: filters.semesterId,
-        majorId: filters.majorId,
-        startDate: filters.startDate
-          ? filters.startDate.format("YYYY-MM-DD")
-          : null,
-        endDate: filters.endDate ? filters.endDate.format("YYYY-MM-DD") : null,
-      };
-
-      const file = await reportApi.exportFile(payload);
-      downloadBlob(file, "teammy-report.xlsx");
-    } catch (error) {
-      console.error(error);
-      notification.error({ message: "Export report failed" });
-    }
-  };
-
-  useEffect(() => {
-    const fetchReportOptions = async () => {
-      if (!filters.semesterId || !filters.majorId) return;
-
-      try {
-        const res = await reportApi.getOptions(
-          {
-            semesterId: filters.semesterId,
-            majorId: filters.majorId,
-          });
-
-        const payload = res.data || {};
-        setReportFilter(payload.filter || null);
-        setReportMetrics(payload.metrics || []);
-      } catch (err) {
-        console.error("Failed to fetch report options", err);
-      }
-    };
-
-    fetchReportOptions();
-  }, [filters.semesterId, filters.majorId]);
-
-  const selectedSemester = semesters.find(
-    (s) => s.semesterId === filters.semesterId
-  );
-
-  const desiredMin = selectedSemester?.policy?.desiredGroupSizeMin;
-  const desiredMax = selectedSemester?.policy?.desiredGroupSizeMax;
-
-  // // Nếu muốn có “average group size” thì:
-  // const averageGroupSize =
-  //   desiredMin && desiredMax
-  //     ? ((desiredMin + desiredMax) / 2).toFixed(1) // ví dụ 4–6 => 5.0
-  //     : null;
-
-  const columns = [
-    {
-      title: t("metric"),
-      dataIndex: "metric",
-      key: "metric",
-      render: (text) => (
-        <span className="font-semibold text-gray-800">{text}</span>
-      ),
-    },
-    {
-      title: t("count"),
-      dataIndex: "count",
-      key: "count",
-      render: (num) => (
-        <span className="text-[#FF7A00] font-semibold">{num}</span>
-      ),
-    },
-    {
-      title: t("description"),
-      dataIndex: "description",
-      key: "description",
-      render: (text) => <span className="text-gray-600">{text}</span>,
-    },
-  ];
+export default function ReportsPage() {
+  const p = useReports();
+  const max = Math.max(1, ...p.reportMetrics.map((m) => Number(m.count) || 0));
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="inline-block text-2xl sm:text-3xl lg:text-4xl font-extrabold">
-            {t("reportAndExport")}
-          </h1>
+    <AdminPage
+      tone="amber"
+      icon={<BarChart3 size={22} />}
+      title="Báo cáo"
+      description="Số liệu theo chuyên ngành và học kỳ, có thể xuất ra Excel."
+      actions={
+        <button type="button" onClick={p.exportReport} disabled={p.exporting} className="btn-primary px-4 py-2 text-sm">
+          <Download size={16} /> {p.exporting ? "Đang xuất..." : "Xuất Excel"}
+        </button>
+      }
+    >
+      <Panel tone="amber" title="Bộ lọc" icon={<BarChart3 size={16} />}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Chuyên ngành">
+            <select className={FIELD_CLASS} value={p.filters.majorId ?? ""} onChange={(e) => p.setFilter("majorId", e.target.value || null)}>
+              {p.majors.map((m) => (
+                <option key={m.majorId || m.id} value={m.majorId || m.id}>
+                  {m.majorName || m.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Học kỳ">
+            <select className={FIELD_CLASS} value={p.filters.semesterId ?? ""} onChange={(e) => p.setFilter("semesterId", e.target.value || null)}>
+              {p.semesters.map((s) => (
+                <option key={s.semesterId || s.id} value={s.semesterId || s.id}>
+                  {s.season} {s.year}
+                  {s.isActive ? " (đang hoạt động)" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Từ ngày">
+            <input type="date" className={FIELD_CLASS} value={p.filters.startDate ?? ""} onChange={(e) => p.setFilter("startDate", e.target.value || null)} />
+          </Field>
+          <Field label="Đến ngày">
+            <input type="date" className={FIELD_CLASS} value={p.filters.endDate ?? ""} onChange={(e) => p.setFilter("endDate", e.target.value || null)} />
+          </Field>
         </div>
-
-        <Button
-          icon={<UploadIcon size="1em" />}
-          onClick={handleExport}
-          className="!border-gray-300 hover:!border-orange-400  hover:!text-orange-400 transition-all !py-5"
-        >
-          <span className="hidden sm:inline">{t("exportCSV")}</span>
-        </Button>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col gap-6">
-        <Card
-          className="shadow-sm border-gray-100 rounded-lg"
-          style={{ padding: "20px 24px" }}
-        >
-          <h3 className="font-semibold text-gray-800 mb-3">
-            {t("reportFilters")}
-          </h3>
-          <p className="text-gray-500 text-sm mb-4">
-            {t("customizeScopeAndTimeframe")}
+        {(p.desiredGroupSize.min || p.desiredGroupSize.max) && (
+          <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft dark:text-ink-faint">
+            <Users size={15} className="text-brand-700" /> Quy mô nhóm theo chính sách học kỳ: {p.desiredGroupSize.min} - {p.desiredGroupSize.max} người
           </p>
+        )}
+      </Panel>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            {/* Major */}
-            <div>
-              <p className="text-sm text-gray-500 mb-1">{t("major")}</p>
-              <Select
-                value={filters.majorId}
-                onChange={(v) => setFilters({ ...filters, majorId: v })}
-                className="w-full"
-                placeholder={t("selectMajor")}
-                allowClear
-              >
-                {majors.map((m) => (
-                  <Option key={m.majorId} value={m.majorId}>
-                    {m.majorName}
-                  </Option>
-                ))}
-              </Select>
-            </div>
-
-            {/* Term / Semester */}
-            <div>
-              <p className="text-sm text-gray-500 mb-1">{t("term")}</p>
-              <Select
-                value={filters.semesterId}
-                onChange={(v) => setFilters({ ...filters, semesterId: v })}
-                className="w-full"
-                placeholder={t("selectSemester")}
-                allowClear
-              >
-                {semesters.map((s) => (
-                  <Option key={s.semesterId} value={s.semesterId}>
-                    {/* Ví dụ: FALL 2025 (Active) */}
-                    {`${s.season} ${s.year}${s.isActive ? " (Active)" : ""}`}
-                  </Option>
-                ))}
-              </Select>
-            </div>
-
-            {/* Start Date */}
-            <div>
-              <p className="text-sm text-gray-500 mb-1">{t("startDate")}</p>
-              <DatePicker
-                placeholder="mm/dd/yyyy"
-                value={filters.startDate}
-                onChange={(date) =>
-                  setFilters({
-                    ...filters,
-                    startDate: date,
-                  })
-                }
-                className="w-full"
-              />
-            </div>
-
-            {/* End Date */}
-            <div>
-              <p className="text-sm text-gray-500 mb-1">{t("endDate")}</p>
-              <DatePicker
-                placeholder="mm/dd/yyyy"
-                value={filters.endDate}
-                onChange={(date) =>
-                  setFilters({
-                    ...filters,
-                    endDate: date,
-                  })
-                }
-                className="w-full"
-              />
-            </div>
-          </div>
-        </Card>
-
-        {/* Report Summary */}
-        <Card
-          className="shadow-sm border-gray-100 rounded-lg mt-2"
-          style={{ padding: "20px 24px" }}
-        >
-          <h3 className="font-semibold text-gray-800 mb-3">
-            {t("reportSummary")}
-          </h3>
-
-          {reportFilter && (
-            <p className="text-gray-500 text-sm mb-4">
-              {t("filter")}:{" "}
-              <span className="font-medium text-gray-700">
-                {reportFilter.semester} · {reportFilter.major}
-              </span>
-            </p>
-          )}
-
-          <Table
-            columns={columns}
-            dataSource={reportMetrics.map((m, idx) => ({
-              key: idx,
-              ...m,
-            }))}
-            pagination={false}
-            bordered
-            scroll={{ x: "max-content" }}
-            className="rounded-lg mb-6"
-            style={{ backgroundColor: "white" }}
-          />
-
-          <ul className="list-disc list-inside space-y-1 text-gray-500">
-            <li>
-              {desiredMin && desiredMax
-                ? `Recommended group size: ${desiredMin}-${desiredMax} members`
-                : "Recommended group size: N/A"}
-            </li>
+      <Panel tone="blue" title="Chỉ số" icon={<BarChart3 size={16} />} padded={false}>
+        {p.reportMetrics.length === 0 ? (
+          <EmptyBlock icon={<BarChart3 size={22} />} title="Chưa có số liệu">
+            Chọn chuyên ngành và học kỳ để xem báo cáo.
+          </EmptyBlock>
+        ) : (
+          <ul className="divide-y divide-line dark:divide-line">
+            {p.reportMetrics.map((m, i) => (
+              <li key={m.metric} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink">{m.metric}</p>
+                  {m.description && <p className="text-sm text-ink-faint dark:text-ink-faint">{m.description}</p>}
+                </div>
+                <div className="w-48 sm:w-64">
+                  <ProgressBar value={((Number(m.count) || 0) / max) * 100} tone={METRIC_TONES[i % METRIC_TONES.length]} />
+                </div>
+                <span className="w-16 text-right font-display text-2xl font-extrabold text-ink">{m.count}</span>
+              </li>
+            ))}
           </ul>
-        </Card>
-      </div>
-    </div>
+        )}
+      </Panel>
+    </AdminPage>
   );
-};
-
-export default ReportsPage;
-
+}

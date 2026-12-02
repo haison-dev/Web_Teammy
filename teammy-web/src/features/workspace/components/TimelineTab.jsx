@@ -1,459 +1,118 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { DatePicker, Input, Modal, Pagination, Spin, Tag } from "antd";
-import dayjs from "dayjs";
-import { backlogApi } from "@/features/workspace/api/backlogApi";
-import { milestoneApi } from "@/features/workspace/api/milestoneApi";
-import { getErrorMessage } from "@/shared/api/apiError";
-import { toList } from "@/shared/utils/collection";
+﻿import { CalendarRange, ChevronLeft, ChevronRight, Flag, Search } from "lucide-react";
+import Modal from "@/shared/components/Modal";
+import { useTimeline } from "@/features/workspace/hooks/useTimeline";
+import { getMilestoneOverdueInfo, getMilestoneProgress } from "@/features/workspace/hooks/useMilestones";
+import { EmptyState } from "@/features/workspace/components/WorkspaceBits";
+import { formatDate } from "@/features/workspace/utils/workspaceUi";
 
-const formatDate = (value) => {
-  if (!value) return "--";
-  const d = dayjs(value);
-  return d.isValid() ? d.format("DD/MM/YYYY") : "--";
+// Dòng thời gian cácột mốc (như Jira Timeline): trục dọc, mỗi cột mốcó tiến độ và danh sách công việc. Logic: useTimeline.
+
+const STATUS = {
+  done: { label: "Hoàn thành", dot: "bg-emerald-600", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
+  in_progress: { label: "Đang thực hiện", dot: "bg-brand-500", chip: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" },
+  planned: { label: "Dự kiến", dot: "bg-ink-faint", chip: "bg-sunken text-ink-soft" },
 };
 
-const getTimelineItems = (data) => data?.milestones ?? toList(data);
+const FIELD = "rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink-soft outline-none focus:border-brand-400";
 
-const statusColors = {
-  planned: "default",
-  in_progress: "blue",
-  done: "green",
-  completed: "green",
-  slipped: "orange",
-};
-
-export default function TimelineTab({ groupId, t }) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [sortOrder, setSortOrder] = useState("newest");
-  const [filterFrom, setFilterFrom] = useState(null);
-  const [filterTo, setFilterTo] = useState(null);
-  const [searchText, setSearchText] = useState("");
-  const [taskSearchText, setTaskSearchText] = useState("");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalTitle, setModalTitle] = useState("");
-  const [modalTasks, setModalTasks] = useState([]);
-  const [modalLoading, setModalLoading] = useState(false);
-  const [modalPage, setModalPage] = useState(1);
-  const [modalPageSize, setModalPageSize] = useState(5);
-  const [timelinePage, setTimelinePage] = useState(1);
-  const timelinePageSize = 4;
-
-  const getMilestoneTasks = (item) => {
-    if (!item) return [];
-    if (Array.isArray(item.items)) return item.items;
-    if (Array.isArray(item.backlogItems)) return item.backlogItems;
-    if (Array.isArray(item.tasks)) return item.tasks;
-    if (Array.isArray(item.backlog_items)) return item.backlog_items;
-    return [];
-  };
-  const isWithinRange = (value) => {
-    if (!value) return false;
-    const date = dayjs(value);
-    if (!date.isValid()) return false;
-    if (filterFrom && date.isBefore(filterFrom.startOf("day"))) return false;
-    if (filterTo && date.isAfter(filterTo.endOf("day"))) return false;
-    return true;
-  };
-  const normalizeSearch = (value = "") => String(value || "").toLowerCase();
-  const matchesSearch = (source, query) =>
-    normalizeSearch(source).includes(normalizeSearch(query));
-
-  const normalizeId = (value) => {
-    if (!value) return "";
-    return String(value).trim().toLowerCase();
-  };
-
-  const matchesMilestone = (item, milestoneId, milestoneName) => {
-    if (!item) return false;
-    const itemMilestoneId =
-      item.milestoneId ||
-      item.milestone_id ||
-      item.milestone?.id ||
-      item.milestone?.milestoneId ||
-      item.milestone?.milestone_id ||
-      "";
-    const itemMilestoneName =
-      item.milestoneName || item.milestone?.name || "";
-    if (normalizeId(itemMilestoneId) && normalizeId(milestoneId)) {
-      return normalizeId(itemMilestoneId) === normalizeId(milestoneId);
-    }
-    if (itemMilestoneName && milestoneName) {
-      return normalizeId(itemMilestoneName) === normalizeId(milestoneName);
-    }
-    return false;
-  };
-
-  const fetchMilestoneTasks = async (milestoneId) => {
-    if (!groupId || !milestoneId) return [];
-    try {
-      const res = await milestoneApi.list(groupId);
-      const payload = res.data;
-      const list = toList(payload);
-      const match = list.find(
-        (m) => String(m.milestoneId || m.id) === String(milestoneId)
-      );
-      return getMilestoneTasks(match);
-    } catch {
-      return [];
-    }
-  };
-
-  const fetchBacklogItems = async () => {
-    if (!groupId) return [];
-    try {
-      const res = await backlogApi.list(groupId);
-      return toList(res.data);
-    } catch {
-      return [];
-    }
-  };
-
-  const handleOpenTasks = async (item) => {
-    const milestoneId = item?.milestoneId || item?.id || item?._id;
-    if (!milestoneId) return;
-    setModalTitle(item?.name || item?.title || t("milestone") || "Milestone");
-    setModalPage(1);
-    setModalOpen(true);
-    setModalLoading(true);
-    let tasks = getMilestoneTasks(item);
-    if (!tasks.length) {
-      tasks = await fetchMilestoneTasks(milestoneId);
-    }
-    if (!tasks.length) {
-      const backlogItems = await fetchBacklogItems();
-      tasks = backlogItems.filter((backlogItem) =>
-        matchesMilestone(
-          backlogItem,
-          milestoneId,
-          item?.name || item?.title || ""
-        )
-      );
-    }
-    setModalTasks(Array.isArray(tasks) ? tasks : []);
-    setModalLoading(false);
-  };
-
-  const filteredModalTasks = useMemo(() => {
-    return (modalTasks || []).filter((task) => {
-      const inRange =
-        !filterFrom && !filterTo
-          ? true
-          : isWithinRange(task.dueDate || task.deadline || task.endDate);
-      if (!inRange) return false;
-      if (!taskSearchText) return true;
-      const title = task.title || task.name || "";
-      const status = task.columnName || task.status || "";
-      return (
-        matchesSearch(title, taskSearchText) ||
-        matchesSearch(status, taskSearchText)
-      );
-    });
-  }, [modalTasks, filterFrom, filterTo, taskSearchText]);
-
-  const pagedTasks = useMemo(() => {
-    const list = Array.isArray(filteredModalTasks) ? filteredModalTasks : [];
-    const start = Math.max(0, (modalPage - 1) * modalPageSize);
-    const end = start + modalPageSize;
-    return list.slice(start, end);
-  }, [filteredModalTasks, modalPage, modalPageSize]);
-
-  useEffect(() => {
-    if (!groupId) return;
-    const fetchTimeline = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const startDate = (filterFrom || dayjs().subtract(365, "day")).format(
-          "YYYY-MM-DD",
-        );
-        const endDate = (filterTo || dayjs().add(365, "day")).format(
-          "YYYY-MM-DD",
-        );
-        const res = await milestoneApi.getTimeline(
-          groupId,
-          startDate,
-          endDate
-        );
-        const payload = res.data;
-        setItems(getTimelineItems(payload));
-      } catch (err) {
-        setItems([]);
-        setError(
-          getErrorMessage(err) ||
-            t("actionFailed") ||
-            "Action failed"
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTimeline();
-  }, [groupId, filterFrom, filterTo, t]);
-
-  const sortedItems = useMemo(() => {
-    const list = Array.isArray(items) ? items : [];
-    const filtered = list.filter((item) => {
-      const inRange =
-        !filterFrom && !filterTo
-          ? true
-          : isWithinRange(item?.targetDate || item?.target_date);
-      if (!inRange) return false;
-      if (!searchText) return true;
-      const name = item?.name || item?.title || "";
-      const description = item?.description || "";
-      return (
-        matchesSearch(name, searchText) ||
-        matchesSearch(description, searchText)
-      );
-    });
-    const sorted = filtered.slice().sort((a, b) => {
-      const aDate = a?.targetDate || a?.target_date || null;
-      const bDate = b?.targetDate || b?.target_date || null;
-      if (!aDate && !bDate) return 0;
-      if (!aDate) return 1;
-      if (!bDate) return -1;
-      return dayjs(aDate).valueOf() - dayjs(bDate).valueOf();
-    });
-    return sortOrder === "newest" ? sorted.reverse() : sorted;
-  }, [items, sortOrder, filterFrom, filterTo, searchText]);
-
-  const pagedMilestones = useMemo(() => {
-    const start = Math.max(0, (timelinePage - 1) * timelinePageSize);
-    const end = start + timelinePageSize;
-    return sortedItems.slice(start, end);
-  }, [sortedItems, timelinePage, timelinePageSize]);
-
-  useEffect(() => {
-    setTimelinePage(1);
-  }, [sortOrder, items.length, filterFrom, filterTo, searchText]);
-
-  useEffect(() => {
-    setModalPage(1);
-  }, [filterFrom, filterTo, taskSearchText]);
-
-  if (loading) {
-    return (
-      <div className="text-sm text-gray-500">
-        {t("loading") || "Loading..."}
-      </div>
-    );
-  }
-
-  if (error) {
-    return <div className="text-sm text-red-500">{error}</div>;
-  }
+export default function TimelineTab({ page }) {
+  const t = useTimeline({ groupId: page.groupId });
+  const lastPage = Math.max(1, Math.ceil(t.total / t.pageSize));
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col">
-            <label className="text-[11px] font-semibold text-gray-500 uppercase mb-1">
-              {t("from") || "From"}
-            </label>
-            <DatePicker
-              value={filterFrom}
-              inputReadOnly
-              onChange={(value) => setFilterFrom(value)}
-              disabledDate={(current) =>
-                filterTo && current && current > filterTo.endOf("day")
-              }
-              className="w-36"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-[11px] font-semibold text-gray-500 uppercase mb-1">
-              {t("to") || "To"}
-            </label>
-            <DatePicker
-              value={filterTo}
-              inputReadOnly
-              onChange={(value) => setFilterTo(value)}
-              disabledDate={(current) =>
-                filterFrom && current && current < filterFrom.startOf("day")
-              }
-              className="w-36"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-[11px] font-semibold text-gray-500 uppercase mb-1">
-              {t("search") || "Search"}
-            </label>
-            <Input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder={t("search") || "Search"}
-              className="w-52"
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSortOrder("newest")}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-              sortOrder === "newest"
-                ? "border-blue-600 bg-blue-50 text-blue-700"
-                : "border-gray-200 text-gray-600 hover:border-gray-300"
-            }`}
-          >
-            {t("newest") || "Newest"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortOrder("oldest")}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-              sortOrder === "oldest"
-                ? "border-blue-600 bg-blue-50 text-blue-700"
-                : "border-gray-200 text-gray-600 hover:border-gray-300"
-            }`}
-          >
-            {t("oldest") || "Oldest"}
-          </button>
-        </div>
-      </div>
-      {sortedItems.length === 0 ? (
-        <div className="text-sm text-gray-500">
-          {t("noData") || "No results found."}
-        </div>
-      ) : (
+    <section className="card-raised overflow-hidden">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <span className="icon-tile h-9 w-9 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+          <CalendarRange size={18} />
+        </span>
+        <h2 className="mr-auto font-display text-lg font-bold text-ink">Dòng thời gian</h2>
         <div className="relative">
-          <div className="absolute left-3 top-2 bottom-2 w-px bg-gray-200" />
-          <div className="space-y-6">
-            {pagedMilestones.map((item, index) => {
-              const id = item.milestoneId || item.id || item._id;
-              const itemKey = String(
-                id || `${item.name}-${item.targetDate || item.target_date}-${index}`
-              );
-              const statusKey = (item.status || "").toLowerCase();
-              const color = statusColors[statusKey] || "default";
-              const tasks = getMilestoneTasks(item);
-              const total = item.totalItems ?? tasks.length ?? null;
-              const done = item.completedItems ?? null;
-              return (
-                <div key={itemKey} className="flex gap-4">
-                  <div className="relative w-6 flex justify-center">
-                    <div className="mt-2 h-2 w-2 rounded-full bg-blue-500" />
-                  </div>
-                  <div className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-sm font-semibold text-gray-900">
-                        {item.name || item.title || t("milestone") || "Milestone"}
-                      </h4>
-                      {item.status && <Tag color={color}>{item.status}</Tag>}
-                    </div>
-                    {item.description && (
-                      <p className="mt-1 text-xs text-gray-600">
-                        {item.description}
-                      </p>
-                    )}
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-gray-600">
-                      <span>
-                        {t("targetDate") || "Target date"}:{" "}
-                        {formatDate(item.targetDate || item.target_date)}
-                      </span>
-                      {Number.isFinite(Number(total)) && (
-                        <span>
-                          {t("items") || "items"}: {done ?? 0}/{total}
-                        </span>
-                      )}
-                    </div>
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+          <input className={`${FIELD} pl-9`} placeholder="Tìm cột mốc..." value={t.searchText} onChange={(e) => t.setSearchText(e.target.value)} />
+        </div>
+        <input type="date" className={FIELD} value={t.filterFrom || ""} onChange={(e) => t.setFilterFrom(e.target.value || null)} aria-label="Từ ngày" />
+        <input type="date" className={FIELD} value={t.filterTo || ""} onChange={(e) => t.setFilterTo(e.target.value || null)} aria-label="Đến ngày" />
+        <select className={FIELD} value={t.sortOrder} onChange={(e) => t.setSortOrder(e.target.value)}>
+          <option value="newest">Mới nhất trước</option>
+          <option value="oldest">Cũ nhất trước</option>
+        </select>
+      </div>
 
-                    <div className="mt-3">
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-700"
-                        onClick={() => handleOpenTasks(item)}
-                      >
-                        {t("view") || "View"} {t("tasks") || "Tasks"}
-                      </button>
+      {t.loading ? (
+        <p className="px-6 py-14 text-center text-sm text-ink-faint">Đang tải dòng thời gian...</p>
+      ) : t.error ? (
+        <p className="px-6 py-14 text-center text-sm text-rose-600">{t.error}</p>
+      ) : t.milestones.length === 0 ? (
+        <EmptyState icon={<Flag size={22} />} title="Chưa có cột mốc">
+          Cột mốcủa nhóm trong khoảng thời gian này sẽ hiện ở đây.
+        </EmptyState>
+      ) : (
+        <ol className="relative px-6 py-6">
+          <span className="absolute bottom-6 left-[2.15rem] top-6 w-0.5 bg-sunken" aria-hidden="true" />
+          {t.milestones.map((m) => {
+            const status = STATUS[String(m.status || "planned").toLowerCase()] || STATUS.planned;
+            const progress = getMilestoneProgress(m);
+            const overdue = getMilestoneOverdueInfo(m);
+            return (
+              <li key={m.milestoneId || m.id} className="relative flex gap-5 pb-6 last:pb-0">
+                <span className={`relative z-10 mt-1.5 h-4 w-4 shrink-0 rounded-full ring-4 ring-surface ${overdue.isOverdue ? "bg-rose-600" : status.dot}`} />
+                <div className="min-w-0 flex-1 rounded-2xl border border-line p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-base font-bold text-ink">{m.name || m.title}</h3>
+                    <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${status.chip}`}>{status.label}</span>
+                    {overdue.isOverdue && <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">Quá hạn {overdue.overdueDays} ngày</span>}
+                    <span className="ml-auto text-sm font-semibold text-ink-faint">{formatDate(m.targetDate || m.target_date)}</span>
+                  </div>
+                  {m.description && <p className="mt-1.5 text-sm leading-6 text-ink-soft dark:text-ink-faint">{m.description}</p>}
+                  <div className="mt-3 flex items-center gap-3">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+                      <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" style={{ width: `${Math.min(100, progress.percent)}%` }} />
                     </div>
+                    <span className="text-xs font-bold text-ink-soft dark:text-ink-faint">
+                      {progress.done}/{progress.total} · {Math.round(progress.percent)}%
+                    </span>
+                    <button type="button" onClick={() => t.openTasks(m)} className="btn-outline px-3 py-1 text-xs">
+                      Xem công việc
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-          {sortedItems.length > timelinePageSize && (
-            <div className="mt-6 flex justify-end">
-              <Pagination
-                current={timelinePage}
-                pageSize={timelinePageSize}
-                total={sortedItems.length}
-                onChange={(page) => setTimelinePage(page)}
-                showSizeChanger={false}
-              />
-            </div>
-          )}
-        </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
 
-      <Modal
-        open={modalOpen}
-        title={modalTitle}
-        onCancel={() => setModalOpen(false)}
-        footer={null}
-        destroyOnClose
-      >
-        {modalLoading ? (
-          <div className="flex justify-center py-6">
-            <Spin />
-          </div>
-        ) : filteredModalTasks.length === 0 ? (
-          <div className="text-sm text-gray-500">
-            {t("noItems") || "No items yet."}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <Input
-              value={taskSearchText}
-              onChange={(e) => setTaskSearchText(e.target.value)}
-              placeholder={t("searchTasks") || t("search") || "Search tasks"}
-            />
-            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200">
-              {pagedTasks.map((task, taskIndex) => (
-                <div
-                  key={
-                    task.backlogItemId ||
-                    task.taskId ||
-                    task.id ||
-                    `task-${taskIndex}`
-                  }
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-gray-900">
-                      {task.title || task.name || t("untitled") || "Untitled"}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {t("dueDate") || "Due date"}:{" "}
-                      {formatDate(task.dueDate || task.deadline || task.endDate)}
-                    </div>
-                  </div>
-                  <div className="text-xs text-gray-500">
-                    {task.columnName || task.status || "--"}
-                  </div>
-                </div>
-              ))}
-            </div>
+      <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3 text-sm">
+        <button type="button" disabled={t.page <= 1} onClick={() => t.setPage(t.page - 1)} className="btn-outline px-2.5 py-1.5" aria-label="Trang trước">
+          <ChevronLeft size={16} />
+        </button>
+        <span className="font-semibold text-ink-soft">
+          {t.page} / {lastPage}
+        </span>
+        <button type="button" disabled={t.page >= lastPage} onClick={() => t.setPage(t.page + 1)} className="btn-outline px-2.5 py-1.5" aria-label="Trang sau">
+          <ChevronRight size={16} />
+        </button>
+      </div>
 
-            <div className="flex justify-end">
-              <Pagination
-                current={modalPage}
-                pageSize={modalPageSize}
-                total={filteredModalTasks.length}
-                onChange={(page, size) => {
-                  setModalPage(page);
-                  setModalPageSize(size);
-                }}
-                showSizeChanger
-              />
-            </div>
-          </div>
+      <Modal open={t.tasksModal.open} onClose={t.closeTasks} title={`Công việc: ${t.tasksModal.title}`} size="max-w-2xl">
+        <input className={`${FIELD} mb-4 w-full`} placeholder="Tìm công việc..." value={t.tasksModal.searchText} onChange={(e) => t.tasksModal.setSearchText(e.target.value)} />
+        {t.tasksModal.loading ? (
+          <p className="py-8 text-center text-sm text-ink-faint">Đang tải...</p>
+        ) : t.tasksModal.tasks.length === 0 ? (
+          <p className="py-8 text-center text-sm text-ink-faint">Chưa có công việc.</p>
+        ) : (
+          <ul className="divide-y divide-line dark:divide-line">
+            {t.tasksModal.tasks.map((task, i) => (
+              <li key={task.id || task.backlogItemId || i} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <span className="truncate font-semibold text-ink">{task.title || task.name}</span>
+                <span className="shrink-0 rounded-md bg-sunken px-2 py-0.5 text-xs font-bold uppercase text-ink-soft dark:text-ink-faint">
+                  {task.columnName || task.status || "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Modal>
-    </div>
+    </section>
   );
 }

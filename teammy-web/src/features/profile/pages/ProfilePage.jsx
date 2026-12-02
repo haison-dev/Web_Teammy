@@ -1,249 +1,211 @@
-import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
+﻿import Avatar from "@/shared/components/Avatar";
+import { Link } from "react-router-dom";
+import { Briefcase, ExternalLink, GraduationCap, Hash, Mail, MessageSquare, Phone, Users } from "lucide-react";
 import LoadingState from "@/shared/components/LoadingState";
-import EditProfileModal from "@/features/profile/components/EditProfileModal";
-import ProfileHeader from "@/features/profile/components/ProfileHeader";
-import ProfileStats from "@/features/profile/components/ProfileStats";
-import ProfileOverview from "@/features/profile/components/ProfileOverview";
-import ProfileGroups from "@/features/profile/components/ProfileGroups";
-import ProfileSettings from "@/features/profile/components/ProfileSettings";
-import ProfilePostsTab from "@/features/profile/components/ProfilePostsTab";
-import { notification } from "antd";
-import { profileApi } from "@/features/profile/api/profileApi";
-import { getErrorMessage } from "@/shared/api/apiError";
-import { useAuthStore } from "@/features/auth/store/authStore";
-const ProfilePage = () => {
-  const { t } = useTranslation();
-  const userInfo = useAuthStore((state) => state.userInfo);
-  const updateUserInfo = useAuthStore((state) => state.updateUserInfo);
-  const role = useAuthStore((state) => state.role);
-  const refreshUser = useAuthStore((state) => state.refreshUser);
-  const token = useAuthStore((state) => state.token);
-  const navigate = useNavigate();
-  const { userId: profileUserId } = useParams();
-  const [profileData, setProfileData] = useState(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [profileLoading, setProfileLoading] = useState(false);
+import { useProfilePage, useProfileGroups, useProfilePosts } from "@/features/profile/hooks/useProfilePage";
+import { useProfileSettings } from "@/features/profile/hooks/useProfileSettings";
+import ProfileSettingsForm from "@/features/profile/components/ProfileSettingsForm";
 
-  // tab: overview | groups | settings
-  const [activeTab, setActiveTab] = useState("overview");
+// Trang hồ sơ: đầu trang (avatar, tên, thông tin liên hệ), bốn tab Tổng quan / Nhóm / Bài viết / Cài đặt.
+// Tab Cài đặt chỉ có ở hồ sơ của mình. Logic: useProfilePage, useProfileGroups, useProfilePosts, useProfileSettings.
 
-  // Có token nhưng chưa có thông tin người dùng thì tải lại từ máy chủ.
-  useEffect(() => {
-    if (!token || userInfo) return;
-    refreshUser().catch(() => {
-      notification.error({
-        message: t("fetchProfileFailed") || "Failed to fetch profile",
-        description: t("pleaseLoginAgain") || "Please log in again.",
-      });
-      navigate("/login");
-    });
-  }, [token, userInfo, refreshUser, navigate, t]);
+const TAB_LABELS = { overview: "Tổng quan", groups: "Nhóm", posts: "Bài viết", settings: "Cài đặt" };
 
-  // Fetch detailed profile data
-  useEffect(() => {
-    let mounted = true;
-    const fetchProfileData = async () => {
-      if (!token) return;
-      try {
-        setProfileLoading(true);
-        setProfileData(null);
-        const response = profileUserId
-          ? await profileApi.getByUserId(profileUserId)
-          : await profileApi.getMine();
-        if (mounted) {
-          setProfileData(response?.data || null);
-        }
-      } catch (error) {
-        notification.error({
-          message: t("fetchProfileFailed") || "Failed to fetch profile",
-          description:
-            getErrorMessage(error) ||
-            t("pleaseTryAgain") ||
-            "Please try again.",
-        });
-      } finally {
-        if (mounted) setProfileLoading(false);
-      }
-    };
-    fetchProfileData();
-    return () => {
-      mounted = false;
-    };
-  }, [token, profileUserId]);
+const ROLE_LABELS = { student: "Sinh viên", mentor: "Mentor", moderator: "Điều phối viên", admin: "Quản trị viên" };
 
-  const handleUpdateProfile = (updatedData) => {
-    if (profileUserId) return;
-    setProfileData(updatedData);
-    if (updatedData.displayName) {
-      const updatedUserInfo = {
-        ...userInfo,
-        name: updatedData.displayName,
-        displayName: updatedData.displayName,
-        skillsCompleted: updatedData.skillsCompleted,
-      };
-      updateUserInfo(updatedUserInfo);
-    }
-  };
-
-  const isOwnProfile = !profileUserId || profileUserId === userInfo?.userId;
-  const viewingOtherProfile = Boolean(
-    profileUserId && profileUserId !== userInfo?.userId
-  );
-  const targetUserId = profileUserId || userInfo?.userId || "";
-  const baseUser = viewingOtherProfile ? {} : userInfo || {};
-
-  // Normalize skills from API: accept either string ("a, b, c") or array and always convert to array
-  const normalizedSkills = profileData?.skills
-    ? Array.isArray(profileData.skills)
-      ? profileData.skills
-      : profileData.skills
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-    : [];
-
-  const profile = {
-    userId:
-      profileData?.userId ||
-      profileData?.id ||
-      profileData?.userID ||
-      targetUserId,
-    name:
-      profileData?.displayName ||
-      baseUser?.name ||
-      baseUser?.displayName ||
-      (targetUserId ? "User" : "Unnamed"),
-    email: profileData?.email || baseUser?.email || "",
-    phone: profileData?.phone || null,
-    gender: profileData?.gender || null,
-    studentCode: profileData?.studentCode || null,
-    role: profileData?.role || role || baseUser?.role || "Student",
-    photoURL:
-      profileData?.avatarUrl || baseUser?.photoURL || baseUser?.avatarUrl || "",
-    skillsCompleted:
-      profileData?.skillsCompleted ?? baseUser?.skillsCompleted ?? false,
-    skills: normalizedSkills.length ? normalizedSkills : null,
-    major: profileData?.majorName || "Software Engineering",
-    majorId: profileData?.majorId || baseUser?.majorId || null,
-    desiredPositionId:
-      profileData?.desiredPositionId || baseUser?.desiredPositionId || null,
-    desiredPositionName:
-      profileData?.desiredPositionName ||
-      profileData?.desiredPosition ||
-      baseUser?.desiredPositionName ||
-      null,
-    university: "FPT University",
-    joined: "Jan 2024",
-    activeProjects: 1,
-    completedProjects: 5,
-    skillCount: normalizedSkills.length,
-    portfolioUrl: profileData?.portfolioUrl || "",
-  };
-
-  if (profileLoading && !profileData) {
-    return (
-      <LoadingState
-        message="Preparing your profile..."
-        subtext="Hold on a second while we fetch your latest details."
-      />
-    );
-  }
-
-  return (
-    <div className="bg-[#f9fafb] mt-16 md:mt-20 mb-24 md:mb-32">
-      {/* HEADER */}
-      <ProfileHeader profile={profile} isOwnProfile={isOwnProfile} />
-
-      {/* CONTENT: stats + tabs */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 md:space-y-8 mt-6">
-        {/* STAT CARDS */}
-        <ProfileStats profile={profile} />
-
-        {/* TABS HEADER */}
-        <div className="mt-4 flex justify-start">
-          <div className="inline-flex rounded-2xl bg-gray-100 px-1.5 py-1.5">
-            {/* Overview */}
-            <button
-              onClick={() => setActiveTab("overview")}
-              className={`px-6 py-2 text-sm font-medium rounded-xl transition ${
-                activeTab === "overview"
-                  ? "bg-white text-gray-900 shadow-sm border-gray-200"
-                  : "bg-transparent text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              Overview
-            </button>
-
-            {/* My Groups */}
-            <button
-              onClick={() => setActiveTab("groups")}
-              className={`px-6 py-2 text-sm font-medium rounded-xl transition ${
-                activeTab === "groups"
-                  ? "bg-white text-gray-900 shadow-sm border-gray-200"
-                  : "bg-transparent text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              My Groups
-            </button>
-
-            {/* Posts */}
-            <button
-              onClick={() => setActiveTab("posts")}
-              className={`px-6 py-2 text-sm font-medium rounded-xl transition ${
-                activeTab === "posts"
-                  ? "bg-white text-gray-900 shadow-sm border-gray-200"
-                  : "bg-transparent text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              Posts
-            </button>
-
-            {/* Settings - Only show for own profile */}
-            {isOwnProfile && (
-              <button
-                onClick={() => setActiveTab("settings")}
-                className={`px-6 py-2 text-sm font-medium rounded-xl transition ${
-                  activeTab === "settings"
-                    ? "bg-white text-gray-900 shadow-sm border-gray-200"
-                    : "bg-transparent text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                Settings
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* TABS CONTENT */}
-        <div className="bg-white rounded-2xl shadow-sm p-4 md:p-6">
-          {activeTab === "overview" && <ProfileOverview profile={profile} />}
-          {activeTab === "groups" &&
-            (isOwnProfile ? (
-              <ProfileGroups userId={profile.userId} />
-            ) : (
-              <div className="py-8 text-center text-sm text-gray-500">
-                Group list is only visible on your own profile.
-              </div>
-            ))}
-          {activeTab === "posts" && <ProfilePostsTab userId={profile.userId} />}
-          {activeTab === "settings" && isOwnProfile && (
-            <ProfileSettings profile={profile} onUpdate={handleUpdateProfile} />
-          )}
-        </div>
-      </div>
-
-      {isOwnProfile && (
-        <EditProfileModal
-          isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
-          profileData={profileData}
-          onUpdate={handleUpdateProfile}
-        />
-      )}
-    </div>
-  );
+const GROUP_STATUS = {
+  recruiting: "Đang tuyển",
+  active: "Đang hoạt động",
+  pending_close: "Chờ đóng nhóm",
+  closed: "Đã đóng",
 };
 
-export default ProfilePage;
+function InfoRow({ icon, label, children }) {
+  if (!children) return null;
+  return (
+    <div className="flex items-start gap-3 py-2.5">
+      <span className="mt-0.5 text-ink-faint dark:text-ink-faint">{icon}</span>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium uppercase tracking-wider text-ink-faint dark:text-ink-faint">{label}</dt>
+        <dd className="break-words text-[15px] text-ink">{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+function SkillTags({ skills }) {
+  if (!skills?.length) return <p className="text-sm text-ink-faint dark:text-ink-faint">Chưa khai báo kỹ năng.</p>;
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {skills.map((skill) => (
+        <li key={skill} className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-300">
+          {skill}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Empty({ children }) {
+  return <p className="card-raised px-6 py-10 text-center text-sm text-ink-faint dark:text-ink-faint">{children}</p>;
+}
+
+function Overview({ profile }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <section className="card-raised p-6">
+        <h2 className="font-display text-lg font-bold text-ink">Thông tin</h2>
+        <dl className="mt-2 divide-y divide-line dark:divide-line">
+          <InfoRow icon={<Hash size={16} />} label="Mã sinh viên">{profile.studentCode}</InfoRow>
+          <InfoRow icon={<Mail size={16} />} label="Email">{profile.email}</InfoRow>
+          <InfoRow icon={<Phone size={16} />} label="Điện thoại">{profile.phone}</InfoRow>
+          <InfoRow icon={<GraduationCap size={16} />} label="Chuyên ngành">{profile.major}</InfoRow>
+          <InfoRow icon={<Briefcase size={16} />} label="Vị trí mong muốn">{profile.desiredPositionName}</InfoRow>
+          <InfoRow icon={<ExternalLink size={16} />} label="Portfolio">
+            {profile.portfolioUrl && (
+              <a href={profile.portfolioUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline dark:text-brand-300">
+                {profile.portfolioUrl}
+              </a>
+            )}
+          </InfoRow>
+        </dl>
+      </section>
+
+      <section className="card-raised p-6">
+        <h2 className="font-display text-lg font-bold text-ink">
+          Kỹ năng <span className="text-sm font-normal text-ink-faint">({profile.skillCount})</span>
+        </h2>
+        <div className="mt-4">
+          <SkillTags skills={profile.skills} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function GroupsTab({ groups, isOwnProfile }) {
+  if (!isOwnProfile) return <Empty>Danh sách nhóm chỉ hiển thị trên hồ sơ của chính bạn.</Empty>;
+  if (groups.loading) return <LoadingState message="Đang tải nhóm..." />;
+  if (!groups.groups.length) return <Empty>Bạn chưa tham gia nhóm nào.</Empty>;
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {groups.groups.map((g) => (
+        <li key={g.id} className="card-raised p-5">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile">
+              <Users size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => groups.openGroup(g.id)} className="truncate text-left font-display text-base font-bold text-ink hover:underline">
+                {g.name}
+              </button>
+              <p className="mt-0.5 text-sm text-ink-faint dark:text-ink-faint">
+                {GROUP_STATUS[String(g.status).toLowerCase()] || g.status}
+                {g.role && ` · ${g.role}`}
+              </p>
+            </div>
+          </div>
+          {g.progress > 0 && (
+            <div className="mt-4">
+              <div className="h-1.5 overflow-hidden rounded-full bg-sunken">
+                <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, g.progress)}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-ink-faint dark:text-ink-faint">Tiến độ {g.progress}%</p>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PostsTab({ posts }) {
+  if (posts.loading) return <LoadingState message="Đang tải bài viết..." />;
+  if (!posts.posts.length) return <Empty>Chưa có bài viết nào.</Empty>;
+  return (
+    <ul className="space-y-4">
+      {posts.posts.map((post) => (
+        <li key={post.id} className="card-raised p-5">
+          {post.title && <h3 className="font-display text-base font-bold text-ink">{post.title}</h3>}
+          <p className="mt-1 whitespace-pre-line text-[15px] leading-6 text-ink-soft dark:text-ink-faint">{post.description}</p>
+          {post.createdAt && <p className="mt-3 text-xs text-ink-faint">{new Date(post.createdAt).toLocaleDateString("vi-VN")}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function ProfilePage() {
+  const page = useProfilePage();
+  const groups = useProfileGroups(page.isOwnProfile ? page.profile.userId : null);
+  const posts = useProfilePosts(page.profile.userId);
+  const settings = useProfileSettings({ profile: page.profile, onUpdate: page.applyUpdate });
+  if (page.loading) return <LoadingState message="Đang tải hồ sơ..." />;
+
+  const { profile, isOwnProfile, activeTab } = page;
+  const tabs = isOwnProfile ? ["overview", "groups", "posts", "settings"] : ["overview", "posts"];
+  const roleKey = String(profile.role || "").toLowerCase().replace(/^role[_-]?/, "");
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {/* Đầu trang */}
+      <header className="card-raised flex flex-wrap items-center gap-6 p-6 sm:p-8">
+        <Avatar name={profile.name} url={profile.photoURL} size="xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-bold text-ink">{profile.name}</h1>
+          <p className="mt-1 text-sm text-ink-faint dark:text-ink-faint">
+            {ROLE_LABELS[roleKey] || profile.role}
+            {profile.major && ` · ${profile.major}`}
+          </p>
+          {profile.desiredPositionName && (
+            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs text-ink-soft dark:text-ink-faint">
+              <Briefcase size={12} /> {profile.desiredPositionName}
+            </span>
+          )}
+        </div>
+        {!isOwnProfile && (
+          <button type="button" onClick={page.messageUser} className="btn-primary px-4 py-2 text-sm">
+            <MessageSquare size={16} /> Nhắn tin
+          </button>
+        )}
+      </header>
+
+      {/* Nhắc hoàn thiện hồ sơ */}
+      {isOwnProfile && !profile.skillsCompleted && (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          Hồ sơ chưa hoàn thiện. Hãy chọn vị trí mong muốn và ít nhất 3 kỹ năng ở tab{" "}
+          <button type="button" className="font-semibold underline" onClick={() => page.setActiveTab("settings")}>
+            Cài đặt
+          </button>{" "}
+          để được gợi ý nhóm phù hợp.
+        </p>
+      )}
+
+      {/* Tab */}
+      <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-line" aria-label="Các phần của hồ sơ">
+        {tabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => page.setActiveTab(tab)}
+            aria-current={activeTab === tab ? "page" : undefined}
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+              activeTab === tab
+                ? "border-brand-400 text-brand-700 dark:border-brand-400 dark:text-brand-300"
+                : "border-transparent text-ink-faint hover:text-ink dark:text-ink-faint"
+            }`}
+          >
+            {TAB_LABELS[tab]}
+          </button>
+        ))}
+      </nav>
+
+      <div className="mt-6">
+        {activeTab === "overview" && <Overview profile={profile} />}
+        {activeTab === "groups" && isOwnProfile && <GroupsTab groups={groups} isOwnProfile={isOwnProfile} />}
+        {activeTab === "posts" && <PostsTab posts={posts} />}
+        {activeTab === "settings" && isOwnProfile && <ProfileSettingsForm settings={settings} />}
+      </div>
+    </div>
+  );
+}
