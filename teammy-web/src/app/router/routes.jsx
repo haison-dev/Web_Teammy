@@ -1,5 +1,6 @@
 ﻿import { lazy } from "react";
 import MainLayout from "@/app/layouts/MainLayout";
+import PublicLayout from "@/app/layouts/PublicLayout";
 import DashboardLayout from "@/app/layouts/DashboardLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -45,12 +46,19 @@ const ModeratorAnnouncementsPage = lazy(() => import("@/features/announcements/p
 const ImportTopicsPage = lazy(() => import("@/features/topics/pages/ImportTopicsPage"));
 
 const routes = [
-  // Public
+  // Trang giới thiệu và đăng nhập: chỉ có header công khai
   {
-    element: <MainLayout />,
+    element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/login", element: <LoginPage /> },
+    ],
+  },
+
+  // Hồ sơ cá nhân: dùng topbar ứng dụng
+  {
+    element: <MainLayout />,
+    children: [
       { path: "/profile", element: <ProfilePage /> },
       { path: "/profile/:userId", element: <ProfilePage /> },
     ],
@@ -58,16 +66,19 @@ const routes = [
 
   {
     element: (
-      <ProtectedRoute allowedRoles={["student"]} requiresProfile={true} />
+      <ProtectedRoute allowedRoles={["student"]} />
     ),
     children: [
       {
-        element: <MainLayout />,
+        // requireProfile: sinh viên phải hoàn thiện hồ sơ trước khi dùng các trang này.
+        element: <MainLayout requireProfile />,
         children: [
           { path: "/discover", element: <DiscoverTopicsPage /> },
           { path: "/forum", element: <ForumPage /> },
           { path: "/my-group", element: <MyGroupsPage /> },
           { path: "/my-group/:id", element: <GroupDetailPage /> },
+          // Không gian làm việc thuộc về nhóm; /workspace mở nhóm dùng gần nhất.
+          { path: "/my-group/:id/workspace", element: <WorkspacePage /> },
           { path: "/workspace", element: <WorkspacePage /> },
           { path: "/messages", element: <MessagesPage /> },
           { path: "/messages/:userId", element: <MessagesPage /> },

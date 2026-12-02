@@ -1,48 +1,47 @@
-﻿import { getTranslation } from "@/shared/i18n/translations";
 import { GaugeIcon, UsersIcon, SearchIcon, SettingsIcon, HouseIcon, BellIcon, HistoryIcon, FileTextIcon, UserIcon, TagsIcon, LightbulbIcon, ChartColumnIcon, MessageSquareIcon, CalendarIcon } from "lucide-react";
 
-export const getRoleMenus = (role, language = "EN") => {
+export const getRoleMenus = (role) => {
   const roleMenus = {
     mentor: [
       {
         key: "dashboard",
-        label: getTranslation("dashboard", language),
+        label: "Bảng điều khiển",
         path: "/mentor/dashboard",
         icon: <ChartColumnIcon size="1em" />,
       },
       {
         key: "discover",
-        label: getTranslation("discover", language),
+        label: "Khám Phá",
         path: "/mentor/discover",
         icon: <HouseIcon size="1em" />,
       },
       {
         key: "invitations",
-        label: getTranslation("invitations", language),
+        label: "Lời mời",
         path: "/mentor/invitations",
         icon: <BellIcon size="1em" />,
       },
       {
         key: "my-topics",
-        label: getTranslation("topics", language),
+        label: "Chủ Đề",
         path: "/mentor/my-topics",
         icon: <TagsIcon size="1em" />,
       },
       {
         key: "my-groups",
-        label: getTranslation("myGroups", language),
+        label: "Nhóm Của Tôi",
         path: "/mentor/my-groups",
         icon: <UsersIcon size="1em" />,
       },
       {
         key: "chat",
-        label: getTranslation("messages", language),
+        label: "Tin nhắn",
         path: "/mentor/messages",
         icon: <MessageSquareIcon size="1em" />,
       },
       // {
       //   key: "notifications",
-      //   label: getTranslation("notifications", language),
+      //   label: "Thông Báo",
       //   path: "/mentor/notifications",
       //   icon: <BellIcon size="1em" />,
       // },
@@ -50,49 +49,49 @@ export const getRoleMenus = (role, language = "EN") => {
     admin: [
       {
         key: "c",
-        label: getTranslation("dashboard", language),
+        label: "Bảng điều khiển",
         path: "/admin/dashboard",
         icon: <HouseIcon size="1em" />,
       },
       {
         key: "users",
-        label: getTranslation("managementUsers", language),
+        label: "Quản Lý Người Dùng",
         path: "/admin/users",
         icon: <UsersIcon size="1em" />,
       },
       {
         key: "majors",
-        label: getTranslation("managementMajors", language),
+        label: "Quản Lý Chuyên Ngành",
         path: "/admin/majors",
         icon: <TagsIcon size="1em" />,
       },
       {
         key: "positions",
-        label: getTranslation("managementPositions", language),
+        label: "Quản Lý Vị Trí",
         path: "/admin/positions",
         icon: <SettingsIcon size="1em" />,
       },
       {
         key: "skills",
-        label: getTranslation("managementSkills", language),
+        label: "Quản lý kĩ năng",
         path: "/admin/skills",
         icon: <LightbulbIcon size="1em" />,
       },
       {
         key: "semesters",
-        label: getTranslation("semesterManagement", language),
+        label: "Quản Lý Học Kỳ",
         path: "/admin/semesters",
         icon: <CalendarIcon size="1em" />,
       },
       {
         key: "logs",
-        label: getTranslation("auditLogs", language),
+        label: "Nhật Ký Kiểm Toán",
         path: "/admin/logs",
         icon: <HistoryIcon size="1em" />,
       },
       {
         key: "reports",
-        label: getTranslation("report", language),
+        label: "Báo Cáo",
         path: "/admin/reports",
         icon: <FileTextIcon size="1em" />,
       },
@@ -100,25 +99,25 @@ export const getRoleMenus = (role, language = "EN") => {
     moderator: [
       {
         key: "dashboard",
-        label: getTranslation("dashboard", language),
+        label: "Bảng điều khiển",
         path: "/moderator/dashboard",
         icon: <HouseIcon size="1em" />,
       },
       {
         key: "group",
-        label: getTranslation("groupManagement", language),
+        label: "Quản Lý Nhóm",
         path: "/moderator/group",
         icon: <UsersIcon size="1em" />,
       },
       {
         key: "topic",
-        label: getTranslation("topicManagement", language),
+        label: "Quản Lý Chủ Đề",
         path: "/moderator/topic",
         icon: <TagsIcon size="1em" />,
       },
       {
         key: "notifications",
-        label: getTranslation("notifications", language),
+        label: "Thông Báo",
         path: "/moderator/notifications",
         icon: <BellIcon size="1em" />,
       },
@@ -126,13 +125,13 @@ export const getRoleMenus = (role, language = "EN") => {
     student: [
       {
         key: "project",
-        label: getTranslation("myGroups", language),
+        label: "Nhóm Của Tôi",
         path: "/student/my-group",
         icon: <GaugeIcon size="1em" />,
       },
       {
         key: "discover",
-        label: getTranslation("discoverMentors", language),
+        label: "Khám Phá Mentor",
         path: "/student/discover",
         icon: <SearchIcon size="1em" />,
       },

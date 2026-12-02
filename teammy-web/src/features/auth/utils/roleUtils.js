@@ -15,7 +15,9 @@ export const STAFF_ROLES = Object.freeze(["admin", "moderator", "mentor"]);
 
 export const isStaffRole = (role) => STAFF_ROLES.includes(normalizeRole(role));
 
+// Trang đầu tiên sau khi đăng nhập, theo vai trò.
 const HOME_PATHS = {
+  student: "/forum",
   admin: "/admin/dashboard",
   mentor: "/mentor/dashboard",
   moderator: "/moderator/dashboard",

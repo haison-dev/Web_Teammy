@@ -2,7 +2,6 @@
 import { invitationApi } from "@/features/invitations/api/invitationApi";
 import { useInvitationStore } from "@/features/invitations/store/invitationStore";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useGroupStatusNotifications } from "./useGroupStatusNotifications";
 
@@ -14,17 +13,16 @@ export const getInviteKey = (inv = {}) => {
 };
 
 const useRelativeTime = () => {
-  const { t } = useTranslation();
   return useCallback(
     (iso) => {
       if (!iso) return "";
       const diff = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-      if (diff < 60) return `${Math.floor(diff)} ${t("secondsAgo") || "seconds ago"}`;
-      if (diff < 3600) return `${Math.floor(diff / 60)} ${t("minutesAgo") || "minutes ago"}`;
-      if (diff < 86400) return `${Math.floor(diff / 3600)} ${t("hoursAgo") || "hours ago"}`;
-      return `${Math.floor(diff / 86400)} ${t("daysAgo") || "days ago"}`;
+      if (diff < 60) return `${Math.floor(diff)} ${"giây trước"}`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} ${"phút trước"}`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} ${"giờ trước"}`;
+      return `${Math.floor(diff / 86400)} ${"ngày trước"}`;
     },
-    [t],
+    [],
   );
 };
 
@@ -38,7 +36,6 @@ const useRelativeTime = () => {
  * accept(n) / reject(n) xử lý lời mời; processingId là id đang xử lý (chặn bấm hai lần).
  */
 export const useInvitationNotifications = () => {
-  const { t } = useTranslation();
   const formatRelative = useRelativeTime();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.role);
@@ -56,14 +53,14 @@ export const useInvitationNotifications = () => {
       const isPostInvite = inv.type === "profile-post" || inv.type === "post";
       const inviter =
         inv.invitedByName || inv.invitedBy || inv.leaderDisplayName || inv.leaderName || inv.senderName ||
-        t("someone") || "Someone";
+        "Ai đó";
       return {
         id: getInviteKey(inv),
         invitationId: inv.invitationId || inv.id,
         type: isPostInvite ? "post" : "realtime",
         postId: inv.postId,
         candidateId: inv.candidateId,
-        title: t("groupInviteTitle") || "Group invitation",
+        title: "Lời mời tham gia nhóm",
         message: isPostInvite
           ? `${inviter} invited you from a profile post${inv.postTitle ? `: ${inv.postTitle}` : ""}`
           : `${inviter} invited you to ${inv.groupName || inv.projectName || "a group"}`,
@@ -71,7 +68,7 @@ export const useInvitationNotifications = () => {
         actions: ["reject", "accept"],
       };
     },
-    [t, formatRelative],
+    [formatRelative],
   );
 
   useGroupStatusNotifications(role, (item) => setNotifications((prev) => [item, ...prev]));
@@ -111,9 +108,9 @@ export const useInvitationNotifications = () => {
         const directItems = (Array.isArray(directRes?.data) ? directRes.data : []).map((i) => ({
           id: getInviteKey(i) || i.invitationId || i.id,
           type: "direct",
-          title: t("groupInviteTitle") || "Group invitation",
-          message: `${i.invitedByName || t("someone") || "Someone"} ${
-            t("invitedToProject") || "invited you to the project:"
+          title: "Lời mời tham gia nhóm",
+          message: `${i.invitedByName || "Ai đó"} ${
+            "đã mời bạn tham gia dự án:"
           } ${i.groupName || ""}`,
           time: formatRelative(i.createdAt),
           actions: ["reject", "accept"],
@@ -123,8 +120,8 @@ export const useInvitationNotifications = () => {
           type: "post",
           postId: p.postId,
           candidateId: p.candidateId,
-          title: t("postInviteTitle"),
-          message: `${p.leaderDisplayName || t("someone")} ${t("invitedYouFromPost")}`,
+          title: "Lời Mời Từ Bài Đăng",
+          message: `${p.leaderDisplayName || "Ai đó"} ${"đã mời bạn từ bài đăng cá nhân của bạn"}`,
           time: formatRelative(p.createdAt),
           actions: ["reject", "accept"],
         }));
@@ -135,7 +132,7 @@ export const useInvitationNotifications = () => {
             type: "application",
             applicationId: app.id,
             groupId: app.groupId,
-            title: t("newApplication") || "New Application",
+            title: "Đơn xin gia nhập mới",
             message: `${app.userName || "A student"} applied to your group`,
             name: app.userName,
             avatarUrl: app.userAvatar,
@@ -172,10 +169,10 @@ export const useInvitationNotifications = () => {
       }
       setNotifications((prev) => prev.filter((x) => x.id !== n.id));
       if (n.invitationId || n.id) removeInvitation(n.invitationId || n.id);
-      if (accepted) notify.success(t("acceptSuccess") || "Accepted");
-      else notify.info(t("declineInfo") || "Declined");
+      if (accepted) notify.success("Đã chấp nhận");
+      else notify.info("Đã từ chối");
     } catch {
-      notify.error(accepted ? t("approveFailed") || "Accept failed" : t("rejectFailed") || "Decline failed");
+      notify.error(accepted ? "Chấp nhận thất bại" : "Từ chối thất bại");
     } finally {
       processingRef.current = null;
       setProcessingId(null);

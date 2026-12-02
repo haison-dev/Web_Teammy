@@ -16,9 +16,10 @@ const RULES = {
 
 /**
  * Đăng nhập bằng email và mật khẩu. Đã đăng nhập thì chuyển về trang chủ theo vai trò.
+ * onSuccess: gọi sau khi đăng nhập thành công, trước khi chuyển trang (modal dùng để tự đóng).
  * Dùng: <form onSubmit={submit}><input {...form.bind("email")} /> {form.errors.email} ...</form>
  */
-export const useLoginForm = () => {
+export const useLoginForm = ({ onSuccess } = {}) => {
   const login = useAuthStore((state) => state.login);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userInfo = useAuthStore((state) => state.userInfo);
@@ -46,6 +47,7 @@ export const useLoginForm = () => {
     try {
       const userData = await login(values.email.trim(), values.password);
       notify.success("Đăng nhập thành công!");
+      onSuccess?.(userData);
       navigate(getHomePath(userData?.role));
     } catch (error) {
       notify.error("Đăng nhập thất bại", getErrorMessage(error, "Vui lòng thử lại."));
