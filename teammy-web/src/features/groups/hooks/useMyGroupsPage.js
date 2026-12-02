@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups";
 
@@ -14,17 +13,15 @@ const formatRoleLabel = (role) =>
  * Toàn bộ dữ liệu từ useMyGroups; thêm nhãn vai trò và tab con của mục ứng tuyển.
  */
 export const useMyGroupsPage = () => {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const userInfo = useAuthStore((state) => state.userInfo);
   const [applicationSubTab, setApplicationSubTab] = useState("applications");
-  const data = useMyGroups(t, navigate, userInfo);
+  const data = useMyGroups(navigate, userInfo);
 
   /** Nhãn vai trò trong nhóm: trưởng nhóm, hoặc vai trò đã dịch, mặc định "Member". */
   const getRoleLabel = (group) => {
-    if (group.isLeader) return formatRoleLabel(t("teamLeader") || t("leader") || group.displayRole || "Team Leader");
-    const key = typeof group.displayRole === "string" ? group.displayRole.toLowerCase() : group.displayRole;
-    return (key ? t(key) : null) || formatRoleLabel(group.displayRole) || t("member") || "Member";
+    if (group.isLeader) return "Trưởng Nhóm";
+    return formatRoleLabel(group.displayRole) || "Thành viên";
   };
 
   return { ...data, applicationSubTab, setApplicationSubTab, getRoleLabel };

@@ -1,5 +1,4 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "@/shared/hooks/useTranslation";
 import { userApi } from "@/features/users/api/userApi";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { boardApi } from "@/features/workspace/api/boardApi";
@@ -13,7 +12,6 @@ import logger from "@/shared/utils/logger";
  * chọn một người rồi gửi lời mời.
  */
 export const useAddMember = ({ open, groupId, onAdd, onClose }) => {
-  const { t } = useTranslation();
   const [query, setQueryState] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState([]);
@@ -62,22 +60,22 @@ export const useAddMember = ({ open, groupId, onAdd, onClose }) => {
 
   const invite = async () => {
     if (!selected) {
-      notify.info(t("pleaseSelectUser") || "Please select a user first");
+      notify.info("Vui lòng chọn người dùng");
       return;
     }
     if (!groupId) {
-      notify.info(t("missingGroupId") || "Missing group id");
+      notify.info("ID nhóm bị thiếu");
       return;
     }
     setLoading(true);
     try {
       await groupApi.inviteMember(groupId, { userId: selected.userId });
       onAdd?.(selected);
-      notify.success(t("inviteSent") || "Invitation sent");
+      notify.success("Lời mời đã gửi");
       onClose?.();
     } catch (error) {
       const message = getErrorMessage(error);
-      notify.info(typeof message === "string" && message ? message : t("inviteFailed") || "Failed to send invitation");
+      notify.info(typeof message === "string" && message ? message : "Không thể gửi lời mời");
     } finally {
       setLoading(false);
     }
@@ -104,7 +102,6 @@ export const useAddMember = ({ open, groupId, onAdd, onClose }) => {
 
 /** Tệp chung của nhóm: tải lên (kèm mô tả) và xóa. onChanged được gọi để tải lại danh sách. */
 export const useGroupFiles = ({ groupId, onChanged, readOnly = false }) => {
-  const { t } = useTranslation();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
@@ -114,11 +111,11 @@ export const useGroupFiles = ({ groupId, onChanged, readOnly = false }) => {
   const upload = async () => {
     if (readOnly) return;
     if (!selectedFile) {
-      notify.info(t("validationError") || "Validation error", t("pleaseSelectFile") || "Please select a file");
+      notify.info("Lỗi xác thực", "Vui lòng chọn một file");
       return;
     }
     if (!groupId) {
-      notify.info(t("error") || "Error", t("groupIdRequired") || "Group ID is required");
+      notify.info("Lỗi", "Cần có ID nhóm");
       return;
     }
     setUploading(true);
@@ -127,13 +124,13 @@ export const useGroupFiles = ({ groupId, onChanged, readOnly = false }) => {
       formData.append("file", selectedFile);
       if (description.trim()) formData.append("description", description.trim());
       await boardApi.uploadFile(groupId, formData);
-      notify.success(t("success") || "Success", t("fileUploadedSuccess") || "File uploaded successfully");
+      notify.success("Thành công", "Tải file lên thành công");
       setUploadOpen(false);
       setDescription("");
       setSelectedFile(null);
       onChanged?.();
     } catch (error) {
-      notify.info(t("uploadFailed") || "Upload failed", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again");
+      notify.info("Tải lên thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setUploading(false);
     }
@@ -141,15 +138,15 @@ export const useGroupFiles = ({ groupId, onChanged, readOnly = false }) => {
 
   const remove = async (file) => {
     if (readOnly || !file) return;
-    const ok = await confirm({ title: t("confirmDeleteFile") || "Delete this file?", content: file.name, okText: t("delete") || "Delete", danger: true });
+    const ok = await confirm({ title: "Xóa tệp này?", content: file.name, okText: "Xóa", danger: true });
     if (!ok) return;
     setDeletingFileId(file.id);
     try {
       await boardApi.removeFile(groupId, file.id);
-      notify.success(t("success") || "Success", t("fileDeletedSuccess") || "File deleted successfully");
+      notify.success("Thành công", "Xóa file thành công");
       onChanged?.();
     } catch (error) {
-      notify.info(t("deleteFailed") || "Delete failed", getErrorMessage(error) || t("pleaseTryAgain") || "Please try again");
+      notify.info("Xóa thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setDeletingFileId(null);
     }

@@ -7,7 +7,7 @@ import { getErrorMessage } from "@/shared/api/apiError";
  * Kích hoạt nhóm (khóa nhóm cho học kỳ). Chỉ người có quyền sửa, nhóm chưa active/closed,
  * và nhóm phải có đề tài cùng mentor.
  */
-export const useGroupActivation = ({ group, t, id, setGroup }) => {
+export const useGroupActivation = ({ group, id, setGroup }) => {
   const canActivateGroup = useMemo(() => {
     if (!group) return false;
     const status = String(group.status || "").toLowerCase();
@@ -20,36 +20,35 @@ export const useGroupActivation = ({ group, t, id, setGroup }) => {
     const hasMentor = Array.isArray(group?.mentors) && group.mentors.length > 0;
     if (!group.topicId || !hasMentor) {
       notify.info(
-        t("cannotActivateGroup") || "Cannot activate group",
-        t("groupMustSelectTopicAndMentor") || "Group must select a topic and mentor before confirming.",
+        "Không thể xác nhận nhóm",
+        "Nhóm cần chọn đề tài và mentor trước khi xác nhận.",
         { duration: 5000 },
       );
       return;
     }
 
     const ok = await confirm({
-      title: t("confirmActivateGroup") || "Confirm activate group?",
+      title: "Xác nhận kích hoạt nhóm?",
       content:
-        t("confirmActivateGroupMessage") ||
-        "Once activated, your group will be locked for this semester. Do you want to continue?",
-      okText: t("confirm") || "Confirm",
-      cancelText: t("cancel") || "Cancel",
+        "Khi kích hoạt, thông tin nhóm sẽ được cố định cho học kỳ này. Bạn có chắc chắn muốn tiếp tục?",
+      okText: "Xác nhận",
+      cancelText: "Hủy",
     });
     if (!ok) return;
 
     try {
       await groupApi.activate(id || group.id);
-      notify.success(t("groupActivated") || "Group activated successfully");
+      notify.success("Kích hoạt nhóm thành công");
       setGroup((prev) => (prev ? { ...prev, status: "active", statusText: "active" } : prev));
     } catch (error) {
       // Backend trả 409 kèm lý do khi nhóm chưa đủ điều kiện kích hoạt.
       notify.info(
-        error?.status === 409 ? t("cannotActivateGroup") || "Cannot activate group" : t("error") || "Error",
-        getErrorMessage(error) || t("failedToActivateGroup") || "Failed to activate group. Please try again.",
+        error?.status === 409 ? "Không thể xác nhận nhóm" : "Lỗi",
+        getErrorMessage(error) || "Kích hoạt nhóm thất bại. Vui lòng thử lại.",
         { duration: 6000 },
       );
     }
-  }, [group, canActivateGroup, t, id, setGroup]);
+  }, [group, canActivateGroup, id, setGroup]);
 
   return { canActivateGroup, handleActivateGroup };
 };

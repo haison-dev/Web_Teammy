@@ -2,7 +2,6 @@
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
 import { normalizeGroup, mapPendingRequest } from "@/features/groups/utils/groupUtils";
-import { majorApi } from "@/features/catalog/api/majorApi";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { projectReportApi } from "@/features/workspace/api/projectReportApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -11,7 +10,7 @@ import { useInvitationStore } from "@/features/invitations/store/invitationStore
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
 
-export const useMyGroups = (t, navigate) => {
+export const useMyGroups = (navigate) => {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("groups");
@@ -29,7 +28,7 @@ export const useMyGroups = (t, navigate) => {
   useRealtimeEvent("PendingUpdated", (payload) => {
         const count = payload.candidates?.length || 0;
         if (count > 0) {
-          notify.success(t("newApplication") || "New Application", `You have ${count} new application${
+          notify.success("Đơn xin gia nhập mới", `You have ${count} new application${
               count > 1 ? "s" : ""
             }`, { duration: 4000 });
         }
@@ -76,21 +75,7 @@ export const useMyGroups = (t, navigate) => {
     }
   }, [applications]);
 
-  // Modal state
-  const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    maxMembers: 5,
-    majorId: "",
-    topicId: "",
-  });
-  const [errors, setErrors] = useState({});
-  const [majors, setMajors] = useState([]);
-  const [majorsLoading, setMajorsLoading] = useState(false);
   const hasFetchedGroupsRef = useRef(false);
-  const majorsFetchLock = useRef(false);
 
   const groupsById = useMemo(() => {
     const map = new Map();
@@ -110,81 +95,16 @@ export const useMyGroups = (t, navigate) => {
   const heroStats = useMemo(
     () => [
       {
-        label: t("activeGroups") || "Active groups",
+        label: "Nhóm đang hoạt động",
         value: groups.filter((g) => g.status !== "closed").length,
       },
       {
-        label: t("pendingApplications") || "Pending applications",
+        label: "Đơn chờ duyệt",
         value: pendingTotal,
       },
     ],
-    [groups, pendingTotal, t]
+    [groups, pendingTotal]
   );
-
-  const validate = () => {
-    const e = {};
-    if (!form.name.trim()) e.name = t("groupName") || "Group name is required";
-
-    // Remove majorId validation - no longer required
-    // Remove maxMembers validation - let API handle validation
-
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const resetModal = () => {
-    setForm({
-      name: "",
-      description: "",
-      maxMembers: 5,
-      majorId: "",
-      topicId: "",
-    });
-    setErrors({});
-    setSubmitting(false);
-  };
-
-  const closeModal = () => {
-    setOpen(false);
-    resetModal();
-  };
-
-  const requestCloseModal = () => {
-    if (!submitting) closeModal();
-  };
-
-  const handleFormChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleCreateGroup = async (e) => {
-    e?.preventDefault();
-    if (!validate()) return;
-    try {
-      setSubmitting(true);
-      const payload = {
-        name: form.name.trim(),
-        description: form.description.trim(),
-        maxMembers: Number(form.maxMembers) || 1,
-      };
-      const res = await groupApi.create(payload);
-      if (res?.data) {
-        notify.success(t("success") || "Group created!");
-        closeModal();
-        await fetchMyGroups();
-      }
-    } catch (error) {
-      // Extract error message from API response
-      // Handle both object response (getErrorMessage(error)) and string response
-      const errorMessage = 
-        getErrorMessage(error) || 
-        t("error") || 
-        "Failed to create group.";
-      notify.info(errorMessage);
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleViewGroup = (groupId) => navigate(`/my-group/${groupId}`);
 
@@ -193,13 +113,12 @@ export const useMyGroups = (t, navigate) => {
     const isActiveGroup = group && group.status === "active";
 
     const ok = await confirm({
-      title: t("confirmLeaveGroup") || "Leave Group",
+      title: "Rời Nhóm",
       content: isActiveGroup
-        ? t("leaveActiveGroupWarning") ||
-          "This group is currently active. Leaving will remove you from all ongoing activities. Are you sure you want to leave?"
-        : t("confirmLeaveGroupMessage") || `Are you sure you want to leave this group?`,
-      okText: t("leave") || "Leave",
-      cancelText: t("cancel") || "Cancel",
+        ? "Nhóm đang hoạt động. Bạn sẽ bị loại khỏi toàn bộ tiến trình."
+        : "Bạn có chắc chắn muốn rời nhóm?",
+      okText: "Rời khỏi",
+      cancelText: "Hủy",
       danger: true,
     });
     if (!ok) return;
@@ -207,9 +126,8 @@ export const useMyGroups = (t, navigate) => {
     // Nhóm đang hoạt động thì không được rời.
     if (isActiveGroup) {
       notify.info(
-        t("cannotLeaveActiveGroup") || "Cannot leave active group",
-        t("cannotLeaveActiveGroupDesc") ||
-          "You cannot leave a group that is currently active. Please wait until the group status changes or contact your mentor.",
+        "Không thể rời khi nhóm đang hoạt động",
+        "Vui lòng liên hệ mentor hoặc đợi nhóm đổi trạng thái.",
         { duration: 5000 },
       );
       return;
@@ -217,19 +135,18 @@ export const useMyGroups = (t, navigate) => {
 
     try {
       await groupApi.leave(groupId);
-      notify.success(t("leaveGroupSuccess") || "Successfully left the group");
+      notify.success("Đã rời nhóm thành công");
       await fetchMyGroups();
     } catch (error) {
       // 409: trưởng nhóm phải chuyển quyền trước khi rời nhóm.
       if (error?.status === 409) {
         notify.info(
-          t("cannotLeaveAsLeader") || "Cannot leave as leader",
-          t("transferLeadershipFirst") ||
-            "You must transfer leadership to another member before leaving the group. Please assign a new leader first.",
+          "Không thể rời nhóm khi là leader",
+          "Bạn phải chuyển quyền leader cho thành viên khác trước khi rời nhóm. Vui lòng chỉ định leader mới trước.",
           { duration: 6000 },
         );
       } else {
-        notify.info(t("error") || "Error", getErrorMessage(error) || t("failedToLeaveGroup") || "Failed to leave group.", { duration: 4000 });
+        notify.info("Lỗi", getErrorMessage(error) || "Rời nhóm thất bại", { duration: 4000 });
       }
     }
   };
@@ -248,9 +165,9 @@ export const useMyGroups = (t, navigate) => {
         );
         return clone;
       });
-      notify.success(t("approve") || "Approved");
+      notify.success("Chấp nhận");
     } catch {
-          notify.info(t("approveFailed") || "Approve failed");
+          notify.info("Chấp nhận thất bại");
     }
   };
 
@@ -268,9 +185,9 @@ export const useMyGroups = (t, navigate) => {
         );
         return clone;
       });
-      notify.info(t("reject") || "Rejected");
+      notify.info("Từ chối");
     } catch {
-      notify.info(t("rejectFailed") || "Reject failed");
+      notify.info("Từ chối thất bại");
     }
   };
 
@@ -287,9 +204,9 @@ export const useMyGroups = (t, navigate) => {
       setInvitations((prev) =>
         prev.filter((item) => item.id !== invitation.id)
       );
-      notify.success(t("accept") || "Accepted");
+      notify.success("Chấp Nhận");
     } catch {
-      notify.info(t("approveFailed") || "Approve failed");
+      notify.info("Chấp nhận thất bại");
     } finally {
       setAcceptingInvitationId(null);
     }
@@ -307,25 +224,11 @@ export const useMyGroups = (t, navigate) => {
       setInvitations((prev) =>
         prev.filter((item) => item.id !== invitation.id)
       );
-      notify.info(t("reject") || "Rejected");
+      notify.info("Từ chối");
     } catch {
-      notify.info(t("rejectFailed") || "Reject failed");
+      notify.info("Từ chối thất bại");
     } finally {
       setRejectingInvitationId(null);
-    }
-  };
-
-  const fetchMajors = async () => {
-    if (majors.length > 0) return;
-    setMajorsLoading(true);
-    try {
-      const res = await majorApi.list();
-      const data = Array.isArray(res?.data) ? res.data : [];
-      setMajors(data);
-    } catch {
-      notify.info(t("error") || "Failed to load majors.");
-    } finally {
-      setMajorsLoading(false);
     }
   };
 
@@ -445,16 +348,6 @@ export const useMyGroups = (t, navigate) => {
     fetchMyGroups();
   }, []);
 
-  useEffect(() => {
-    if (!open) {
-      majorsFetchLock.current = false;
-      return;
-    }
-    if (majorsFetchLock.current) return;
-    majorsFetchLock.current = true;
-    fetchMajors();
-  }, [open]);
-
   const activeApplications = Object.entries(pendingByGroup).filter(
     ([, list]) => Array.isArray(list) && list.length > 0
   );
@@ -466,10 +359,6 @@ export const useMyGroups = (t, navigate) => {
     heroStats,
     activeTab,
     setActiveTab,
-    open,
-    submitting,
-    form,
-    errors,
     pendingByGroup,
     pendingLoading,
     pendingTotal,
@@ -477,14 +366,10 @@ export const useMyGroups = (t, navigate) => {
     activeApplications,
     invitations,
     invitationsLoading,
-    majors,
-    majorsLoading,
 
     // handlers
-    setOpen,
-    handleFormChange,
-    handleCreateGroup,
-    requestCloseModal,
+    /** Tải lại danh sách nhóm (vd. sau khi tạo nhóm). */
+    reload: fetchMyGroups,
     handleViewGroup,
     handleLeaveGroup,
     handleApprove,
