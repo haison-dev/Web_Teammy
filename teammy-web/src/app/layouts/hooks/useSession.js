@@ -25,5 +25,5 @@ export const useSession = () => {
 /** Đường dẫn khi bấm vào một thông báo; null nếu thông báo không dẫn tới đâu. */
 export const getNotificationLink = (notification) =>
   notification?.type === "application" && notification.groupId
-    ? `/my-groups?tab=applications&groupId=${notification.groupId}`
+    ? "/my-group"
     : null;

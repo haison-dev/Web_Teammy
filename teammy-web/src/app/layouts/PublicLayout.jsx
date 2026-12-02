@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+﻿import { Link, Outlet, useLocation } from "react-router-dom";
 import { useSession } from "./hooks/useSession";
 import { getHomePath } from "@/features/auth/utils/roleUtils";
 import Logo from "@/shared/components/Logo";
@@ -24,17 +24,17 @@ export default function PublicLayout({ children }) {
   const showLogin = useLoginModalStore((state) => state.show);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+    <div className="min-h-screen bg-surface text-ink">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4">
           <Link to="/" aria-label="Trang chủ Teammy">
             <Logo />
           </Link>
 
           {pathname === "/" && (
-            <nav className="hidden items-center gap-7 text-sm text-slate-600 dark:text-slate-400 md:flex">
+            <nav className="hidden items-center gap-7 text-sm text-ink-soft dark:text-ink-faint md:flex">
               {SECTIONS.map((s) => (
-                <a key={s.href} href={s.href} className="hover:text-slate-900 dark:hover:text-white">
+                <a key={s.href} href={s.href} className="hover:text-ink">
                   {s.label}
                 </a>
               ))}
