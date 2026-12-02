@@ -46,6 +46,9 @@ public sealed class DevelopmentSeeder(
         await db.SaveChangesAsync(ct);
 
         await EnsureTopicsAsync(semester.SemesterId, ct);
+
+        var studentPassword = accounts.FirstOrDefault(a => a.Role.Equals("student", StringComparison.OrdinalIgnoreCase))?.Password;
+        await EnsureDemoStudentsAsync(semester.SemesterId, studentPassword, ct);
     }
 
     // Đề tài mẫu cho từng chuyên ngành (major_name → danh sách đề tài). Kỹ năng lưu dạng mảng JSON như TopicWriteRepository.
@@ -289,5 +292,84 @@ public sealed class DevelopmentSeeder(
         }
 
         logger.LogInformation("Đã tạo tài khoản mẫu {Email} ({Role}).", email, roleName);
+    }
+
+    // Sinh viên mẫu Software Engineering để thử luồng mời thành viên, ứng tuyển, chia việc.
+    // Email sv01..sv10@teammy.local, cùng mật khẩu với tài khoản student mẫu. Kỹ năng chọn ngẫu nhiên nhưng cố định
+    // (Random có seed) để mỗi máy ra cùng dữ liệu; mỗi người có ít nhất 3 kỹ năng thuộc vai trò chính, khớp quy tắc
+    // của form hoàn thiện hồ sơ (tối thiểu 2 kỹ năng thuộc vai trò của vị trí mong muốn).
+    private static readonly (string Name, string Gender)[] DemoStudents =
+    [
+        ("Nguyễn Minh Anh", "female"),
+        ("Trần Quốc Bảo", "male"),
+        ("Lê Thu Hà", "female"),
+        ("Phạm Đức Huy", "male"),
+        ("Võ Ngọc Lan", "female"),
+        ("Đặng Gia Khang", "male"),
+        ("Bùi Thanh Mai", "female"),
+        ("Hoàng Tuấn Kiệt", "male"),
+        ("Đỗ Khánh Linh", "female"),
+        ("Ngô Hải Nam", "male"),
+    ];
+
+    private async Task EnsureDemoStudentsAsync(Guid semesterId, string? password, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+            return;
+
+        var major = await db.Majors.FirstOrDefaultAsync(m => m.MajorName == "Software Engineering", ct);
+        var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == "student", ct);
+        if (major is null || role is null)
+            return;
+
+        var positions = await db.PositionLists.Where(p => p.MajorId == major.MajorId).ToListAsync(ct);
+        var random = new Random(2026);
+        var hash = passwords.Hash(password);
+        var added = 0;
+
+        for (var i = 0; i < DemoStudents.Length; i++)
+        {
+            var email = $"sv{i + 1:00}@teammy.local";
+            // Gọi Random đủ số lần cho mọi người kể cả người đã có, để kỹ năng của từng người không đổi giữa các lần chạy.
+            var (primaryRole, primaryTokens) = SoftwareEngineeringSkills[i % SoftwareEngineeringSkills.Length];
+            var skills = primaryTokens.OrderBy(_ => random.Next()).Take(3).ToList();
+            var extra = SoftwareEngineeringSkills.Where(r => r.Role != primaryRole).SelectMany(r => r.Tokens)
+                .OrderBy(_ => random.Next()).Take(random.Next(1, 4));
+            skills.AddRange(extra);
+            var gpa = Math.Round(2.5 + random.NextDouble() * 1.4, 2);
+
+            if (await db.Users.AnyAsync(u => u.Email == email, ct))
+                continue;
+
+            var (name, gender) = DemoStudents[i];
+            var position = positions.FirstOrDefault(p => p.PositionName.Contains(primaryRole, StringComparison.OrdinalIgnoreCase));
+            var user = new User
+            {
+                UserId = Guid.NewGuid(),
+                Email = email,
+                EmailVerified = true,
+                DisplayName = name,
+                PasswordHash = hash,
+                StudentCode = $"SE18{i + 1:0000}",
+                Gender = gender,
+                MajorId = major.MajorId,
+                Gpa = gpa,
+                DesiredPositionId = position?.PositionId,
+                Skills = System.Text.Json.JsonSerializer.Serialize(skills),
+                SkillsCompleted = true,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            db.Users.Add(user);
+            db.UserRoles.Add(new UserRole { UserRoleId = Guid.NewGuid(), UserId = user.UserId, RoleId = role.RoleId });
+            db.StudentSemesters.Add(new StudentSemester { UserId = user.UserId, SemesterId = semesterId, IsCurrent = true, CreatedAt = DateTime.UtcNow });
+            added++;
+        }
+
+        if (added == 0)
+            return;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Đã tạo {Count} sinh viên mẫu Software Engineering (sv01..sv10@teammy.local).", added);
     }
 }
