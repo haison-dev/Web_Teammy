@@ -1,7 +1,11 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import { useState } from "react";
+import Avatar from "@/shared/components/Avatar";
+import ProfilePreviewModal from "@/features/profile/components/ProfilePreviewModal";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 
-// Cột phải của trang Nhóm của tôi (chỉ trưởng nhóm): đơn ứng tuyển chờ duyệt và lời mời đang chờ. HDSD nằm chung ở đầu trang. Logic: useMyGroups.
+// Cột phải của trang Nhóm của tôi (chỉ trưởng nhóm): đơn ứng tuyển chờ duyệt và lời mời đang chờ. Logic: useMyGroups.
+// Bấm ảnh hoặc tên người gửi để xem nhanh hồ sơ, nhắn tin, rồi chấp nhận / từ chối ngay trong hộp thoại.
+// HDSD nằm chung ở đầu trang.
 
 function Panel({ title, count, children }) {
   return (
@@ -19,15 +23,24 @@ function Empty({ children }) {
   return <p className="px-5 pb-6 pt-2 text-sm text-ink-faint">{children}</p>;
 }
 
-/** Một dòng người gửi: avatar, tên, phụ đề, nội dung, hai nút. */
-function RequestRow({ name, subtitle, message, time, avatarUrl, busy, onAccept, onReject }) {
+/** Một dòng người gửi: avatar, tên (bấm để xem hồ sơ), phụ đề, nội dung, hai nút. */
+function RequestRow({ name, subtitle, message, time, avatarUrl, busy, onOpenProfile, onAccept, onReject }) {
   return (
     <li className="px-5 py-4">
       <div className="flex items-start gap-3">
-        <Avatar name={name} url={avatarUrl} />
+        <button type="button" onClick={onOpenProfile} disabled={!onOpenProfile} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full disabled:cursor-default">
+          <Avatar name={name} url={avatarUrl} />
+        </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate font-semibold text-ink">{name}</p>
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              disabled={!onOpenProfile}
+              className="truncate text-left font-semibold text-ink enabled:hover:text-brand-600 disabled:cursor-default"
+            >
+              {name}
+            </button>
             {time && <span className="shrink-0 text-xs text-ink-faint">{timeAgoFrom(time)}</span>}
           </div>
           {subtitle && <p className="truncate text-xs text-ink-faint">{subtitle}</p>}
@@ -49,10 +62,12 @@ function RequestRow({ name, subtitle, message, time, avatarUrl, busy, onAccept, 
 export default function GroupRequests({ page }) {
   const applicationGroups = page.activeApplications; // [[groupId, requests[]], ...]
   const multipleGroups = page.groups.filter((g) => g.isLeader).length > 1;
+  // Đơn đang xem hồ sơ: { groupId, req }.
+  const [preview, setPreview] = useState(null);
+  const closePreview = () => setPreview(null);
 
   return (
     <div className="space-y-4">
-
       <Panel title="Đơn ứng tuyển chờ duyệt" count={page.pendingTotal}>
         {page.pendingLoading ? (
           <Empty>Đang tải...</Empty>
@@ -75,6 +90,7 @@ export default function GroupRequests({ page }) {
                     message={req.message}
                     time={req.requestedAt}
                     avatarUrl={req.avatarUrl}
+                    onOpenProfile={req.userId ? () => setPreview({ groupId, req }) : undefined}
                     onAccept={() => page.handleApprove(groupId, req)}
                     onReject={() => page.handleReject(groupId, req)}
                   />
@@ -108,6 +124,40 @@ export default function GroupRequests({ page }) {
           </ul>
         )}
       </Panel>
+
+      <ProfilePreviewModal
+        open={Boolean(preview)}
+        userId={preview?.req.userId}
+        fallback={{ name: preview?.req.name, email: preview?.req.email, avatarUrl: preview?.req.avatarUrl }}
+        message={preview?.req.message}
+        onClose={closePreview}
+        actions={
+          preview && (
+            <>
+              <button
+                type="button"
+                className="btn-outline py-2.5 text-sm"
+                onClick={() => {
+                  page.handleReject(preview.groupId, preview.req);
+                  closePreview();
+                }}
+              >
+                Từ chối
+              </button>
+              <button
+                type="button"
+                className="btn-primary py-2.5 text-sm"
+                onClick={() => {
+                  page.handleApprove(preview.groupId, preview.req);
+                  closePreview();
+                }}
+              >
+                Chấp nhận
+              </button>
+            </>
+          )
+        }
+      />
     </div>
   );
 }
