@@ -1,55 +1,68 @@
-# Kế hoạch refactor UI teammy-web (lập 2026-12-02, bắt đầu 21:00 cùng ngày)
+﻿# Kế hoạch dựng lại giao diện teammy-web (cập nhật 2026-12-02)
 
-Điều kiện bắt đầu: đã chạy thử frontend với API local (đăng nhập bằng cookie, F5 giữ phiên, đăng xuất, SignalR,
-tải và import tệp). Chưa qua bước này thì làm bước 0 trước.
+Giao diện cũ dùng Ant Design đã được gỡ bỏ. Toàn bộ logic nằm trong hook; mỗi trang hiện chỉ là `PagePlaceholder`
+liệt kê dữ liệu và hành động của hook (mở mục "Dữ liệu và hành động từ hook" trên trang để xem). Giao diện mới viết
+bằng **Tailwind thuần**, theo `docs/QUY_CHUAN_FRONTEND.md` mục 8.
 
-Quy tắc chung: theo `docs/QUY_CHUAN_FRONTEND.md`. Không đổi hành vi hay API trong đợt này. Sau mỗi bước chạy
-`npm run build` và `npx eslint src --quiet`, rồi commit riêng từng bước.
+Giao diện cũ vẫn xem được trong git. Tìm commit đã xóa file rồi xem bản ngay trước đó:
 
-## 0. Chạy thử end-to-end (ĐÃ XONG 2026-12-02 — chạy lại ở bước 6)
+```bash
+git log --oneline --diff-filter=D -- teammy-web/src/features/groups/components/MembersPanel.jsx
+git show <hash>^:teammy-web/src/features/groups/components/MembersPanel.jsx
+```
 
-- Chạy API (`dotnet run --project Teammy.Api --launch-profile http`) và `npm run dev`. Database local cần người dùng cho phép.
-- Đăng nhập lần lượt bằng 4 tài khoản seed (`*@teammy.local`), đi qua các màn chính của mỗi vai trò.
+## 1. Nền tảng cần làm trước
 
-## 1. Nền tảng giao diện
+- `shared/feedback/FeedbackHost.jsx`: thiết kế toast và hộp thoại xác nhận (đang là bản tạm).
+- `app/layouts/MainLayout.jsx`, `DashboardLayout.jsx`, `NotificationList.jsx`: thiết kế layout. Logic ở
+  `app/layouts/hooks/` (`useSession`, `useInvitationNotifications`, `useDashboardHeader`).
+- Component dùng chung nên có: Button, Input/Select/Textarea (nhận `form.bind(name)` và `form.errors[name]`), Modal,
+  Table, Tabs, Pagination, Tag/Badge, Avatar, EmptyState, LoadingState, ConfirmDelete (ô gõ "delete" — backlog,
+  milestone, task cần gõ đúng "delete" mới xóa).
+- Xóa `shared/components/PagePlaceholder.jsx` khi mọi trang đã có giao diện.
 
-- Gom màu, bo góc, font vào theme antd (`ConfigProvider` trong `app/App.jsx`) và biến Tailwind (`index.css`, `@theme`).
-  Màu đang viết cứng nhiều nhất: `#FF7A00` (49 chỗ), `#43D08A`, `#3182ED`, `#627084`, `#292A2E`.
-- Thay prop antd đã lỗi thời: `bordered` → `variant`, `bodyStyle` → `styles.body`, `destroyOnClose` → `destroyOnHidden`.
-  Sửa cảnh báo `useForm is not connected` ở `/admin/users`, `/admin/skills`.
-- Chọn một quy ước: antd cho component có tương tác (form, bảng, modal), Tailwind cho bố cục và khoảng cách.
-  Bỏ dần các nút, input tự viết bằng thẻ HTML thuần.
+## 2. Trang và hook
 
-## 2. Component dùng chung (`shared/components`)
+| Trang (route) | Hook của trang | Hook cho modal / tab con |
+| --- | --- | --- |
+| `LoginPage` (/login) | `useLoginForm` | — (đã có form tạm dùng được) |
+| `HomePage` (/) | `useHomePage` | `useCompleteProfile` (đang có `CompleteProfileForm` tạm) |
+| `ProfilePage` (/profile, /profile/:userId) | `useProfilePage` | `useProfileGroups`, `useProfilePosts`, `useProfileSettings` |
+| `ForumPage` (/forum) | `useForum` | `useRecruitmentPostForm` (tạo/sửa bài tuyển), `useProfilePostForm` (tạo/sửa bài cá nhân), `useApplyForm`, `useRecruitmentPostDetail`; thẻ bài: `isRecruitmentPostOwner`, `getProfilePostInfo` |
+| `DiscoverTopicsPage` (/discover) | `useDiscoverTopics` | thẻ đề tài: `getTopicSelectionState` (trong hook: `getSelectionState`) |
+| `MyGroupsPage` (/my-group) | `useMyGroupsPage` | — (form tạo nhóm nằm trong hook) |
+| `GroupDetailPage` (/my-group/:id) | `useGroupDetailPage` | `useMembersPanel`, `useAddMember`, `useGroupFiles`, `useGroupPosts`, `useTaskDetail` (truyền `taskBoard`), `useBacklog`, `useMilestones` + `useResolveOverdue`, `useTimeline`, `useProjectReport`, `useFeedbackTab` + `useFeedbackForm` + `useFeedbackStatusForm`, `useQuickTaskForm` (thêm nhanh task trong cột) |
+| `WorkspacePage` (/workspace) | `useWorkspacePage` | giống tab workspace của `GroupDetailPage` |
+| `MessagesPage` (/messages) | `useMessagesPage` | `useChatWindow` (đang có giao diện tạm dùng được) |
+| `MentorDashboardPage` | `useMentorDashboard` | — |
+| `MentorDiscoverGroupsPage` | `useMentorDiscoverGroups` | — (đề nghị hướng dẫn nằm trong hook) |
+| `MentorInvitationsPage` | `useMentorInvitations` | — |
+| `MentorTopicsPage` | `useMentorTopics` | — |
+| `MentorGroupsPage` | `useMentorGroups` | — |
+| `MentorGroupDetailPage` | `useMentorGroupDetail` | `useMembersPanel` (chỉ xem), `useBacklog`/`useMilestones` với `readOnly`, `useProjectReport`, `useFeedbackTab` (`isMentor: true`) |
+| `AdminDashboardPage` | `useAdminDashboard` | biểu đồ theo `majorsData` (recharts) |
+| `ManageUsersPage` | `useManageUsers` | `useUserAddForm`, `useUserEditForm` |
+| `ImportUsersPage` | `useUserImport` | — |
+| `ManageMajorsPage` / `ManagePositionsPage` / `ManageSkillsPage` | `useManageMajors` / `useManagePositions` / `useManageSkills` | — (modal nằm trong hook) |
+| `ManageSemestersPage` | `useManageSemesters` | — (form học kỳ và chính sách nằm trong hook) |
+| `AuditLogsPage` / `ReportsPage` | `useAuditLogs` / `useReports` | — |
+| `ModeratorDashboardPage` | `useModeratorDashboard` | — |
+| `GroupManagementPage` | `useGroupManagement` | chi tiết: `detail` (từ `getModeratorGroupSummary`) |
+| `TopicManagementPage` | `useTopicManagement` | `useTopicForm` (thêm khi không truyền `topic`, sửa khi có), `useTopicDetail` |
+| `ImportTopicsPage` | `useTopicImport` | — |
+| `ModeratorAnnouncementsPage` | `useModeratorAnnouncements` | — |
 
-- `PageHeader` (tiêu đề, mô tả, khu nút), `EmptyState`, `StatusTag` (map trạng thái → màu, dùng cho group/topic/task/invitation),
-  `UserAvatar` (gom logic `avatarFromEmail`), `ConfirmButton`.
-- Loading thống nhất bằng `LoadingState` và `Skeleton` của antd. Bỏ các spinner tự vẽ và hiệu ứng gradient lặp lại.
+## 3. Lưu ý khi nối giao diện
 
-## 3. Layout
+- Kéo thả kanban: bọc bằng `DndContext` của `@dnd-kit/core` với `sensors` (`useWorkspacePage`) và
+  `board.handleDragOver`, `board.handleDragEnd`; thẻ task dùng `useSortable` của `@dnd-kit/sortable`.
+- Thứ tự và quyền di chuyển cột: `kanban.columns` (`useKanbanColumns`), đổi chỗ bằng `kanban.moveColumn(id, "left" | "right")`.
+- Thông tin thẻ task (quá hạn, số bình luận, chỉ số cột để chọn màu): `getTaskCardInfo(task, columnMeta)`.
+- Màu theo trạng thái/vai trò không còn nằm trong code: đặt trong component mới.
+- Các hook trong cột "modal / tab con" hiện **chưa được gọi ở đâu** nên mới chỉ qua lint và build, chưa chạy thật.
+  Khi nối giao diện cần thử từng luồng với backend.
 
-- `Navbar.jsx` (815 dòng): tách menu người dùng, chuông thông báo và lời mời thành component riêng.
-- `DashboardLayout`/`DashboardHeader`/`DashboardSidebar`: thống nhất khung trang cho admin, moderator, mentor.
-- Kiểm tra hiển thị ở màn hình hẹp (390px) cho các trang của student.
+## 4. Sau khi dựng xong
 
-## 4. Tách các trang lớn (mỗi trang một commit)
-
-Theo thứ tự ưu tiên:
-
-1. `groups/pages/GroupDetailPage.jsx` (1772 dòng) và `MentorGroupDetailPage.jsx` (967): dùng chung phần đầu trang,
-   tab và bảng thành viên; đưa logic sang hook `useGroupDetail`.
-2. `workspace/components/kanban/TaskModal.jsx` (1009), `WorkspacePage.jsx` (996), `MilestonesTab.jsx`, `BacklogTab.jsx`.
-3. `groups/components/MembersPanel.jsx` (1005).
-4. `invitations/pages/MentorInvitationsPage.jsx` (907), `profile/components/CompleteProfileModal.jsx` (905).
-5. `posts/pages/ForumPage.jsx`, `groups/pages/MyGroupsPage.jsx`, `announcements/pages/ModeratorAnnouncementsPage.jsx`.
-
-Mục tiêu: mỗi file dưới khoảng 400 dòng; trang chỉ ghép component, gọi dữ liệu qua hook (`useApiQuery`).
-
-## 5. Bản dịch
-
-- Tách `shared/i18n/translations.js` theo feature; thay các chuỗi viết cứng (nhiều chỗ còn tiếng Việt, tiếng Anh trộn lẫn)
-  bằng `t(...)`.
-
-## 6. Kết thúc
-
-- Chạy lại kịch bản ở bước 0, cập nhật `docs/VIEC_CON_LAI.md`.
+- Chạy lại kịch bản thử 4 vai trò (đăng nhập, F5 giữ phiên, đăng xuất, SignalR, tải và import tệp).
+- Cập nhật `docs/VIEC_CON_LAI.md`.

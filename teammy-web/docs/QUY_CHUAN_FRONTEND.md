@@ -22,8 +22,8 @@ src/
   features/<module>/
     api/                  # xxxApi.js
     store/                # xxxStore.js (nếu cần)
-    hooks/                # useXxx.js
-    components/           # component riêng của feature
+    hooks/                # useXxx.js — toàn bộ logic của trang, modal, tab
+    components/           # component riêng của feature (chỉ hiển thị)
     pages/                # màn hình, hậu tố Page
     utils/                # xxxUtils.js
   shared/                 # api, components, hooks, i18n, realtime, stores, utils, config, constants
@@ -78,9 +78,20 @@ Hành động riêng của module đặt tên theo động từ nghiệp vụ (`
 - Realtime: dùng `shared/realtime/realtimeClient.js` với `useRealtimeEvent` và `useRealtimeStatus`;
   không tự tạo kết nối SignalR mới.
 
-## 8. Giao diện và bản dịch
+## 8. Giao diện, logic và bản dịch
 
-- Mỗi mục đích một thư viện: antd (component), lucide-react (biểu tượng), @dnd-kit (kéo thả), dayjs (ngày giờ).
+- Giao diện viết bằng **Tailwind thuần**, không dùng thư viện component (antd, MUI...). Mỗi mục đích còn lại một
+  thư viện: lucide-react (biểu tượng), @dnd-kit (kéo thả), dayjs (ngày giờ), recharts (biểu đồ).
+- **Logic nằm trong hook, component chỉ hiển thị.** Mỗi trang có một hook `use<Tên trang>` (ví dụ `ForumPage` ↔
+  `useForum`) giữ state, gọi API, kiểm tra dữ liệu và trả ra dữ liệu cùng hành động. Modal hoặc tab có logic riêng
+  thì có hook riêng (`useTopicForm`, `useBacklog`...). Component không gọi `xxxApi`, không tự kiểm tra form.
+- Thông báo và xác nhận: `notify.success/error/info/warning(message, description?)`, `await confirm({...})`,
+  `showDialog({...})` trong `shared/feedback/feedbackStore.js`. `FeedbackHost` hiển thị chúng; đổi thiết kế thì sửa
+  `FeedbackHost`, không sửa hook.
+- Form: `useFormState({ initialValues, rules })` trong `shared/hooks/useFormState.js`. Gắn vào input bằng
+  `form.bind("tên")`, lỗi đọc ở `form.errors`, gửi bằng `await form.validateFields()`. Lỗi từ backend gắn vào ô bằng
+  `form.setErrors({ tên: "..." })`. Ngày trong form dạng chuỗi `"YYYY-MM-DD"` (khớp `<input type="date">`).
+- Import Excel: `useExcelImport` trả `inputProps` để gắn vào `<input type="file">`.
 - Chuỗi hiển thị lấy qua `useTranslation`, khai báo trong `shared/i18n/translations.js`, thêm đủ cả hai ngôn ngữ.
 
 ## 9. Comment
