@@ -14,7 +14,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@microsoft/signalr": "^8.0.7",
-    "@tailwindcss/vite": "^4.1.13",
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.4",
     "axios": "^1.13.2",
     "dayjs": "^1.11.18",
@@ -23,9 +23,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.9.3",
-    "recharts": "^3.2.1",
-    "tailwindcss": "^4.1.13",
-    "xlsx": "^0.18.5",
+    "tailwindcss": "^4.3.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

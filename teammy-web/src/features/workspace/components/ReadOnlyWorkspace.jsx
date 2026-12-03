@@ -2,9 +2,24 @@
 import BacklogTab from "@/features/workspace/components/BacklogTab";
 import MilestonesTab from "@/features/workspace/components/MilestonesTab";
 import ReportTab from "@/features/workspace/components/ReportTab";
+import { isDoneColumn } from "@/features/workspace/hooks/useWorkspaceOverview";
 import TaskDetailModal from "@/features/workspace/components/TaskDetailModal";
 
-const TABS = { kanban: "Bảng", backlog: "Backlog", milestones: "Cột mốc", reports: "Báo cáo" };
+const TABS = { overview: "Tổng quan", kanban: "Bảng", backlog: "Backlog", milestones: "Cột mốc", reports: "Báo cáo" };
+
+function WorkspaceReadSummary({ page }) {
+  const tasks = Object.entries(page.board.columns ?? {}).flatMap(([columnId, items]) =>
+    items.map((task) => ({ ...task, done: isDoneColumn(page.board.columnMeta?.[columnId]) })));
+  const closed = tasks.filter((task) => task.done).length;
+  const overdue = tasks.filter((task) => !task.done && task.dueDate && Date.parse(task.dueDate) < Date.now()).length;
+  const stats = [["Công việc", tasks.length], ["Đã hoàn thành", closed], ["Quá hạn", overdue]];
+  return <dl className="grid gap-3 sm:grid-cols-3">{stats.map(([label, value]) => (
+    <div className="card-raised p-4" key={label}>
+      <dt className="text-sm text-ink-soft">{label}</dt>
+      <dd className="font-display text-2xl font-bold">{page.board.loading ? "…" : value}</dd>
+    </div>
+  ))}</dl>;
+}
 
 export default function ReadOnlyWorkspace({ groupId, group, board, tab, onTabChange, includeClosed = false }) {
   const page = {
@@ -29,6 +44,7 @@ export default function ReadOnlyWorkspace({ groupId, group, board, tab, onTabCha
           </button>
         ))}
       </div>
+      {tab === "overview" && <WorkspaceReadSummary page={page} />}
       {tab === "kanban" && <KanbanBoardView page={page} />}
       {tab === "backlog" && <BacklogTab page={page} readOnly />}
       {tab === "milestones" && <MilestonesTab page={page} />}

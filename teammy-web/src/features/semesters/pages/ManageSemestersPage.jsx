@@ -1,4 +1,5 @@
-﻿import { CalendarDays, Eye, Pencil, Plus, Settings2 } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { CalendarDays, Eye, Pencil, Plus, Settings2 } from "lucide-react";
 import dayjs from "dayjs";
 import { ALL_SEASONS, PHASE_LABELS, SEASONS, useManageSemesters } from "@/features/semesters/hooks/useManageSemesters";
 import { usePermission } from "@/features/auth/hooks/usePermission";
@@ -204,7 +205,7 @@ export default function ManageSemestersPage() {
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.semesterManage}
       tone="emerald"
       icon={<CalendarDays size={22} />}
       title="Quản lý học kỳ"

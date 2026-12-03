@@ -390,6 +390,11 @@ export function useKanbanBoard(groupId, options = {}) {
     }
   };
 
+  const reloadRef = useRef({ fetchBoard, fetchGroupMembers });
+  useEffect(() => {
+    reloadRef.current = { fetchBoard, fetchGroupMembers };
+  });
+
   useEffect(() => {
     if (!groupId) {
       // Reset state when groupId is null
@@ -413,8 +418,8 @@ export function useKanbanBoard(groupId, options = {}) {
     if (commentsLoadedRef.current === groupId) return;
     
     commentsLoadedRef.current = groupId;
-    fetchBoard();
-    fetchGroupMembers();
+    void reloadRef.current.fetchBoard();
+    void reloadRef.current.fetchGroupMembers();
      
   }, [groupId, canRead]);
 

@@ -26,6 +26,13 @@ export const groupApi = {
   changeLeaderAsModerator: (groupId, payload) => httpClient.post(`/moderator/groups/${groupId}/leader`, payload),
   dissolve: (groupId, payload) => httpClient.post(`/moderator/groups/${groupId}/dissolve`, payload),
   merge: (groupId, payload) => httpClient.post(`/moderator/groups/${groupId}/merge`, payload),
+  assignTopic: (id, data) => httpClient.post(`/moderator/groups/${id}/topic`, data),
+  releaseTopic: (id, data) => httpClient.post(`/moderator/groups/${id}/topic/release`, data),
+  setMentors: (id, data) => httpClient.post(`/moderator/groups/${id}/mentors`, data),
+  activateAsModerator: (id, data) => httpClient.post(`/moderator/groups/${id}/activate`, data),
+  closeAsModerator: (id, data) => httpClient.post(`/moderator/groups/${id}/close`, data),
+  handleMentorInvitation: (id, invitationId, action, data) =>
+    httpClient.post(`/moderator/groups/${id}/mentor-invitations/${invitationId}/${action}`, data),
   leave: (groupId) => httpClient.delete(`/groups/${groupId}/members/me`),
   transferLeader: (groupId, newLeaderUserId) =>
     httpClient.post(`/groups/${groupId}/leader/transfer`, { newLeaderUserId }),

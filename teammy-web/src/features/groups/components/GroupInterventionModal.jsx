@@ -36,6 +36,43 @@ export default function GroupInterventionModal({ intervention }) {
             </select>
           </Field>
         )}
+        {intervention.optionsError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Không tải được danh sách lựa chọn.</p>}
+        {request?.type === "topic" && (
+          <Field label="Đề tài đang mở" error={form.errors.topicId}>
+            <select className="field-input" disabled={intervention.optionsLoading} {...form.bind("topicId")}>
+              <option value="">Chọn đề tài</option>
+              {intervention.topics.map((topic) => <option key={topic.topicId} value={topic.topicId}>{topic.title}</option>)}
+            </select>
+          </Field>
+        )}
+        {request?.type === "mentors" && (
+          <>
+            <Field label="Mentor chính" error={form.errors.primaryMentorId}>
+              <select className="field-input" disabled={intervention.optionsLoading} {...form.bind("primaryMentorId")}>
+                <option value="">Chọn mentor chính</option>
+                {intervention.mentors.map((mentor) => <option key={mentor.mentorId} value={mentor.mentorId}
+                  disabled={!mentor.isAvailable && !request.mentorIds?.includes(mentor.mentorId)}>
+                  {mentor.displayName} ({mentor.groupCount}/{mentor.maxGroups})
+                </option>)}
+              </select>
+            </Field>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-ink">Đồng mentor</legend>
+              <div className="max-h-48 space-y-2 overflow-y-auto">
+                {intervention.mentors.filter((mentor) => mentor.mentorId !== form.values.primaryMentorId).map((mentor) => (
+                  <label key={mentor.mentorId} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.values.mentorIds.includes(mentor.mentorId)}
+                      disabled={!mentor.isAvailable && !request.mentorIds?.includes(mentor.mentorId)}
+                      onChange={(event) => form.setFieldValue("mentorIds", event.target.checked
+                        ? [...form.values.mentorIds, mentor.mentorId]
+                        : form.values.mentorIds.filter((id) => id !== mentor.mentorId))} />
+                    {mentor.displayName} ({mentor.groupCount}/{mentor.maxGroups})
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        )}
         <Field label="Lý do" error={form.errors.reason} aside={<CharCounter value={form.values.reason} max={REASON_MAX} />}>
           <textarea rows={3} className="field-input" {...form.bind("reason")} />
         </Field>

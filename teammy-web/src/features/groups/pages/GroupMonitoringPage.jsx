@@ -1,4 +1,12 @@
-﻿import { Link } from "react-router-dom";
+﻿import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { semesterApi } from "@/features/semesters/api/semesterApi";
+import { semesterKeys } from "@/features/semesters/api/semesterQueries";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { mentorKeys } from "@/features/mentors/api/mentorQueries";
+import { notify } from "@/shared/feedback/feedbackStore";
+import { notifyError } from "@/shared/utils/notifyError";
+import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { useGroupMonitoring } from "@/features/groups/hooks/useGroupMonitoring";
 import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
@@ -38,6 +46,7 @@ function GroupAlerts({ overview }) {
               {group.feedbackIsStale && (
                 <li>Thiếu nhận xét trong {feedbackStaleDays} ngày · Nhận xét gần nhất: {formatDate(group.lastFeedbackAt)}</li>
               )}
+              {group.understaffedWithTopic && <li>Nhóm đã giữ đề tài và thiếu thành viên.</li>}
               {group.awaitingActivation && (
                 <li>Chưa kích hoạt sau hạn chọn đề tài · {group.currentMembers}/{group.maxMembers} thành viên
                   {!group.hasTopic && " · Chưa có đề tài"}{!group.hasMentor && " · Chưa có mentor"}
@@ -87,10 +96,40 @@ function UnassignedStudents({ page, intervention }) {
   );
 }
 
+function MentorLimitForm({ semesterId, limit }) {
+  const client = useQueryClient();
+  const [value, setValue] = useState(String(limit));
+  const [saving, setSaving] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await semesterApi.updateMentorLimit(semesterId, Number(value));
+      await Promise.all([groupKeys.lists(), semesterKeys.all(), mentorKeys.all()].map((queryKey) => client.invalidateQueries({ queryKey })));
+      notify.success("Đã cập nhật giới hạn số nhóm của mentor.");
+    } catch (error) {
+      notifyError(error, "Không cập nhật được giới hạn.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form className="card-raised flex flex-wrap items-end gap-3 p-4" onSubmit={submit}>
+      <Field label="Số nhóm tối đa mỗi mentor trong kỳ">
+        <input className="field-input" type="number" required min="1" max={2147483647} value={value} onChange={(event) => setValue(event.target.value)} />
+      </Field>
+      <button className="btn-primary" disabled={saving || Number(value) === limit}>Lưu giới hạn</button>
+    </form>
+  );
+}
+
 export default function GroupMonitoringPage() {
   const page = useGroupMonitoring();
   const intervention = useGroupIntervention();
   const { overview } = page;
+  const canAssign = usePermission("groups.assign_topic_mentor");
+  const canEditPolicy = usePermission("semesters.policy");
+  const policyExists = page.semesters.find((semester) => semester.semesterId === page.semesterId)?.policy;
 
   return (
     <div className="space-y-5">
@@ -107,6 +146,7 @@ export default function GroupMonitoringPage() {
       {overview && (
         <>
           <GroupAlerts overview={overview} />
+          {canEditPolicy && policyExists && <MentorLimitForm key={`${page.semesterId}:${overview.maxGroupsPerMentor}`} semesterId={page.semesterId} limit={overview.maxGroupsPerMentor} />}
           <div className="grid gap-5 lg:grid-cols-2">
             <MonitoringSection title="Mentor đã đủ suất" count={overview.mentorsAtCapacity.length}
               empty={!overview.mentorsAtCapacity.length && "Chưa có mentor nào đạt giới hạn số nhóm."}>
@@ -123,6 +163,10 @@ export default function GroupMonitoringPage() {
                   <li key={invite.invitationId} className="p-4 text-sm">
                     <GroupLink groupId={invite.groupId} name={invite.groupName} />
                     <p className="mt-1 text-ink-soft">{invite.mentorName} · {invite.topicTitle} · {formatDate(invite.createdAt)}</p>
+                    {canAssign && <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" className="btn-outline" onClick={() => intervention.start("remind", invite)}>Nhắc mentor</button>
+                      <button type="button" className="btn-outline" onClick={() => intervention.start("revoke", invite)}>Thu hồi lời mời</button>
+                    </div>}
                   </li>
                 ))}
               </ul>

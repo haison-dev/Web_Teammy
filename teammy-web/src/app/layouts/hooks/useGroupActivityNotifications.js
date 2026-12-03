@@ -1,34 +1,46 @@
-import { useEffect, useRef } from "react";
-import { realtimeClient } from "@/shared/realtime/realtimeClient";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@/features/auth/store/authStore";
 import { describeGroupNotification } from "@/features/groups/utils/activityText";
+import { httpClient } from "@/shared/api/httpClient";
+import { realtimeClient } from "@/shared/realtime/realtimeClient";
 
-/**
- * Nhận sự kiện realtime "GroupNotification" (hoạt động liên quan tới nhóm của mình: được giao việc, bình luận,
- * cột mốc, thành viên ra vào...) và biến thành thông báo cho chuông. Backend đã loại người thực hiện khỏi danh sách nhận.
- *
- * @param onNotification Được gọi với mỗi thông báo mới:
- *   { id, type: "group_activity", groupId, action, title, message, time: "vừa xong", actions: [] }
- */
-export const useGroupActivityNotifications = (onNotification) => {
-  const onNotificationRef = useRef(onNotification);
-  useEffect(() => {
-    onNotificationRef.current = onNotification;
+export const useActivityInbox = (enabled, role) => {
+  const userId = useAuthStore((state) => state.userInfo?.userId);
+  const queryClient = useQueryClient();
+  const inbox = useQuery({
+    queryKey: ["activity-inbox", userId],
+    enabled: enabled && Boolean(userId),
+    queryFn: async () => (await httpClient.get("/activity-inbox")).data,
   });
 
-  useEffect(
-    () =>
-      realtimeClient.on("GroupNotification", (activity) => {
-        if (!activity?.activityId) return;
-        onNotificationRef.current?.({
-          id: `group-activity-${activity.activityId}`,
-          type: "group_activity",
-          groupId: activity.groupId,
-          action: activity.action,
-          ...describeGroupNotification(activity),
-          time: "vừa xong",
-          actions: [],
-        });
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (!enabled || !userId) return undefined;
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: ["activity-inbox", userId] });
+    const offActivity = realtimeClient.on("GroupNotification", refresh);
+    const offReconnect = realtimeClient.on("Reconnected", refresh);
+    return () => { offActivity(); offReconnect(); };
+  }, [enabled, queryClient, userId]);
+
+  const items = (inbox.data?.items ?? []).map((activity) => ({
+    ...activity,
+    id: `group-activity-${activity.activityId}`,
+    type: "group_activity",
+    role,
+    ...describeGroupNotification(activity),
+    time: new Date(activity.createdAt).toLocaleString("vi-VN"),
+    actions: [],
+  }));
+  const markRead = async () => {
+    const activityIds = items.filter((item) => !item.isRead).map((item) => item.activityId);
+    if (activityIds.length === 0) return;
+    try {
+      await httpClient.post("/activity-inbox/read", { activityIds });
+      await queryClient.invalidateQueries({ queryKey: ["activity-inbox", userId] });
+    } catch {
+      // Thông báo vẫn nằm trong hộp thư để lần mở sau có thể đánh dấu lại.
+    }
+  };
+
+  return { items, unreadCount: inbox.data?.unreadCount ?? 0, markRead };
 };

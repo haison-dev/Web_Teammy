@@ -13,7 +13,7 @@ import logger from "@/shared/utils/logger";
 import { isPendingCloseStatus } from "@/features/groups/utils/groupStatusUtils";
 
 export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "feedback"];
-export const MENTOR_WORKSPACE_TABS = ["kanban", "backlog", "milestones", "reports"];
+export const MENTOR_WORKSPACE_TABS = ["overview", "kanban", "backlog", "milestones", "reports"];
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
 
 const readStorage = (key) => {
@@ -53,7 +53,7 @@ export const useMentorGroupDetail = () => {
   const navigate = useNavigate();
   const userInfo = useAuthStore((state) => state.userInfo);
   const [activeTab, setActiveTab] = useState("overview");
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("kanban");
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("overview");
   const queryClient = useQueryClient();
   const detailQuery = useQuery(groupQueries.detail(id));
   const membersQuery = useQuery({ ...groupQueries.members(id), select: (list) => list.map(toMember) });
@@ -66,8 +66,7 @@ export const useMentorGroupDetail = () => {
   const lastCloseActionRef = useRef({ action: null, groupId: null, at: 0 });
 
   const groupStatus = groupDetail?.status || "";
-  const isGroupClosed = groupStatus.toLowerCase().includes("closed");
-  const board = useKanbanBoard(id, { skipApiCalls: isGroupClosed, groupStatus });
+  const board = useKanbanBoard(id, { includeClosed: true, groupStatus });
   const kanban = useKanbanColumns({ groupId: id, board, readOnly: true });
 
   // Tải lại thông tin nhóm (trạng thái đóng nhóm thay đổi).
@@ -95,7 +94,12 @@ export const useMentorGroupDetail = () => {
   useEffect(
     () =>
       realtimeClient.on("GroupStatusChanged", (payload) => {
-        if (!payload?.groupId || String(payload.groupId) !== String(id) || !CLOSE_ACTIONS.includes(payload.action)) return;
+        if (!payload?.groupId || String(payload.groupId) !== String(id)) return;
+        if (["activated_by_moderator", "closed_by_moderator"].includes(payload.action)) {
+          fetchGroupDetail();
+          return;
+        }
+        if (!CLOSE_ACTIONS.includes(payload.action)) return;
         fetchGroupDetail();
         const last = lastCloseActionRef.current;
         if (last.action === payload.action && String(last.groupId) === String(payload.groupId) && Date.now() - last.at < 5000) return;

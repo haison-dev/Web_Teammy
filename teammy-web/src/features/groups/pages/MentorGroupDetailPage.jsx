@@ -176,7 +176,7 @@ export default function MentorGroupDetailPage() {
 
       {p.activeTab === "overview" && <Overview p={p} />}
       {p.activeTab === "contributions" && <Contributions p={p} />}
-      {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} />}
+      {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} includeClosed />}
       {p.activeTab === "feedback" && <FeedbackPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
     </div>
   );

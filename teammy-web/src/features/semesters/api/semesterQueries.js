@@ -7,6 +7,7 @@ export const semesterKeys = {
   active: () => ["semesters", "active"],
   detail: (semesterId) => ["semesters", "detail", String(semesterId)],
   students: (semesterId) => ["semesters", "students", String(semesterId)],
+  candidates: (id, q) => ["semesters", "candidates", id, q],
 };
 
 export const semesterQueries = {
@@ -24,6 +25,10 @@ export const semesterQueries = {
     queryKey: semesterKeys.students(semesterId),
     queryFn: async () => toList((await semesterApi.listStudents(semesterId))?.data),
     enabled: Boolean(semesterId),
+  }),
+  candidates: (id, q) => ({
+    queryKey: semesterKeys.candidates(id, q),
+    queryFn: async () => toList((await semesterApi.searchCandidates(id, q))?.data),
   }),
   active: () => ({
     queryKey: semesterKeys.active(),

@@ -86,7 +86,12 @@ export const useGroupDetailPage = () => {
   useEffect(
     () =>
       realtimeClient.on("GroupStatusChanged", (payload) => {
-        if (!payload?.groupId || String(payload.groupId) !== String(id) || !CLOSE_ACTIONS.includes(payload.action)) return;
+        if (!payload?.groupId || String(payload.groupId) !== String(id)) return;
+        if (["activated_by_moderator", "closed_by_moderator"].includes(payload.action)) {
+          fetchGroupDetail();
+          return;
+        }
+        if (!CLOSE_ACTIONS.includes(payload.action)) return;
         fetchGroupDetail();
         const last = lastCloseActionRef.current;
         if (last.action === payload.action && String(last.groupId) === String(payload.groupId) && Date.now() - last.at < 5000) return;

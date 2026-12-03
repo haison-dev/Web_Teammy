@@ -24,8 +24,13 @@ export const useSession = () => {
 
 /** Đường dẫn khi bấm vào một thông báo; null nếu thông báo không dẫn tới đâu. */
 export const getNotificationLink = (notification) => {
+  if (notification?.type === "moderation_report") return notification.role === "admin" ? "/admin/moderation" : "/moderator/reports/moderation";
   if (!notification?.groupId) return null;
   if (notification.type === "application") return "/my-group";
-  if (notification.type === "group_activity") return `/my-group/${notification.groupId}/workspace`;
+  if (notification.type === "group_activity") {
+    if (notification.action === "GROUP_MENTOR_INVITATION_REMINDER") return "/mentor/invitations";
+    if (notification.role === "mentor") return `/mentor/my-groups/${notification.groupId}`;
+    return `/my-group/${notification.groupId}/workspace`;
+  }
   return null;
 };

@@ -16,6 +16,7 @@ export const REALTIME_EVENTS = Object.freeze([
   "GroupActivityCreated",
   "GroupNotification",
   "ForumChanged",
+  "ModerationReportCreated",
   "PermissionsChanged",
   // Sự kiện nội bộ: phát khi kết nối được khôi phục, để nơi đang xem tải lại phần đã lỡ.
   "Reconnected",
@@ -37,11 +38,14 @@ class RealtimeClient {
   // Nhiều nơi gọi cùng lúc phải dùng chung một lần kết nối.
   start() {
     if (!this.startPromise) {
-      this.startPromise = this.connect().catch((error) => {
-        this.startPromise = null;
-        this.connection = null;
+      const pending = this.connect().catch((error) => {
+        if (this.startPromise === pending) {
+          this.startPromise = null;
+          this.connection = null;
+        }
         throw error;
       });
+      this.startPromise = pending;
     }
     return this.startPromise;
   }
@@ -64,7 +68,7 @@ class RealtimeClient {
 
     this.connection = connection;
     await connection.start();
-    this.setConnected(true);
+    if (this.connection === connection) this.setConnected(true);
     return connection;
   }
 

@@ -1,4 +1,5 @@
-﻿import { BookOpen, Check, Eye, Inbox, UsersRound, X } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { BookOpen, Check, Eye, Inbox, UsersRound, X } from "lucide-react";
 import { useMentorInvitations } from "@/features/invitations/hooks/useMentorInvitations";
 import Modal from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
@@ -77,7 +78,7 @@ export default function MentorInvitationsPage() {
   const p = useMentorInvitations();
 
   return (
-    <AdminPage tone="rose" icon={<Inbox size={22} />} title="Lời mời hướng dẫn" description="Các nhómời bạn làm mentor.">
+    <AdminPage guide={GUIDES.mentorInvitePage} tone="rose" icon={<Inbox size={22} />} title="Lời mời hướng dẫn" description="Các nhómời bạn làm mentor.">
       {/* Tab trạng thái */}
       <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map((t) => {

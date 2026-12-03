@@ -1,4 +1,7 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import { useQuery } from "@tanstack/react-query";
+import { moderationApi } from "@/features/posts/api/moderationApi";
+import PostReportButton from "@/features/posts/components/PostReportButton";
+import Avatar from "@/shared/components/Avatar";
 import { useState } from "react";
 import { Briefcase, CalendarClock, Megaphone, MoreHorizontal, Pencil, Send, Sparkles, Trash2, UserPlus, UserSearch, Users } from "lucide-react";
 import { getProfilePostInfo } from "@/features/posts/hooks/usePostDetails";
@@ -133,6 +136,10 @@ export default function PostCard({ post, forum, currentUserId }) {
     };
   }
 
+  const removal = useQuery({ queryKey: ["moderation", "removal", post.id],
+    enabled: Boolean(author.isOwner && post.status === "removed"),
+    queryFn: async () => (await moderationApi.removalReason(post.id)).data,
+  });
   const positions = isGroupPost ? toArrayPositions(post) : [];
   // Kỹ năng của bài cá nhân có thể là CSV hoặc chuỗi JSON.
   const skills = isGroupPost ? toList(post.required_skills || post.requiredSkills) : toArraySkills(post);
@@ -170,7 +177,7 @@ export default function PostCard({ post, forum, currentUserId }) {
             </div>
             {author.subtitle && <p className="truncate text-sm font-medium text-emerald-700 dark:text-emerald-400">{author.subtitle}</p>}
           </div>
-          {author.isOwner && (
+          {author.isOwner && post.status !== "removed" && (
             <OwnerMenu
               onEdit={() => (isGroupPost ? forum.openEditRecruitment(post) : forum.openEditProfile(post))}
               onDelete={() => (isGroupPost ? forum.deleteRecruitmentPost(post.id) : forum.deleteProfilePost(post.id))}
@@ -181,6 +188,7 @@ export default function PostCard({ post, forum, currentUserId }) {
         {/* Nội dung */}
         {post.title && <h3 className="mt-2 font-display text-lg font-bold leading-snug text-ink">{post.title}</h3>}
         <PostBody text={post.description} />
+        {post.status === "removed" && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">Bài đã bị gỡ{removal.data ? ` · ${removal.data}` : ""}</p>}
 
         {/* Vị trí cần tuyển */}
         {positions.length > 0 && (
@@ -231,7 +239,8 @@ export default function PostCard({ post, forum, currentUserId }) {
 
         {/* Hàng hành động */}
         <div className="mt-4 flex flex-wrap items-center gap-1">
-          {status ? (
+          {!author.isOwner && post.status !== "removed" && <PostReportButton post={post} /> }
+          {post.status === "removed" ? null : status ? (
             <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}>{status.text}</span>
           ) : isGroupPost ? (
             !author.isOwner &&

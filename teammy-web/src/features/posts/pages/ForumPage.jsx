@@ -1,4 +1,6 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import PageHeader from "@/shared/components/ui/PageHeader";
+import { GUIDES } from "@/shared/constants/guides";
+import Avatar from "@/shared/components/Avatar";
 import { Pencil, Search, X } from "lucide-react";
 import { useForum } from "@/features/posts/hooks/useForum";
 import { useAuthStore } from "@/features/auth/store/authStore";
@@ -76,6 +78,7 @@ export default function ForumPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+      <PageHeader title="Diễn đàn" guide={GUIDES.forum} className="col-span-full mb-0" />
       {/* Cột trái: bộ lọc */}
       <aside className="hidden lg:block">
         <div className="sticky top-32 max-h-[calc(100vh-9rem)] overflow-y-auto">

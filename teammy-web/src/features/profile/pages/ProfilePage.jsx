@@ -1,4 +1,6 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import Guide from "@/shared/components/ui/Guide";
+import { GUIDES } from "@/shared/constants/guides";
+import Avatar from "@/shared/components/Avatar";
 import { Link } from "react-router-dom";
 import { Briefcase, Building2, Clock, ExternalLink, GraduationCap, Hash, Mail, MessageSquare, Phone, Users } from "lucide-react";
 import LoadingState from "@/shared/components/LoadingState";
@@ -209,6 +211,7 @@ export default function ProfilePage() {
             </span>
           )}
         </div>
+        {isOwnProfile && <Guide content={GUIDES.profile} />}
         {!isOwnProfile && (
           <button type="button" onClick={page.messageUser} className="btn-primary px-4 py-2 text-sm">
             <MessageSquare size={16} /> Nhắn tin

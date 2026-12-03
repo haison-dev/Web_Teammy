@@ -9,7 +9,7 @@ Hỗ trợ bốn vai trò: Student, Mentor, Moderator, Admin.
 - Tailwind CSS (không dùng thư viện component), biểu tượng `lucide-react`, kéo thả `@dnd-kit`, ngày giờ `dayjs`
 - Zustand (state dùng chung), React Router
 - Axios, SignalR (realtime)
-- Recharts, xlsx, jszip
+- SheetJS và jszip
 
 ## Cài đặt và chạy
 
@@ -35,7 +35,7 @@ Chép `.env.example` thành `.env.development` (chạy dev) hoặc đặt `VITE_
 VITE_API_URL=http://localhost:5126/api/   # địa chỉ backend, gồm cả "/api/"
 ```
 
-Nếu không đặt, chạy dev trỏ vào `http://localhost:5126/api/`.
+Nếu không đặt, trình duyệt gọi `/api/` trên cùng origin. Vite chuyển tiếp tới `VITE_PROXY_TARGET` (mặc định `http://localhost:5126`).
 
 ## Đăng nhập
 
@@ -44,9 +44,8 @@ do backend đặt; localStorage chỉ giữ thông tin người dùng (`teammy-a
 
 ## Trạng thái giao diện
 
-Giao diện cũ (Ant Design) đã được gỡ bỏ, logic đã tách sang hook. Các trang hiện là trang tạm (`PagePlaceholder`)
-liệt kê dữ liệu và hành động mà hook của trang cung cấp; đăng nhập, điều hướng theo vai trò, nhắn tin và form hoàn
-thiện hồ sơ vẫn dùng được. Kế hoạch dựng lại giao diện xem [docs/KE_HOACH_REFACTOR_UI.md](docs/KE_HOACH_REFACTOR_UI.md).
+Các trang dùng AppShell, token màu Tailwind, PageHeader và hướng dẫn theo luồng. Mỗi vai trò có mục việc cần làm.
+Điều phối viên có thể xử lý nhóm, ghi danh sinh viên và kiểm duyệt diễn đàn trên web.
 
 ## Cấu trúc thư mục
 
@@ -62,4 +61,8 @@ Việc còn dang dở xem [docs/VIEC_CON_LAI.md](docs/VIEC_CON_LAI.md).
 
 ## Triển khai
 
-Có thể deploy lên Vercel (xem `vercel.json`) hoặc nền tảng tĩnh tương thích.
+Ưu tiên triển khai frontend và API dưới cùng origin HTTPS để cookie phiên hoạt động ổn định. Reverse proxy cần
+chuyển tiếp `/api`, WebSocket và long polling của `/groupChatHub` và `/notificationHub` tới API. Nếu frontend và API ở
+hai origin khác nhau, đặt `VITE_API_URL` khi build và khai báo chính xác origin của frontend trong `Cors__AllowedOrigins__0`
+của API. Nếu khác site và trình duyệt cho phép cookie bên thứ ba, đặt thêm `Auth__Cookie__SameSite=None` và
+`Auth__Cookie__Secure=true`.

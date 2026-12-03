@@ -8,11 +8,10 @@ import { useInvitationStore } from "@/features/invitations/store/invitationStore
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useGroupStatusNotifications } from "./useGroupStatusNotifications";
-import { useGroupActivityNotifications } from "./useGroupActivityNotifications";
+
 
 // Thông báo không đến từ API lời mời: phải giữ lại mỗi khi danh sách lời mời được dựng lại.
-const LOCAL_TYPES = new Set(["application", "group_status", "group_activity"]);
-const MAX_GROUP_ACTIVITY = 30;
+const LOCAL_TYPES = new Set(["application", "group_status"]);
 
 /** Khóa nhận diện một lời mời, dùng để bỏ trùng giữa dữ liệu API và realtime. */
 export const getInviteKey = (inv = {}) => {
@@ -81,15 +80,6 @@ export const useInvitationNotifications = () => {
   );
 
   useGroupStatusNotifications(role, (item) => setNotifications((prev) => [item, ...prev]));
-  useGroupActivityNotifications((item) =>
-    setNotifications((prev) => {
-      if (prev.some((n) => n.id === item.id)) return prev;
-      // Giữ tối đa MAX_GROUP_ACTIVITY thông báo hoạt động mới nhất để chuông không phình mãi.
-      const others = prev.filter((n) => n.type !== "group_activity");
-      const activity = [item, ...prev.filter((n) => n.type === "group_activity")].slice(0, MAX_GROUP_ACTIVITY);
-      return [...activity, ...others];
-    }),
-  );
 
   // Lời mời realtime mới: gộp vào danh sách, giữ lại các đơn ứng tuyển đang có.
   useEffect(() => {

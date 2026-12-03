@@ -39,6 +39,7 @@ const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
 const FirstPasswordChangePage = lazy(() => import("@/features/auth/pages/FirstPasswordChangePage"));
 const MessagesPage = lazy(() => import("@/features/chat/pages/MessagesPage"));
 
+const ForumModerationPage = lazy(() => import("@/features/posts/pages/ForumModerationPage"));
 const TodayPage = lazy(() => import("@/features/todos/pages/TodayPage"));
 const MyGroupsPage = lazy(() => import("@/features/groups/pages/MyGroupsPage"));
 const GroupDetailPage = lazy(() => import("@/features/groups/pages/GroupDetailPage"));
@@ -110,6 +111,7 @@ const routes = [
           { path: "dashboard", element: <AdminDashboardPage /> },
           { path: "users", element: <ManageUsersPage /> },
           { path: "logs", element: <AuditLogsPage /> },
+          { path: "moderation", element: <ForumModerationPage /> },
           {
             element: <ProtectedRoute allowedRoles={["admin"]} permission="roles.manage_permissions" />,
             children: [{ path: "roles", element: <ManageRolesPage /> }],
@@ -167,6 +169,7 @@ const routes = [
           { path: "skills", element: <ManageSkillsPage /> },
           { path: "semesters", element: <ManageSemestersPage /> },
           { path: "reports", element: <ReportsPage /> },
+          { path: "reports/moderation", element: <ForumModerationPage /> },
         ],
       },
     ],

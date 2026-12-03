@@ -3,6 +3,15 @@
 // Mỗi mục: { title, intro?, steps: (string | { title, text })[], tip? }
 
 export const GUIDES = {
+  forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
+  messages: {"title":"Sử dụng tin nhắn","steps":["Chọn cuộc trò chuyện ở danh sách bên trái. Dùng bộ lọc để đổi giữa tin cá nhân và nhóm.","Mở hồ sơ người dùng để bắt đầu một cuộc trò chuyện mới."]},
+  profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn và ít nhất ba kỹ năng."]},
+  mentorInvitePage: {"title":"Xử lý lời mời hướng dẫn","steps":["Xem nhóm và đề tài trong thẻ lời mời trước khi chấp nhận hoặc từ chối.","Chỉ nhận lời mời khi còn suất hướng dẫn trong học kỳ."]},
+  mentorDiscover: {"title":"Tìm nhóm hướng dẫn","steps":["Lọc nhóm đang tuyển, xem thành viên và tiến độ.","Chọn đề tài trong cùng học kỳ và gửi đề nghị hướng dẫn cho trưởng nhóm."]},
+  semesterManage: {"title":"Quản lý học kỳ","steps":["Tạo học kỳ, đặt mốc tự lập nhóm và tự chọn đề tài, rồi kích hoạt kỳ phù hợp.","Dùng trang Sinh viên để ghi danh. Kích hoạt học kỳ không chuyển toàn bộ sinh viên sang kỳ mới."]},
+  importTopics: {"title":"Nhập đề tài","steps":["Tải mẫu và điền đầy đủ cột bắt buộc, sau đó tải tệp lên.","Rà lỗi theo từng dòng trong bản xem trước trước khi gửi dữ liệu."]},
+  importUsers: {"title":"Nhập người dùng","steps":["Dùng tệp mẫu cho tài khoản cán bộ. Sinh viên được ghi danh ở trang Sinh viên theo học kỳ.","Tệp kết quả chứa mật khẩu tạm. Gửi riêng từng mật khẩu và xóa tệp sau khi bàn giao."]},
+  moderateGroups: {"title":"Điều phối nhóm","steps":["Mở workspace của nhóm và vào tab Thành viên để gán đề tài, mentor hoặc can thiệp vòng đời.","Nhóm cần ít nhất bốn thành viên cùng đề tài và mentor để kích hoạt đặc biệt. Khi đóng nhóm cũng cần ít nhất bốn thành viên."]},
   groupMonitoring: {
     title: "Giám sát nhóm",
     steps: [

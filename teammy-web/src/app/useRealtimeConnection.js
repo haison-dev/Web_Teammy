@@ -11,11 +11,12 @@ export const useRealtimeConnection = () => {
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
-    realtimeClient
-      .start()
-      .catch((error) => logger.warn("Không kết nối được realtime", error));
+    const startTimer = setTimeout(() => {
+      realtimeClient.start().catch((error) => logger.warn("Không kết nối được realtime", error));
+    }, 0);
     return () => {
-      realtimeClient.stop();
+      clearTimeout(startTimer);
+      void realtimeClient.stop();
     };
   }, [isAuthenticated]);
 

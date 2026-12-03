@@ -1,14 +1,17 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Search, Upload, X } from "lucide-react";
+import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
+import { useGuide } from "@/shared/hooks/useGuide";
 import { FIELD_CLASS, LABEL_CLASS, TONES } from "@/shared/components/admin/adminStyles";
 
 // Bộ thành phần dùng chung cho các trang quản trị: khung trang, thẻ số liệu, bảng dữ liệu, thanh công cụ, ô nhập.
 
 /** Khung trang: tiêu đề có icon màu, mô tả và nhóm nút hành động bên phải. */
-export function AdminPage({ icon, title, description, actions, tone = "blue", children }) {
+export function AdminPage({ icon, title, description, actions, guide: content, tone = "blue", children }) {
+  const guide = useGuide();
   const t = TONES[tone] || TONES.blue;
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {icon && <span className={`icon-tile h-12 w-12 ${t.tile}`}>{icon}</span>}
@@ -17,8 +20,9 @@ export function AdminPage({ icon, title, description, actions, tone = "blue", ch
             {description && <p className="mt-0.5 text-sm text-ink-faint dark:text-ink-faint">{description}</p>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {(actions || content) && <div className="flex flex-wrap items-center gap-2">{content && <GuideButton guide={guide} />}{actions}</div>}
       </header>
+      {content && <GuidePanel guide={guide} content={content} />}
       {children}
     </div>
   );

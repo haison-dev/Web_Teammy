@@ -1,4 +1,6 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import Guide from "@/shared/components/ui/Guide";
+import { GUIDES } from "@/shared/constants/guides";
+import Avatar from "@/shared/components/Avatar";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, MessageSquare, Send, Users } from "lucide-react";
 import { useMessagesPage } from "@/features/chat/hooks/useMessagesPage";
@@ -37,6 +39,7 @@ function ConversationList({ page }) {
     <aside className="flex min-h-0 flex-col border border-line md:border-r">
       <div className="border-b border-line p-4">
         <h1 className="font-display text-xl font-bold text-ink">Tin nhắn</h1>
+        <Guide content={GUIDES.messages} align="start" />
         <div className="mt-3 flex gap-2">
           {["all", "dm", "group"].map((f) => (
             <button

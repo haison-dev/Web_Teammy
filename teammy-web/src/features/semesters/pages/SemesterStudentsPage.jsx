@@ -1,4 +1,5 @@
-﻿import PageHeader from "@/shared/components/ui/PageHeader";
+﻿import EnrollmentPanel from "@/features/semesters/components/EnrollmentPanel";
+import PageHeader from "@/shared/components/ui/PageHeader";
 import Field from "@/shared/components/ui/Field";
 import { useSemesterStudents } from "@/features/semesters/hooks/useSemesterStudents";
 
@@ -39,6 +40,7 @@ export default function SemesterStudentsPage() {
         </div>
       </form>
 
+      {page.semesterId && <EnrollmentPanel key={page.semesterId} semesterId={page.semesterId} />}
       {page.error && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{page.error}</p>}
       {page.loading && <p className="text-sm text-ink-soft" role="status">Đang tải danh sách…</p>}
       {!page.loading && !page.error && page.students.length === 0 && <p className="text-sm text-ink-soft">Chưa có sinh viên trong học kỳ này.</p>}

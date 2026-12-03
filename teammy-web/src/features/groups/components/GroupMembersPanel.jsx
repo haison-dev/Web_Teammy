@@ -10,6 +10,11 @@ export default function GroupMembersPanel({ groupId, group }) {
   const members = useQuery(groupQueries.members(groupId));
   const intervention = useGroupIntervention();
   const canIntervene = usePermission("groups.intervene");
+  const canAssign = usePermission("groups.assign_topic_mentor");
+  const canChangeStatus = usePermission("groups.lifecycle_override");
+  const context = { groupId, groupName: group.name, semesterId: group.semester?.semesterId,
+    majorId: group.major?.majorId, primaryMentorId: group.mentor?.userId,
+    mentorIds: (group.mentors ?? []).map((mentor) => mentor.userId) };
   const locked = group.status === "closed";
 
   return (
@@ -24,6 +29,32 @@ export default function GroupMembersPanel({ groupId, group }) {
             <button type="button" className="btn-outline" onClick={() => intervention.start("dissolve", { groupId, groupName: group.name })}>Giải tán nhóm</button>
           </span>
         )}
+      </div>
+      <div className="space-y-3 border-b border-line p-4">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <div><dt className="text-ink-soft">Đề tài</dt><dd className="font-medium">{group.topic?.title ?? "Chưa có đề tài"}</dd></div>
+          <div><dt className="text-ink-soft">Mentor</dt><dd className="font-medium">{group.mentors?.map((mentor) => mentor.displayName).join(", ") || "Chưa có mentor"}</dd></div>
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          {canAssign && ["active", "recruiting"].includes(group.status) && (
+            <>
+              <button type="button" className="btn-outline" onClick={() => intervention.start("topic", context)}>{group.topic ? "Đổi đề tài" : "Gán đề tài"}</button>
+              {group.topic && <button type="button" className="btn-outline" onClick={() => intervention.start("releaseTopic", context)}>Nhả đề tài</button>}
+              <button type="button" className="btn-outline" onClick={() => intervention.start("mentors", context)}>Cập nhật mentor</button>
+            </>
+          )}
+          {canChangeStatus && group.status === "recruiting" && (
+            <button type="button" className="btn-outline" disabled={group.currentMembers < 4 || !group.topic || !group.mentor}
+              onClick={() => intervention.start("activate", context)}>Kích hoạt đặc biệt</button>
+          )}
+          {canChangeStatus && ["active", "pending_close"].includes(group.status) && (
+            <button type="button" className="btn-outline" disabled={group.currentMembers < 4} onClick={() => intervention.start("close", context)}>Đóng thay mentor</button>
+          )}
+        </div>
+        {canChangeStatus && group.status === "recruiting" && (group.currentMembers < 4 || !group.topic || !group.mentor) &&
+          <p className="text-sm text-ink-soft">Cần ít nhất 4 thành viên, đề tài và mentor để kích hoạt đặc biệt.</p>}
+        {canChangeStatus && ["active", "pending_close"].includes(group.status) && group.currentMembers < 4 &&
+          <p className="text-sm text-ink-soft">Cần ít nhất 4 thành viên để đóng nhóm.</p>}
       </div>
       {members.isPending && <p role="status" className="p-4 text-sm text-ink-soft">Đang tải thành viên…</p>}
       {members.error && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{getErrorMessage(members.error, "Không tải được thành viên.")}</p>}

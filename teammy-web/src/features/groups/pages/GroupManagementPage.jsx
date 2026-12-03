@@ -1,4 +1,5 @@
-﻿import { BookOpen, Crown, Eye, GraduationCap, UserRound, UsersRound } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { BookOpen, Crown, Eye, GraduationCap, UserRound, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGroupManagement } from "@/features/groups/hooks/useGroupManagement";
 import Modal from "@/shared/components/Modal";
@@ -134,7 +135,7 @@ export default function GroupManagementPage() {
   ];
 
   return (
-    <AdminPage tone="violet" icon={<UsersRound size={22} />} title="Quản lý nhóm" description="Theo dõi các nhóm, đề tài và mentor trong học kỳ."
+    <AdminPage guide={GUIDES.moderateGroups} tone="violet" icon={<UsersRound size={22} />} title="Quản lý nhóm" description="Theo dõi các nhóm, đề tài và mentor trong học kỳ."
       actions={<Link className="btn-outline" to="/moderator/group/monitoring">Giám sát theo kỳ</Link>}>
       <Toolbar>
         <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên nhóm hoặc mentor..." />

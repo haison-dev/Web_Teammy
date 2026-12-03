@@ -52,7 +52,6 @@ export const useModeratorAnnouncements = () => {
       )
       .finally(() => setLoading(false));
     // Tải lại khi đổi học kỳ hoặc chuyên ngành.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSemesterId, savedUser?.majorId]);
 
   const semester = overview?.semester;

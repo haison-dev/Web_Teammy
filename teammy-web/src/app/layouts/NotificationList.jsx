@@ -22,7 +22,7 @@ export default function NotificationList({ items, processingId, getNotificationI
         return (
           <li key={n.id} className="px-4 py-3.5 text-sm">
             <button type="button" className="flex w-full gap-3 text-left" onClick={() => link && navigate(link)}>
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.isRead ? "bg-transparent" : "bg-brand-500"}`} />
               <span className="min-w-0">
                 <span className="block font-semibold text-ink">{n.title}</span>
                 <span className="mt-0.5 block text-ink-soft">{n.message}</span>

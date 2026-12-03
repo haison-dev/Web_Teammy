@@ -1,4 +1,5 @@
-﻿import { Upload } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { Upload } from "lucide-react";
 import { useUserImport } from "@/features/users/hooks/useUserImport";
 import { AdminPage, Badge } from "@/shared/components/admin/AdminUi";
 import ImportWizard from "@/shared/components/admin/ImportWizard";
@@ -18,7 +19,7 @@ const COLUMNS = [
 export default function ImportUsersPage() {
   const p = useUserImport();
   return (
-    <AdminPage tone="blue" icon={<Upload size={22} />} title="Import người dùng" description="Tạo hàng loạtài khoản từ tệp Excel theo mẫu.">
+    <AdminPage guide={GUIDES.importUsers} tone="blue" icon={<Upload size={22} />} title="Import người dùng" description="Tạo hàng loạtài khoản từ tệp Excel theo mẫu.">
       <ImportWizard
         step={p.step}
         title="người dùng"

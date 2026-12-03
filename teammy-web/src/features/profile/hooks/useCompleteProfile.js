@@ -112,7 +112,6 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
       setEnabledRoles(uniq([inferred]));
       setSkillFilter(inferred);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.desiredPositionId, positions, availableSkills, rolesInSkills]);
 
   // Bộ lọc đang trỏ vào vai trò vừa tắt thì quay về vai trò chính.
