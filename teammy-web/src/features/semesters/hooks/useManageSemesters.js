@@ -1,7 +1,9 @@
 ﻿import { useCallback, useState } from "react";
 import dayjs from "dayjs";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { semesterKeys, semesterQueries } from "@/features/semesters/api/semesterQueries";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
@@ -35,7 +37,15 @@ const POLICY_ERROR_FIELDS = {
 };
 
 /** Trạng thái và giai đoạn của học kỳ, dùng cho phần chi tiết. */
-export const PHASE_LABELS = { 1: "Phase 1", 2: "Phase 2", 3: "Phase 3" };
+export const PHASE_LABELS = {
+  0: "Chưa xác định giai đoạn",
+  1: "Chưa đến hạn lập nhóm",
+  2: "Tự lập nhóm",
+  3: "Gợi ý nhóm",
+  4: "Tự chọn đề tài",
+  5: "Gợi ý đề tài",
+  6: "Đã kết thúc",
+};
 
 /**
  * Trang quản lý học kỳ (admin): danh sách, lọc theo mùa và tìm kiếm, xem chi tiết,
@@ -43,9 +53,12 @@ export const PHASE_LABELS = { 1: "Phase 1", 2: "Phase 2", 3: "Phase 3" };
  * Form học kỳ: { season, year, startDate, endDate } (ngày dạng "YYYY-MM-DD").
  */
 export const useManageSemesters = () => {
-  const { semesters, isLoading: loading, refetch: fetchSemesters } = useSemesters({
+  const queryClient = useQueryClient();
+  const { semesters, isLoading: loading } = useSemesters({
     onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
+  // Làm mới danh sách và học kỳ đang hoạt động (các trang khác dùng chung bộ đệm).
+  const fetchSemesters = () => queryClient.invalidateQueries({ queryKey: semesterKeys.all() });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -110,28 +123,57 @@ export const useManageSemesters = () => {
     },
   });
 
-  // Mốc thời gian chính sách phải trước ngày bắt đầu học kỳ; ngày kết thúc không trước ngày bắt đầu.
   const beforeSemesterStart = {
-    validator: (value) =>
-      value && selectedSemester?.startDate && dayjs(value).isAfter(dayjs(selectedSemester.startDate), "day")
-        ? "Ngày phải trước ngày bắt đầu học kỳ"
-        : undefined,
+    validator: (value) => {
+      if (!value || !selectedSemester?.startDate) return undefined;
+      if (!dayjs(value).isBefore(dayjs(selectedSemester.startDate), "day"))
+        return "Ngày phải trước ngày bắt đầu học kỳ.";
+
+      const year = dayjs(value).year();
+      if (year < selectedSemester.year - 1 || year > selectedSemester.year)
+        return "Ngày phải thuộc năm học kỳ hoặc năm liền trước.";
+
+      return undefined;
+    },
   };
-  const notBefore = (startField) => ({
-    validator: (value, values) =>
-      value && values[startField] && dayjs(value).isBefore(dayjs(values[startField]), "day")
-        ? "Ngày kết thúc không thể trước ngày bắt đầu"
-        : undefined,
+  const follow = (previousField, message, strict = false) => ({
+    validator: (value, values) => {
+      if (!value || !values[previousField]) return undefined;
+      const date = dayjs(value);
+      const previous = dayjs(values[previousField]);
+      const invalid = strict ? !date.isAfter(previous, "day") : date.isBefore(previous, "day");
+      return invalid ? message : undefined;
+    },
   });
   const policyForm = useFormState({
     initialValues: {},
     rules: {
-      teamSelfSelectStart: [{ required: true, message: "Please select start date" }, beforeSemesterStart],
-      teamSelfSelectEnd: [{ required: true, message: "Please select end date" }, notBefore("teamSelfSelectStart")],
-      teamSuggestStart: [{ required: true, message: "Please select date" }, beforeSemesterStart],
-      topicSelfSelectStart: [{ required: true, message: "Please select start date" }, beforeSemesterStart],
-      topicSelfSelectEnd: [{ required: true, message: "Please select end date" }, notBefore("topicSelfSelectStart")],
-      topicSuggestStart: [{ required: true, message: "Please select date" }, beforeSemesterStart],
+      teamSelfSelectStart: [{ required: true, message: "Vui lòng chọn ngày bắt đầu tự lập nhóm." }, beforeSemesterStart],
+      teamSelfSelectEnd: [
+        { required: true, message: "Vui lòng chọn ngày kết thúc tự lập nhóm." },
+        beforeSemesterStart,
+        follow("teamSelfSelectStart", "Ngày kết thúc tự lập nhóm phải bằng hoặc sau ngày bắt đầu."),
+      ],
+      teamSuggestStart: [
+        { required: true, message: "Vui lòng chọn ngày bắt đầu gợi ý nhóm." },
+        beforeSemesterStart,
+        follow("teamSelfSelectEnd", "Ngày bắt đầu gợi ý nhóm phải sau ngày kết thúc tự lập nhóm.", true),
+      ],
+      topicSelfSelectStart: [
+        { required: true, message: "Vui lòng chọn ngày bắt đầu tự chọn đề tài." },
+        beforeSemesterStart,
+        follow("teamSuggestStart", "Ngày bắt đầu tự chọn đề tài phải bằng hoặc sau ngày bắt đầu gợi ý nhóm."),
+      ],
+      topicSelfSelectEnd: [
+        { required: true, message: "Vui lòng chọn ngày kết thúc tự chọn đề tài." },
+        beforeSemesterStart,
+        follow("topicSelfSelectStart", "Ngày kết thúc tự chọn đề tài phải bằng hoặc sau ngày bắt đầu."),
+      ],
+      topicSuggestStart: [
+        { required: true, message: "Vui lòng chọn ngày bắt đầu gợi ý đề tài." },
+        beforeSemesterStart,
+        follow("topicSelfSelectEnd", "Ngày bắt đầu gợi ý đề tài phải sau ngày kết thúc tự chọn đề tài.", true),
+      ],
       desiredGroupSizeMin: [{ required: true, message: "Please enter min size" }, { type: "number" }],
       desiredGroupSizeMax: [{ required: true, message: "Please enter max size" }, { type: "number" }],
     },
@@ -160,8 +202,7 @@ export const useManageSemesters = () => {
     setIsDetailModalOpen(true);
     setDetailLoading(true);
     try {
-      const res = await semesterApi.getById(record.semesterId);
-      setSelectedSemester(res?.data ?? record);
+      setSelectedSemester((await queryClient.fetchQuery(semesterQueries.detail(record.semesterId))) ?? record);
     } catch {
       setSelectedSemester(record);
     } finally {
@@ -177,7 +218,7 @@ export const useManageSemesters = () => {
   const openPolicy = async (record) => {
     setSelectedSemester(record);
     try {
-      const data = (await semesterApi.getById(record.semesterId))?.data || record;
+      const data = (await queryClient.fetchQuery(semesterQueries.detail(record.semesterId))) || record;
       setSelectedSemester(data);
       const policy = data.policy || {};
       policyForm.resetFields({

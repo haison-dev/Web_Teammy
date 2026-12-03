@@ -1,4 +1,4 @@
-﻿import { Ban, Eye, Pencil, Plus, Upload, Users } from "lucide-react";
+﻿import { Ban, Eye, LogOut, Pencil, Plus, Upload, Users } from "lucide-react";
 import { ALL_MAJOR, ROLE_FILTERS, STATUS_FILTERS, useManageUsers } from "@/features/users/hooks/useManageUsers";
 import { useUserAddForm, useUserEditForm } from "@/features/users/hooks/useUserForms";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
@@ -22,22 +22,8 @@ function StatusBadge({ active }) {
   return <Badge tone={active ? "emerald" : "rose"}>{active ? "Hoạt động" : "Bị khóa"}</Badge>;
 }
 
-function SemesterOptions({ semesters }) {
-  return (
-    <>
-      <option value="">Chọn học kỳ</option>
-      {semesters.map((s) => (
-        <option key={s.semesterId} value={s.semesterId}>
-          {s.name || `${s.season} ${s.year}`}
-          {s.isActive ? " (đang hoạt động)" : ""}
-        </option>
-      ))}
-    </>
-  );
-}
-
 function AddUserModal({ p }) {
-  const a = useUserAddForm({ open: p.isAddOpen, onClose: p.closeAdd, onAdd: p.applyAdd, majorList: p.majors, existingUsers: p.allUsers });
+  const a = useUserAddForm({ onClose: p.closeAdd, onAdd: p.applyAdd, majorList: p.majors, existingUsers: p.allUsers });
   const { form } = a;
   return (
     <Modal
@@ -64,7 +50,7 @@ function AddUserModal({ p }) {
         </Field>
         <Field label="Vai trò" error={form.errors.role}>
           <select className={FIELD_CLASS} value={form.values.role ?? ""} onChange={(e) => a.setRole(e.target.value)}>
-            {FORM_ROLE_OPTIONS.map((o) => (
+            {FORM_ROLE_OPTIONS.filter((option) => option.value !== "Student").map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -82,21 +68,6 @@ function AddUserModal({ p }) {
               ))}
             </select>
           </Field>
-        )}
-        {a.isStudent && (
-          <>
-            <Field label="Mã sinh viên" error={form.errors.studentCode}>
-              <input className={FIELD_CLASS} {...form.bind("studentCode")} />
-            </Field>
-            <Field label="Điểm trung bình (GPA)" error={form.errors.gpa}>
-              <input className={FIELD_CLASS} inputMode="decimal" placeholder="0.0 - 4.0" {...form.bind("gpa")} />
-            </Field>
-            <Field label="Học kỳ" error={form.errors.semesterId}>
-              <select className={FIELD_CLASS} disabled={a.semestersLoading} value={form.values.semesterId ?? ""} onChange={(e) => form.setFieldValue("semesterId", e.target.value || undefined)}>
-                <SemesterOptions semesters={a.semesters} />
-              </select>
-            </Field>
-          </>
         )}
       </div>
     </Modal>
@@ -132,7 +103,7 @@ function EditUserModal({ p }) {
         </Field>
         <Field label="Vai trò" error={form.errors.role}>
           <select className={FIELD_CLASS} value={form.values.role ?? ""} onChange={(ev) => form.setFieldValue("role", ev.target.value)}>
-            {FORM_ROLE_OPTIONS.map((o) => (
+            {FORM_ROLE_OPTIONS.filter((option) => p.selectedUser?.role === "Student" || option.value !== "Student").map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -162,11 +133,6 @@ function EditUserModal({ p }) {
             </Field>
             <Field label="Điểm trung bình (GPA)" error={form.errors.gpa}>
               <input className={FIELD_CLASS} inputMode="decimal" {...form.bind("gpa")} />
-            </Field>
-            <Field label="Học kỳ" error={form.errors.semesterId}>
-              <select className={FIELD_CLASS} disabled={e.semestersLoading} value={form.values.semesterId ?? ""} onChange={(ev) => form.setFieldValue("semesterId", ev.target.value || undefined)}>
-                <SemesterOptions semesters={e.semesters} />
-              </select>
             </Field>
           </>
         )}
@@ -247,6 +213,7 @@ export default function ManageUsersPage() {
         <span className="flex justify-end gap-1">
           <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(u)} />
           <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(u)} />
+          <RowAction icon={<LogOut size={16} />} label="Đăng xuất mọi thiết bị" disabled={!u.isActive} onClick={() => p.logoutUser(u)} />
           <RowAction icon={<Ban size={16} />} label="Khóa tài khoản" tone="rose" disabled={!u.isActive} onClick={() => p.ban(u)} />
         </span>
       ),

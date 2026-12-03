@@ -1,6 +1,6 @@
 ﻿import { CalendarDays, Eye, Pencil, Plus, Settings2 } from "lucide-react";
 import dayjs from "dayjs";
-import { ALL_SEASONS, SEASONS, useManageSemesters } from "@/features/semesters/hooks/useManageSemesters";
+import { ALL_SEASONS, PHASE_LABELS, SEASONS, useManageSemesters } from "@/features/semesters/hooks/useManageSemesters";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
@@ -10,15 +10,7 @@ import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 const SEASON_TONE = { Fall: "amber", Spring: "emerald", Summer: "rose" };
 const SEASON_LABEL = { Fall: "Fall (Thu)", Spring: "Spring (Xuân)", Summer: "Summer (Hè)" };
 
-const PHASES = {
-  1: "Chưa tới giai đoạn chọn nhóm",
-  2: "Tự chọn nhóm",
-  3: "Gợi ý nhóm",
-  4: "Tự chọn đề tài",
-  5: "Gợi ý đề tài",
-  6: "Đang thực hiện",
-};
-const phaseLabel = (phase) => PHASES[phase] || (typeof phase === "string" ? phase.replace(/([a-z])([A-Z])/g, "$1 $2") : "—");
+const phaseLabel = (phase) => PHASE_LABELS[phase] || (typeof phase === "string" ? phase.replace(/([a-z])([A-Z])/g, "$1 $2") : "—");
 
 const fmt = (value) => (value && dayjs(value).isValid() ? dayjs(value).format("DD/MM/YYYY") : "—");
 

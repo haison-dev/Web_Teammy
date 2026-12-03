@@ -1,7 +1,8 @@
 ﻿import { useLocation } from "react-router-dom";
-import { profileApi } from "@/features/profile/api/profileApi";
+import { useQuery } from "@tanstack/react-query";
+import { profileQueries } from "@/features/profile/api/profileQueries";
 import { normalizeSkillTokens } from "@/features/profile/utils/skillRoleUtils";
-import { useApiQuery } from "@/shared/hooks/useApiQuery";
+import { isStaffRole, normalizeRole, toStaff } from "@/features/profile/utils/staffProfile";
 
 /**
  * Hồ sơ rút gọn của một người để xem nhanh trong hộp thoại (vd. người ứng tuyển vào nhóm).
@@ -9,7 +10,7 @@ import { useApiQuery } from "@/shared/hooks/useApiQuery";
  */
 export const useProfilePreview = (userId) => {
   const { pathname } = useLocation();
-  const query = useApiQuery(() => profileApi.getByUserId(userId), { queryKey: userId || "", enabled: Boolean(userId) });
+  const query = useQuery(profileQueries.byUser(userId));
   const data = query.data;
   const isMentorArea = pathname.startsWith("/mentor");
 
@@ -26,6 +27,9 @@ export const useProfilePreview = (userId) => {
           studentCode: data.studentCode,
           skills: normalizeSkillTokens(data.skills),
           portfolioUrl: data.portfolioUrl,
+          role: normalizeRole(data.role),
+          isStaff: isStaffRole(data.role),
+          staff: toStaff(data.staff),
         }
       : null,
     profilePath: isMentorArea ? `/mentor/profile/${userId}` : `/profile/${userId}`,
