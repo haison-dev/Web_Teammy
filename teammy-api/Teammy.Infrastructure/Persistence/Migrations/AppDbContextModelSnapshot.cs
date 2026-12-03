@@ -22,128 +22,174 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.activity_log", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityLog", b =>
                 {
-                    b.Property<Guid>("activity_id")
+                    b.Property<Guid>("ActivityId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("activity_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("action")
+                    b.Property<string>("Action")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("action");
 
-                    b.Property<Guid>("actor_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("entity_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("entity_id");
 
-                    b.Property<string>("entity_type")
+                    b.Property<string>("EntityType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("entity_type");
 
-                    b.Property<Guid?>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<string>("message")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Message")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("message");
 
-                    b.Property<string>("metadata")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Metadata")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("metadata");
 
-                    b.Property<string>("platform")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Platform")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("platform");
 
-                    b.Property<string>("severity")
+                    b.Property<string>("Severity")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("info");
+                        .HasDefaultValue("info")
+                        .HasColumnName("severity");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("success");
+                        .HasDefaultValue("success")
+                        .HasColumnName("status");
 
-                    b.Property<Guid?>("target_user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("target_user_id");
 
-                    b.HasKey("activity_id")
+                    b.HasKey("ActivityId")
                         .HasName("activity_logs_pkey");
 
-                    b.HasIndex("target_user_id");
+                    b.HasIndex("TargetUserId");
 
-                    b.HasIndex(new[] { "actor_id", "created_at" }, "ix_activity_logs_actor")
+                    b.HasIndex(new[] { "ActorId", "CreatedAt" }, "ix_activity_logs_actor")
                         .IsDescending(false, true);
 
-                    b.HasIndex(new[] { "group_id", "created_at" }, "ix_activity_logs_group")
+                    b.HasIndex(new[] { "GroupId", "CreatedAt" }, "ix_activity_logs_group")
                         .IsDescending(false, true);
 
                     b.ToTable("activity_logs", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.announcement", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityRecipient", b =>
                 {
-                    b.Property<Guid>("announcement_id")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("read_at");
+
+                    b.HasKey("UserId", "ActivityId");
+
+                    b.HasIndex("ActivityId");
+
+                    b.ToTable("activity_notification_recipients", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Announcement", b =>
+                {
+                    b.Property<Guid>("AnnouncementId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("announcement_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("content")
+                    b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content");
 
-                    b.Property<Guid>("created_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
 
-                    b.Property<DateTime?>("expire_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("ExpireAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("expire_at");
 
-                    b.Property<bool>("pinned")
+                    b.Property<bool>("Pinned")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("pinned");
 
-                    b.Property<DateTime>("publish_at")
+                    b.Property<DateTime>("PublishAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("publish_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("scope")
+                    b.Property<string>("Scope")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("semester");
+                        .HasDefaultValue("semester")
+                        .HasColumnName("scope");
 
-                    b.Property<Guid?>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<string>("target_group_ids")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("TargetGroupIds")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("target_group_ids");
 
-                    b.Property<string>("target_role")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("TargetRole")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("target_role");
 
-                    b.Property<string>("target_user_ids")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("TargetUserIds")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("target_user_ids");
 
-                    b.Property<string>("title")
+                    b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("title");
 
-                    b.HasKey("announcement_id")
+                    b.HasKey("AnnouncementId")
                         .HasName("announcements_pkey");
 
-                    b.HasIndex("created_by");
+                    b.HasIndex("CreatedBy");
 
-                    b.HasIndex("semester_id");
+                    b.HasIndex("SemesterId");
 
                     b.ToTable("announcements", "teammy", t =>
                         {
@@ -151,66 +197,79 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.backlog_item", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.BacklogItem", b =>
                 {
-                    b.Property<Guid>("backlog_item_id")
+                    b.Property<Guid>("BacklogItemId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("backlog_item_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("category")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("category");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("created_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
 
-                    b.Property<DateTime?>("due_date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("due_date");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<Guid?>("owner_user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_user_id");
 
-                    b.Property<string>("priority")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Priority")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("priority");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("planned");
+                        .HasDefaultValue("planned")
+                        .HasColumnName("status");
 
-                    b.Property<int?>("story_points")
-                        .HasColumnType("int");
+                    b.Property<int?>("StoryPoints")
+                        .HasColumnType("int")
+                        .HasColumnName("story_points");
 
-                    b.Property<string>("title")
+                    b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("title");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("backlog_item_id")
+                    b.HasKey("BacklogItemId")
                         .HasName("backlog_items_pkey");
 
-                    b.HasIndex("created_by");
+                    b.HasIndex("CreatedBy");
 
-                    b.HasIndex(new[] { "group_id", "status" }, "ix_backlog_items_group_status");
+                    b.HasIndex(new[] { "GroupId", "Status" }, "ix_backlog_items_group_status");
 
-                    b.HasIndex(new[] { "owner_user_id" }, "ix_backlog_items_owner");
+                    b.HasIndex(new[] { "OwnerUserId" }, "ix_backlog_items_owner");
 
                     b.ToTable("backlog_items", "teammy", t =>
                         {
@@ -218,86 +277,144 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.board", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.BannedTerm", b =>
                 {
-                    b.Property<Guid>("board_id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("term");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Term", "Language")
+                        .IsUnique();
+
+                    b.ToTable("banned_terms", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Board", b =>
+                {
+                    b.Property<Guid>("BoardId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("board_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("board_name")
+                    b.Property<string>("BoardName")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("Board");
+                        .HasDefaultValue("Board")
+                        .HasColumnName("board_name");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<string>("status")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Status")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("status");
 
-                    b.HasKey("board_id")
+                    b.HasKey("BoardId")
                         .HasName("boards_pkey");
 
-                    b.HasIndex(new[] { "group_id" }, "boards_group_id_key")
+                    b.HasIndex(new[] { "GroupId" }, "boards_group_id_key")
                         .IsUnique();
 
                     b.ToTable("boards", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.candidate", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Candidate", b =>
                 {
-                    b.Property<Guid>("candidate_id")
+                    b.Property<Guid>("CandidateId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("candidate_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid?>("applicant_group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ApplicantGroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("applicant_group_id");
 
-                    b.Property<Guid?>("applicant_user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ApplicantUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("applicant_user_id");
 
-                    b.Property<Guid?>("applied_by_user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("AppliedByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("applied_by_user_id");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("message")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Message")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("message");
 
-                    b.Property<Guid>("post_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("post_id");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("pending");
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("candidate_id")
+                    b.HasKey("CandidateId")
                         .HasName("candidates_pkey");
 
-                    b.HasIndex("applicant_group_id");
+                    b.HasIndex("ApplicantGroupId");
 
-                    b.HasIndex("applicant_user_id");
+                    b.HasIndex("ApplicantUserId");
 
-                    b.HasIndex("applied_by_user_id");
+                    b.HasIndex("AppliedByUserId");
 
-                    b.HasIndex(new[] { "post_id", "applicant_group_id" }, "ux_cand_post_group")
+                    b.HasIndex(new[] { "PostId", "ApplicantGroupId" }, "ux_cand_post_group")
                         .IsUnique()
                         .HasFilter("[applicant_group_id] IS NOT NULL");
 
-                    b.HasIndex(new[] { "post_id", "applicant_user_id" }, "ux_cand_post_user")
+                    b.HasIndex(new[] { "PostId", "ApplicantUserId" }, "ux_cand_post_user")
                         .IsUnique()
                         .HasFilter("[applicant_user_id] IS NOT NULL");
 
@@ -311,63 +428,74 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSession", b =>
                 {
-                    b.Property<Guid>("chat_session_id")
+                    b.Property<Guid>("ChatSessionId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("chat_session_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<bool>("is_pinned")
+                    b.Property<bool>("IsPinned")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_pinned");
 
-                    b.Property<string>("last_message")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("LastMessage")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("last_message");
 
-                    b.Property<int>("members")
+                    b.Property<int>("Members")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasDefaultValue(0)
+                        .HasColumnName("members");
 
-                    b.Property<Guid?>("participant_a")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ParticipantA")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("participant_a");
 
-                    b.Property<Guid?>("participant_b")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ParticipantB")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("participant_b");
 
-                    b.Property<DateTime?>("pinned_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("PinnedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("pinned_at");
 
-                    b.Property<string>("type")
+                    b.Property<string>("Type")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("group");
+                        .HasDefaultValue("group")
+                        .HasColumnName("type");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("chat_session_id")
+                    b.HasKey("ChatSessionId")
                         .HasName("chat_sessions_pkey");
 
-                    b.HasIndex(new[] { "participant_a", "participant_b" }, "ux_chat_dm_pair")
+                    b.HasIndex(new[] { "ParticipantA", "ParticipantB" }, "ux_chat_dm_pair")
                         .IsUnique()
                         .HasFilter("[type] = 'dm'");
 
-                    b.HasIndex(new[] { "group_id" }, "ux_chat_project_single")
+                    b.HasIndex(new[] { "GroupId" }, "ux_chat_project_single")
                         .IsUnique()
                         .HasFilter("[type] = 'project'");
 
@@ -377,199 +505,223 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session_participant", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSessionParticipant", b =>
                 {
-                    b.Property<Guid>("chat_session_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ChatSessionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("chat_session_id");
 
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.Property<DateTime>("joined_at")
+                    b.Property<DateTime>("JoinedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("joined_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("chat_session_id", "user_id")
+                    b.HasKey("ChatSessionId", "UserId")
                         .HasName("chat_session_participants_pkey");
 
-                    b.HasIndex(new[] { "user_id" }, "ix_chat_session_participants_user");
+                    b.HasIndex(new[] { "UserId" }, "ix_chat_session_participants_user");
 
                     b.ToTable("chat_session_participants", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session_read", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSessionRead", b =>
                 {
-                    b.Property<Guid>("chat_session_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ChatSessionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("chat_session_id");
 
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.Property<DateTime>("last_read_at")
+                    b.Property<DateTime>("LastReadAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("last_read_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("last_read_message_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("LastReadMessageId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("last_read_message_id");
 
-                    b.HasKey("chat_session_id", "user_id")
+                    b.HasKey("ChatSessionId", "UserId")
                         .HasName("chat_session_reads_pkey");
 
-                    b.HasIndex("last_read_message_id");
+                    b.HasIndex("LastReadMessageId");
 
-                    b.HasIndex(new[] { "user_id" }, "ix_chat_session_reads_user");
+                    b.HasIndex(new[] { "UserId" }, "ix_chat_session_reads_user");
 
                     b.ToTable("chat_session_reads", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.column", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Column", b =>
                 {
-                    b.Property<Guid>("column_id")
+                    b.Property<Guid>("ColumnId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("column_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid>("board_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("BoardId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("board_id");
 
-                    b.Property<string>("column_name")
+                    b.Property<string>("ColumnName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("column_name");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<DateTime?>("due_date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("due_date");
 
-                    b.Property<bool>("is_done")
+                    b.Property<bool>("IsDone")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_done");
 
-                    b.Property<int>("position")
-                        .HasColumnType("int");
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("column_id")
+                    b.HasKey("ColumnId")
                         .HasName("columns_pkey");
 
-                    b.HasIndex(new[] { "board_id", "column_name" }, "columns_board_id_column_name_key")
+                    b.HasIndex(new[] { "BoardId", "ColumnName" }, "columns_board_id_column_name_key")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "board_id", "position" }, "columns_board_id_position_key")
+                    b.HasIndex(new[] { "BoardId", "Position" }, "columns_board_id_position_key")
                         .IsUnique();
 
                     b.ToTable("columns", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.comment", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Comment", b =>
                 {
-                    b.Property<Guid>("comment_id")
+                    b.Property<Guid>("CommentId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("comment_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("content")
+                    b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("task_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("task_id");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.HasKey("comment_id")
+                    b.HasKey("CommentId")
                         .HasName("comments_pkey");
 
-                    b.HasIndex("task_id");
+                    b.HasIndex("TaskId");
 
-                    b.HasIndex("user_id");
+                    b.HasIndex("UserId");
 
                     b.ToTable("comments", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>
                 {
-                    b.Property<Guid>("group_id")
+                    b.Property<Guid>("GroupId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
 
-                    b.Property<Guid?>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
 
-                    b.Property<int>("max_members")
-                        .HasColumnType("int");
+                    b.Property<int>("MaxMembers")
+                        .HasColumnType("int")
+                        .HasColumnName("max_members");
 
-                    b.Property<Guid?>("mentor_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("mentor_ids")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("name")
+                    b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("name");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<string>("skills")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Skills")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("skills");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("recruiting");
+                        .HasDefaultValue("recruiting")
+                        .HasColumnName("status");
 
-                    b.Property<Guid?>("topic_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("TopicId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("topic_id");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("group_id")
+                    b.HasKey("GroupId")
                         .HasName("groups_pkey");
 
-                    b.HasIndex("major_id");
+                    b.HasIndex("MajorId");
 
-                    b.HasIndex("mentor_id");
-
-                    b.HasIndex(new[] { "semester_id", "name" }, "groups_semester_id_name_key")
+                    b.HasIndex(new[] { "SemesterId", "Name" }, "groups_semester_id_name_key")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "topic_id" }, "ux_group_unique_topic")
+                    b.HasIndex(new[] { "TopicId" }, "ux_group_unique_topic")
                         .IsUnique()
                         .HasFilter("[topic_id] IS NOT NULL");
 
@@ -585,77 +737,93 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_feedback", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupFeedback", b =>
                 {
-                    b.Property<Guid>("feedback_id")
+                    b.Property<Guid>("FeedbackId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("feedback_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime?>("acknowledged_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("AcknowledgedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("acknowledged_at");
 
-                    b.Property<Guid?>("acknowledged_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("AcknowledgedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("acknowledged_by");
 
-                    b.Property<string>("acknowledged_note")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("AcknowledgedNote")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("acknowledged_note");
 
-                    b.Property<string>("blockers")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Blockers")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("blockers");
 
-                    b.Property<string>("category")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("category");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("details")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Details")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("details");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<Guid>("mentor_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mentor_id");
 
-                    b.Property<string>("next_steps")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("NextSteps")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("next_steps");
 
-                    b.Property<int?>("rating")
-                        .HasColumnType("int");
+                    b.Property<int?>("Rating")
+                        .HasColumnType("int")
+                        .HasColumnName("rating");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("submitted");
+                        .HasDefaultValue("submitted")
+                        .HasColumnName("status");
 
-                    b.Property<string>("summary")
+                    b.Property<string>("Summary")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("summary");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("feedback_id")
+                    b.HasKey("FeedbackId")
                         .HasName("group_feedback_pkey");
 
-                    b.HasIndex("acknowledged_by");
+                    b.HasIndex("AcknowledgedBy");
 
-                    b.HasIndex("semester_id");
+                    b.HasIndex("SemesterId");
 
-                    b.HasIndex(new[] { "group_id", "created_at" }, "ix_group_feedback_group")
+                    b.HasIndex(new[] { "GroupId", "CreatedAt" }, "ix_group_feedback_group")
                         .IsDescending(false, true);
 
-                    b.HasIndex(new[] { "mentor_id", "created_at" }, "ix_group_feedback_mentor")
+                    b.HasIndex(new[] { "MentorId", "CreatedAt" }, "ix_group_feedback_mentor")
                         .IsDescending(false, true);
 
                     b.ToTable("group_feedback", "teammy", t =>
@@ -664,45 +832,52 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_member", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMember", b =>
                 {
-                    b.Property<Guid>("group_member_id")
+                    b.Property<Guid>("GroupMemberId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_member_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<DateTime>("joined_at")
+                    b.Property<DateTime>("JoinedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("joined_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<DateTime?>("left_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("left_at");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("status");
 
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.HasKey("group_member_id")
+                    b.HasKey("GroupMemberId")
                         .HasName("group_members_pkey");
 
-                    b.HasIndex("semester_id");
+                    b.HasIndex("SemesterId");
 
-                    b.HasIndex(new[] { "group_id" }, "ux_group_single_leader")
+                    b.HasIndex(new[] { "GroupId" }, "ux_group_single_leader")
                         .IsUnique()
                         .HasFilter("[status] = 'leader'");
 
-                    b.HasIndex(new[] { "user_id", "semester_id" }, "ux_member_user_semester_active")
+                    b.HasIndex(new[] { "UserId", "SemesterId" }, "ux_member_user_semester_active")
                         .IsUnique()
                         .HasFilter("[status] IN ('pending','member','leader')");
 
@@ -716,87 +891,134 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_member_role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMemberRole", b =>
                 {
-                    b.Property<Guid>("group_member_role_id")
+                    b.Property<Guid>("GroupMemberRoleId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_member_role_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("assigned_at")
+                    b.Property<DateTime>("AssignedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("assigned_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("assigned_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("AssignedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("assigned_by");
 
-                    b.Property<Guid>("group_member_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupMemberId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_member_id");
 
-                    b.Property<string>("role_name")
+                    b.Property<string>("RoleName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("role_name");
 
-                    b.HasKey("group_member_role_id")
+                    b.HasKey("GroupMemberRoleId")
                         .HasName("group_member_roles_pkey");
 
-                    b.HasIndex(new[] { "group_member_id", "role_name" }, "ux_group_member_role")
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex(new[] { "GroupMemberId", "RoleName" }, "ux_group_member_role")
                         .IsUnique();
 
                     b.ToTable("group_member_roles", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.invitation", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMentor", b =>
                 {
-                    b.Property<Guid>("invitation_id")
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_primary");
+
+                    b.HasKey("GroupId", "UserId");
+
+                    b.HasIndex("GroupId")
+                        .IsUnique()
+                        .HasFilter("[is_primary] = 1");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("group_mentors", "teammy", t =>
+                        {
+                            t.HasTrigger("trg_group_mentors_legacy_projection");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Invitation", b =>
+                {
+                    b.Property<Guid>("InvitationId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("invitation_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<DateTime?>("expires_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("expires_at");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<Guid>("invited_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InvitedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("invited_by");
 
-                    b.Property<Guid>("invitee_user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InviteeUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("invitee_user_id");
 
-                    b.Property<string>("message")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Message")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("message");
 
-                    b.Property<DateTime?>("responded_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("responded_at");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("pending");
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
 
-                    b.Property<Guid?>("topic_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("TopicId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("topic_id");
 
-                    b.HasKey("invitation_id")
+                    b.HasKey("InvitationId")
                         .HasName("invitations_pkey");
 
-                    b.HasIndex("invited_by");
+                    b.HasIndex("InvitedBy");
 
-                    b.HasIndex("invitee_user_id");
+                    b.HasIndex("InviteeUserId");
 
-                    b.HasIndex("topic_id");
+                    b.HasIndex("TopicId");
 
-                    b.HasIndex(new[] { "group_id", "invitee_user_id" }, "ux_invite_pending_per_user")
+                    b.HasIndex(new[] { "GroupId", "InviteeUserId" }, "ux_invite_pending_per_user")
                         .IsUnique()
                         .HasFilter("[status] = 'pending'");
 
@@ -806,144 +1028,169 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.major", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Major", b =>
                 {
-                    b.Property<Guid>("major_id")
+                    b.Property<Guid>("MajorId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("major_name")
+                    b.Property<string>("MajorName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("major_name");
 
-                    b.HasKey("major_id")
+                    b.HasKey("MajorId")
                         .HasName("majors_pkey");
 
-                    b.HasIndex(new[] { "major_name" }, "majors_major_name_key")
+                    b.HasIndex(new[] { "MajorName" }, "majors_major_name_key")
                         .IsUnique();
 
                     b.ToTable("majors", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.message", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>
                 {
-                    b.Property<Guid>("message_id")
+                    b.Property<Guid>("MessageId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("message_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid>("chat_session_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ChatSessionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("chat_session_id");
 
-                    b.Property<string>("content")
+                    b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<DateTime?>("deleted_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
 
-                    b.Property<Guid?>("deleted_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("deleted_by");
 
-                    b.Property<bool>("is_deleted")
+                    b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
 
-                    b.Property<bool>("is_pinned")
+                    b.Property<bool>("IsPinned")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_pinned");
 
-                    b.Property<DateTime?>("pinned_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("PinnedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("pinned_at");
 
-                    b.Property<Guid?>("pinned_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("PinnedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("pinned_by");
 
-                    b.Property<Guid>("sender_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("sender_id");
 
-                    b.Property<string>("type")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Type")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("type");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("message_id")
+                    b.HasKey("MessageId")
                         .HasName("messages_pkey");
 
-                    b.HasIndex("deleted_by");
+                    b.HasIndex("DeletedBy");
 
-                    b.HasIndex("pinned_by");
+                    b.HasIndex("PinnedBy");
 
-                    b.HasIndex("sender_id");
+                    b.HasIndex("SenderId");
 
-                    b.HasIndex(new[] { "chat_session_id", "created_at" }, "ix_messages_session_created")
+                    b.HasIndex(new[] { "ChatSessionId", "CreatedAt" }, "ix_messages_session_created")
                         .IsDescending(false, true);
 
                     b.ToTable("messages", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.milestone", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Milestone", b =>
                 {
-                    b.Property<Guid>("milestone_id")
+                    b.Property<Guid>("MilestoneId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime?>("completed_at")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("completed_at");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("created_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<string>("name")
+                    b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("name");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("planned");
+                        .HasDefaultValue("planned")
+                        .HasColumnName("status");
 
-                    b.Property<DateOnly?>("target_date")
-                        .HasColumnType("date");
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date")
+                        .HasColumnName("target_date");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("milestone_id")
+                    b.HasKey("MilestoneId")
                         .HasName("milestones_pkey");
 
-                    b.HasIndex("created_by");
+                    b.HasIndex("CreatedBy");
 
-                    b.HasIndex(new[] { "group_id", "status" }, "ix_milestones_group_status");
+                    b.HasIndex(new[] { "GroupId", "Status" }, "ix_milestones_group_status");
 
-                    b.HasIndex(new[] { "target_date" }, "ix_milestones_target_date");
+                    b.HasIndex(new[] { "TargetDate" }, "ix_milestones_target_date");
 
                     b.ToTable("milestones", "teammy", t =>
                         {
@@ -951,158 +1198,218 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.milestone_item", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MilestoneItem", b =>
                 {
-                    b.Property<Guid>("milestone_item_id")
+                    b.Property<Guid>("MilestoneItemId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_item_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("added_at")
+                    b.Property<DateTime>("AddedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("added_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("backlog_item_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("BacklogItemId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("backlog_item_id");
 
-                    b.Property<Guid>("milestone_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("MilestoneId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_id");
 
-                    b.HasKey("milestone_item_id")
+                    b.HasKey("MilestoneItemId")
                         .HasName("milestone_items_pkey");
 
-                    b.HasIndex(new[] { "milestone_id", "backlog_item_id" }, "milestone_items_milestone_id_backlog_item_id_key")
+                    b.HasIndex(new[] { "MilestoneId", "BacklogItemId" }, "milestone_items_milestone_id_backlog_item_id_key")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "backlog_item_id" }, "ux_milestone_items_backlog")
+                    b.HasIndex(new[] { "BacklogItemId" }, "ux_milestone_items_backlog")
                         .IsUnique();
 
                     b.ToTable("milestone_items", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.position_list", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Permission", b =>
                 {
-                    b.Property<Guid>("position_id")
+                    b.Property<string>("PermissionKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("permission_key");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsDeprecated")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_deprecated");
+
+                    b.Property<bool>("IsLockedForAdmin")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_locked_for_admin");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("module");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("PermissionKey")
+                        .HasName("permissions_pkey");
+
+                    b.ToTable("permissions", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>
+                {
+                    b.Property<Guid>("PositionId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("position_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
 
-                    b.Property<string>("position_name")
+                    b.Property<string>("PositionName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("position_name");
 
-                    b.HasKey("position_id")
+                    b.HasKey("PositionId")
                         .HasName("position_list_pkey");
 
-                    b.HasIndex(new[] { "major_id", "position_name" }, "position_list_major_id_position_name_key")
+                    b.HasIndex(new[] { "MajorId", "PositionName" }, "position_list_major_id_position_name_key")
                         .IsUnique();
 
                     b.ToTable("position_list", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.recruitment_post", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RecruitmentPost", b =>
                 {
-                    b.Property<Guid>("post_id")
+                    b.Property<Guid>("PostId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("post_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime?>("application_deadline")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTime?>("ApplicationDeadline")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("application_deadline");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<int?>("current_members")
-                        .HasColumnType("int");
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
 
-                    b.Property<Guid?>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
 
-                    b.Property<Guid?>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("PositionNeeded")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("position_needed");
 
-                    b.Property<string>("position_needed")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("post_type")
+                    b.Property<string>("PostType")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("post_type");
 
-                    b.Property<string>("required_skills")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("RequiredSkills")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("required_skills");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("open");
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
 
-                    b.Property<string>("title")
+                    b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("title");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.HasKey("post_id")
+                    b.HasKey("PostId")
                         .HasName("recruitment_posts_pkey");
 
-                    b.HasIndex("group_id");
+                    b.HasIndex("GroupId");
 
-                    b.HasIndex("major_id");
+                    b.HasIndex("MajorId");
 
-                    b.HasIndex("user_id");
+                    b.HasIndex("UserId");
 
-                    b.HasIndex(new[] { "semester_id", "status", "post_type" }, "ix_posts_semester_status_type");
+                    b.HasIndex(new[] { "SemesterId", "Status", "PostType" }, "ix_posts_semester_status_type");
 
                     b.ToTable("recruitment_posts", "teammy", t =>
                         {
                             t.HasCheckConstraint("ck_recruitment_posts_kind", "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");
 
-                            t.HasCheckConstraint("ck_recruitment_posts_status", "[status] IN ('open','closed','expired')");
+                            t.HasCheckConstraint("ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Role", b =>
                 {
-                    b.Property<Guid>("role_id")
+                    b.Property<Guid>("RoleId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("name")
+                    b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("name");
 
-                    b.HasKey("role_id")
+                    b.HasKey("RoleId")
                         .HasName("roles_pkey");
 
-                    b.HasIndex(new[] { "name" }, "roles_name_key")
+                    b.HasIndex(new[] { "Name" }, "roles_name_key")
                         .IsUnique();
 
                     b.ToTable("roles", "teammy", t =>
@@ -1111,75 +1418,119 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.semester", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RolePermission", b =>
                 {
-                    b.Property<Guid>("semester_id")
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id");
+
+                    b.Property<string>("PermissionKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("permission_key");
+
+                    b.HasKey("RoleId", "PermissionKey")
+                        .HasName("role_permissions_pkey");
+
+                    b.HasIndex("PermissionKey");
+
+                    b.ToTable("role_permissions", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>
+                {
+                    b.Property<Guid>("SemesterId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateOnly?>("end_date")
-                        .HasColumnType("date");
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
 
-                    b.Property<bool>("is_active")
+                    b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_active");
 
-                    b.Property<string>("season")
+                    b.Property<string>("Season")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("season");
 
-                    b.Property<DateOnly?>("start_date")
-                        .HasColumnType("date");
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
 
-                    b.Property<int?>("year")
-                        .HasColumnType("int");
+                    b.Property<int?>("Year")
+                        .HasColumnType("int")
+                        .HasColumnName("year");
 
-                    b.HasKey("semester_id")
+                    b.HasKey("SemesterId")
                         .HasName("semesters_pkey");
 
-                    b.HasIndex(new[] { "season", "year" }, "uq_semesters_season_year")
+                    b.HasIndex(new[] { "Season", "Year" }, "uq_semesters_season_year")
                         .IsUnique()
                         .HasFilter("[year] IS NOT NULL");
+
+                    b.HasIndex(new[] { "IsActive" }, "ux_semesters_single_active")
+                        .IsUnique()
+                        .HasFilter("[is_active] = 1");
 
                     b.ToTable("semesters", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.semester_policy", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SemesterPolicy", b =>
                 {
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<int>("desired_group_size_max")
+                    b.Property<int>("DesiredGroupSizeMax")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(6);
+                        .HasDefaultValue(6)
+                        .HasColumnName("desired_group_size_max");
 
-                    b.Property<int>("desired_group_size_min")
+                    b.Property<int>("DesiredGroupSizeMin")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(4);
+                        .HasDefaultValue(4)
+                        .HasColumnName("desired_group_size_min");
 
-                    b.Property<DateOnly>("team_self_select_end")
-                        .HasColumnType("date");
+                    b.Property<int>("MaxGroupsPerMentor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(3)
+                        .HasColumnName("max_groups_per_mentor");
 
-                    b.Property<DateOnly>("team_self_select_start")
-                        .HasColumnType("date");
+                    b.Property<DateOnly>("TeamSelfSelectEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("team_self_select_end");
 
-                    b.Property<DateOnly>("team_suggest_start")
-                        .HasColumnType("date");
+                    b.Property<DateOnly>("TeamSelfSelectStart")
+                        .HasColumnType("date")
+                        .HasColumnName("team_self_select_start");
 
-                    b.Property<DateOnly>("topic_self_select_end")
-                        .HasColumnType("date");
+                    b.Property<DateOnly>("TeamSuggestStart")
+                        .HasColumnType("date")
+                        .HasColumnName("team_suggest_start");
 
-                    b.Property<DateOnly>("topic_self_select_start")
-                        .HasColumnType("date");
+                    b.Property<DateOnly>("TopicSelfSelectEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("topic_self_select_end");
 
-                    b.Property<DateOnly>("topic_suggest_start")
-                        .HasColumnType("date");
+                    b.Property<DateOnly>("TopicSelfSelectStart")
+                        .HasColumnType("date")
+                        .HasColumnName("topic_self_select_start");
 
-                    b.HasKey("semester_id")
+                    b.Property<DateOnly>("TopicSuggestStart")
+                        .HasColumnType("date")
+                        .HasColumnName("topic_suggest_start");
+
+                    b.HasKey("SemesterId")
                         .HasName("semester_policy_pkey");
 
                     b.ToTable("semester_policy", "teammy", t =>
@@ -1188,209 +1539,290 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.skill_alias", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SkillAlias", b =>
                 {
-                    b.Property<string>("alias")
+                    b.Property<string>("Alias")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("alias");
 
-                    b.Property<string>("token")
+                    b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("token");
 
-                    b.HasKey("alias")
+                    b.HasKey("Alias")
                         .HasName("skill_aliases_pkey");
 
-                    b.HasIndex("token");
+                    b.HasIndex("Token");
 
                     b.ToTable("skill_aliases", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.skill_dictionary", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SkillDictionary", b =>
                 {
-                    b.Property<string>("token")
+                    b.Property<string>("Token")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("token");
 
-                    b.Property<string>("major")
+                    b.Property<string>("Major")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("major");
 
-                    b.Property<string>("role")
+                    b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("role");
 
-                    b.HasKey("token")
+                    b.HasKey("Token")
                         .HasName("skill_dictionary_pkey");
 
                     b.ToTable("skill_dictionary", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.student_semester", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.StaffProfile", b =>
                 {
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("AcademicTitle")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("academic_title");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<string>("Bio")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("bio");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("department");
+
+                    b.Property<string>("OfficeHours")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("office_hours");
+
+                    b.Property<string>("ResearchAreas")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("research_areas");
+
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<bool>("is_current")
+                    b.HasKey("UserId")
+                        .HasName("staff_profiles_pkey");
+
+                    b.ToTable("staff_profiles", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.StudentSemester", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<bool>("IsCurrent")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_current");
 
-                    b.HasKey("user_id", "semester_id")
+                    b.HasKey("UserId", "SemesterId")
                         .HasName("student_semesters_pkey");
 
-                    b.HasIndex("semester_id");
+                    b.HasIndex("SemesterId");
 
-                    b.HasIndex(new[] { "user_id" }, "ux_student_semesters_current")
+                    b.HasIndex(new[] { "UserId" }, "ux_student_semesters_current")
                         .IsUnique()
                         .HasFilter("[is_current] = 1");
 
                     b.ToTable("student_semesters", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.task", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskAssignment", b =>
                 {
-                    b.Property<Guid>("task_id")
+                    b.Property<Guid>("TaskAssignmentId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("task_assignment_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid?>("backlog_item_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("column_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("AssignedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("assigned_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("task_id");
 
-                    b.Property<DateTime?>("due_date")
-                        .HasColumnType("datetime2");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.Property<Guid>("group_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.HasKey("TaskAssignmentId")
+                        .HasName("task_assignments_pkey");
 
-                    b.Property<string>("priority")
-                        .HasColumnType("nvarchar(max)");
+                    b.HasIndex("UserId");
 
-                    b.Property<decimal>("sort_order")
+                    b.HasIndex(new[] { "TaskId", "UserId" }, "task_assignments_task_id_user_id_key")
+                        .IsUnique();
+
+                    b.ToTable("task_assignments", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskItem", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("task_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<Guid?>("BacklogItemId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("backlog_item_id");
+
+                    b.Property<Guid>("ColumnId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("column_id");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("due_date");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Priority")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("priority");
+
+                    b.Property<decimal>("SortOrder")
                         .HasPrecision(20, 6)
-                        .HasColumnType("decimal(20,6)");
+                        .HasColumnType("decimal(20,6)")
+                        .HasColumnName("sort_order");
 
-                    b.Property<string>("status")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Status")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("status");
 
-                    b.Property<string>("title")
+                    b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("title");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("task_id")
+                    b.HasKey("TaskId")
                         .HasName("tasks_pkey");
 
-                    b.HasIndex("group_id");
+                    b.HasIndex("GroupId");
 
-                    b.HasIndex(new[] { "column_id", "sort_order" }, "idx_tasks_column_sort");
+                    b.HasIndex(new[] { "ColumnId", "SortOrder" }, "idx_tasks_column_sort");
 
-                    b.HasIndex(new[] { "backlog_item_id" }, "ux_tasks_backlog_item")
+                    b.HasIndex(new[] { "BacklogItemId" }, "ux_tasks_backlog_item")
                         .IsUnique()
                         .HasFilter("[backlog_item_id] IS NOT NULL");
 
                     b.ToTable("tasks", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.task_assignment", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Topic", b =>
                 {
-                    b.Property<Guid>("task_assignment_id")
+                    b.Property<Guid>("TopicId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("topic_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<DateTime>("assigned_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid>("task_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("task_assignment_id")
-                        .HasName("task_assignments_pkey");
-
-                    b.HasIndex("user_id");
-
-                    b.HasIndex(new[] { "task_id", "user_id" }, "task_assignments_task_id_user_id_key")
-                        .IsUnique();
-
-                    b.ToTable("task_assignments", "teammy");
-                });
-
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.topic", b =>
-                {
-                    b.Property<Guid>("topic_id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("CreatedBy")
                         .HasColumnType("uniqueidentifier")
-                        .HasDefaultValueSql("NEWID()");
+                        .HasColumnName("created_by");
 
-                    b.Property<DateTime>("created_at")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("SYSUTCDATETIME()");
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("description");
 
-                    b.Property<Guid>("created_by")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
 
-                    b.Property<Guid?>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Skills")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("skills");
 
-                    b.Property<Guid>("semester_id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("skills")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("status")
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("open");
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
 
-                    b.Property<string>("title")
+                    b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("title");
 
-                    b.HasKey("topic_id")
+                    b.HasKey("TopicId")
                         .HasName("topics_pkey");
 
-                    b.HasIndex("created_by");
+                    b.HasIndex("CreatedBy");
 
-                    b.HasIndex("major_id");
+                    b.HasIndex("MajorId");
 
-                    b.HasIndex(new[] { "semester_id", "title" }, "topics_semester_id_title_key")
+                    b.HasIndex(new[] { "SemesterId", "Title" }, "topics_semester_id_title_key")
                         .IsUnique();
 
                     b.ToTable("topics", "teammy", t =>
@@ -1399,149 +1831,239 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.User", b =>
                 {
-                    b.Property<Guid>("user_id")
+                    b.Property<Guid>("UserId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<string>("avatar_url")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("AvatarUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("avatar_url");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<Guid?>("desired_position_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("DesiredPositionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("desired_position_id");
 
-                    b.Property<string>("display_name")
+                    b.Property<string>("DisplayName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("display_name");
 
-                    b.Property<string>("email")
+                    b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
-                        .HasColumnType("nvarchar(320)");
+                        .HasColumnType("nvarchar(320)")
+                        .HasColumnName("email");
 
-                    b.Property<bool>("email_verified")
+                    b.Property<bool>("EmailVerified")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("email_verified");
 
-                    b.Property<string>("gender")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Gender")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("gender");
 
-                    b.Property<double?>("gpa")
-                        .HasColumnType("float");
+                    b.Property<double?>("Gpa")
+                        .HasColumnType("float")
+                        .HasColumnName("gpa");
 
-                    b.Property<bool>("is_active")
+                    b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
 
-                    b.Property<Guid?>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
 
-                    b.Property<string>("password_hash")
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("must_change_password");
+
+                    b.Property<DateTime?>("PasswordChangedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("password_changed_at");
+
+                    b.Property<string>("PasswordHash")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("password_hash");
 
-                    b.Property<string>("phone")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Phone")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("phone");
 
-                    b.Property<string>("portfolio_url")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("PortfolioUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("portfolio_url");
 
-                    b.Property<string>("skills")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("SecurityStamp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("security_stamp")
+                        .HasDefaultValueSql("(NEWID())");
 
-                    b.Property<bool>("skills_completed")
+                    b.Property<string>("Skills")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("skills");
+
+                    b.Property<bool>("SkillsCompleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(false)
+                        .HasColumnName("skills_completed");
 
-                    b.Property<string>("student_code")
+                    b.Property<string>("StudentCode")
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("student_code");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<DateTime?>("TempPasswordExpiresAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("temp_password_expires_at");
+
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("user_id")
+                    b.HasKey("UserId")
                         .HasName("users_pkey");
 
-                    b.HasIndex("desired_position_id");
+                    b.HasIndex("DesiredPositionId");
 
-                    b.HasIndex("major_id");
+                    b.HasIndex("MajorId");
 
-                    b.HasIndex(new[] { "email" }, "users_email_key")
+                    b.HasIndex(new[] { "Email" }, "users_email_key")
                         .IsUnique();
 
                     b.ToTable("users", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user_report", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserReport", b =>
                 {
-                    b.Property<Guid>("report_id")
+                    b.Property<Guid>("ReportId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("report_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid?>("assigned_to")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("AssignedTo")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("assigned_to");
 
-                    b.Property<DateTime>("created_at")
+                    b.Property<string>("ContentSnapshot")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content_snapshot");
+
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<string>("reason")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("MatchedTerms")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("matched_terms");
 
-                    b.Property<Guid>("reporter_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("reason");
 
-                    b.Property<Guid?>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reporter_id");
 
-                    b.Property<string>("status")
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("resolution");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<Guid?>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasDefaultValue("user")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
-                        .HasDefaultValue("open");
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
 
-                    b.Property<Guid>("target_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("target_id");
 
-                    b.Property<string>("target_type")
+                    b.Property<string>("TargetType")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("target_type");
 
-                    b.Property<DateTime>("updated_at")
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("target_user_id");
+
+                    b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.HasKey("report_id")
+                    b.HasKey("ReportId")
                         .HasName("user_reports_pkey");
 
-                    b.HasIndex("assigned_to");
+                    b.HasIndex("AssignedTo");
 
-                    b.HasIndex("reporter_id");
+                    b.HasIndex("SemesterId");
 
-                    b.HasIndex("semester_id");
+                    b.HasIndex("TargetUserId", "SemesterId");
 
-                    b.HasIndex(new[] { "status", "created_at" }, "ix_reports_status")
+                    b.HasIndex("ReporterId", "TargetType", "TargetId")
+                        .IsUnique()
+                        .HasFilter("[source] = N'user'");
+
+                    b.HasIndex(new[] { "Status", "CreatedAt" }, "ix_reports_status")
                         .IsDescending(false, true);
 
-                    b.HasIndex(new[] { "target_type", "target_id" }, "ix_reports_target");
+                    b.HasIndex(new[] { "TargetType", "TargetId" }, "ix_reports_target");
 
                     b.ToTable("user_reports", "teammy", t =>
                         {
@@ -1551,61 +2073,138 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user_role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserRole", b =>
                 {
-                    b.Property<Guid>("user_role_id")
+                    b.Property<Guid>("UserRoleId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_role_id")
                         .HasDefaultValueSql("NEWID()");
 
-                    b.Property<Guid>("role_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id");
 
-                    b.Property<Guid>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
-                    b.HasKey("user_role_id")
+                    b.HasKey("UserRoleId")
                         .HasName("user_roles_pkey");
 
-                    b.HasIndex("role_id");
+                    b.HasIndex("RoleId");
 
-                    b.HasIndex(new[] { "user_id", "role_id" }, "user_roles_user_id_role_id_key")
+                    b.HasIndex(new[] { "UserId", "RoleId" }, "user_roles_user_id_role_id_key")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "UserId" }, "ux_user_roles_single_role")
                         .IsUnique();
 
                     b.ToTable("user_roles", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.vw_students_pool", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserSanction", b =>
                 {
-                    b.Property<Guid?>("desired_position_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
 
-                    b.Property<string>("desired_position_name")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
 
-                    b.Property<string>("display_name")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ends_at");
 
-                    b.Property<double?>("gpa")
-                        .HasColumnType("float");
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("reason");
 
-                    b.Property<Guid?>("major_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("report_id");
 
-                    b.Property<string>("primary_role")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("revoke_reason");
 
-                    b.Property<Guid?>("semester_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("revoked_at");
 
-                    b.Property<string>("skills")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("revoked_by");
 
-                    b.Property<bool?>("skills_completed")
-                        .HasColumnType("bit");
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("starts_at");
 
-                    b.Property<Guid?>("user_id")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("UserId", "Type", "RevokedAt", "EndsAt");
+
+                    b.ToTable("user_sanctions", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.VwStudentsPool", b =>
+                {
+                    b.Property<Guid?>("DesiredPositionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("desired_position_id");
+
+                    b.Property<string>("DesiredPositionName")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("desired_position_name");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("display_name");
+
+                    b.Property<double?>("Gpa")
+                        .HasColumnType("float")
+                        .HasColumnName("gpa");
+
+                    b.Property<Guid?>("MajorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("major_id");
+
+                    b.Property<string>("PrimaryRole")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("primary_role");
+
+                    b.Property<Guid?>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Skills")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("skills");
+
+                    b.Property<bool?>("SkillsCompleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("skills_completed");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
 
                     b.ToTable((string)null);
 
@@ -1615,10 +2214,12 @@ namespace Teammy.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("topics_mentor", b =>
                 {
                     b.Property<Guid>("topic_id")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("topic_id");
 
                     b.Property<Guid>("mentor_id")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mentor_id");
 
                     b.HasKey("topic_id", "mentor_id")
                         .HasName("topics_mentor_pkey");
@@ -1628,654 +2229,732 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("topics_mentor", "teammy");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.activity_log", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityLog", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "actor")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Actor")
                         .WithMany()
-                        .HasForeignKey("actor_id")
+                        .HasForeignKey("ActorId")
                         .IsRequired()
                         .HasConstraintName("activity_logs_actor_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
                         .WithMany()
-                        .HasForeignKey("group_id")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("activity_logs_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "target_user")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "TargetUser")
                         .WithMany()
-                        .HasForeignKey("target_user_id")
+                        .HasForeignKey("TargetUserId")
                         .HasConstraintName("activity_logs_target_user_id_fkey");
 
-                    b.Navigation("actor");
+                    b.Navigation("Actor");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("target_user");
+                    b.Navigation("TargetUser");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.announcement", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityRecipient", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "created_byNavigation")
-                        .WithMany("announcements")
-                        .HasForeignKey("created_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ActivityLog", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Announcement", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "CreatedByNavigation")
+                        .WithMany("Announcements")
+                        .HasForeignKey("CreatedBy")
                         .IsRequired()
                         .HasConstraintName("announcements_created_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("announcements")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("Announcements")
+                        .HasForeignKey("SemesterId")
                         .HasConstraintName("announcements_semester_id_fkey");
 
-                    b.Navigation("created_byNavigation");
+                    b.Navigation("CreatedByNavigation");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.backlog_item", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.BacklogItem", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "created_byNavigation")
-                        .WithMany("backlog_itemcreated_bies")
-                        .HasForeignKey("created_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "CreatedByNavigation")
+                        .WithMany("BacklogItemcreatedBies")
+                        .HasForeignKey("CreatedBy")
                         .IsRequired()
                         .HasConstraintName("backlog_items_created_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("backlog_items")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("BacklogItems")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("backlog_items_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "owner_user")
-                        .WithMany("backlog_itemowner_users")
-                        .HasForeignKey("owner_user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "OwnerUser")
+                        .WithMany("BacklogItemownerUsers")
+                        .HasForeignKey("OwnerUserId")
                         .HasConstraintName("backlog_items_owner_user_id_fkey");
 
-                    b.Navigation("created_byNavigation");
+                    b.Navigation("CreatedByNavigation");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("owner_user");
+                    b.Navigation("OwnerUser");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.board", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Board", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithOne("board")
-                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.board", "group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithOne("Board")
+                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.Board", "GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("boards_group_id_fkey");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.candidate", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Candidate", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "applicant_group")
-                        .WithMany("candidates")
-                        .HasForeignKey("applicant_group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "ApplicantGroup")
+                        .WithMany("Candidates")
+                        .HasForeignKey("ApplicantGroupId")
                         .HasConstraintName("candidates_applicant_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "applicant_user")
-                        .WithMany("candidateapplicant_users")
-                        .HasForeignKey("applicant_user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "ApplicantUser")
+                        .WithMany("CandidateapplicantUsers")
+                        .HasForeignKey("ApplicantUserId")
                         .HasConstraintName("candidates_applicant_user_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "applied_by_user")
-                        .WithMany("candidateapplied_by_users")
-                        .HasForeignKey("applied_by_user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "AppliedByUser")
+                        .WithMany("CandidateappliedByUsers")
+                        .HasForeignKey("AppliedByUserId")
                         .HasConstraintName("candidates_applied_by_user_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.recruitment_post", "post")
-                        .WithMany("candidates")
-                        .HasForeignKey("post_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.RecruitmentPost", "Post")
+                        .WithMany("Candidates")
+                        .HasForeignKey("PostId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("candidates_post_id_fkey");
 
-                    b.Navigation("applicant_group");
+                    b.Navigation("ApplicantGroup");
 
-                    b.Navigation("applicant_user");
+                    b.Navigation("ApplicantUser");
 
-                    b.Navigation("applied_by_user");
+                    b.Navigation("AppliedByUser");
 
-                    b.Navigation("post");
+                    b.Navigation("Post");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSession", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithOne("chat_session")
-                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.chat_session", "group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithOne("ChatSession")
+                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.ChatSession", "GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("chat_sessions_group_id_fkey");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session_participant", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSessionParticipant", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.chat_session", "chat_session")
-                        .WithMany("chat_session_participants")
-                        .HasForeignKey("chat_session_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ChatSession", "ChatSession")
+                        .WithMany("ChatSessionParticipants")
+                        .HasForeignKey("ChatSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("chat_session_participants_session_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("chat_session_participants")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("ChatSessionParticipants")
+                        .HasForeignKey("UserId")
                         .IsRequired()
                         .HasConstraintName("chat_session_participants_user_id_fkey");
 
-                    b.Navigation("chat_session");
+                    b.Navigation("ChatSession");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session_read", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSessionRead", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.chat_session", "chat_session")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ChatSession", "ChatSession")
                         .WithMany()
-                        .HasForeignKey("chat_session_id")
+                        .HasForeignKey("ChatSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("chat_session_reads_session_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.message", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Message", null)
                         .WithMany()
-                        .HasForeignKey("last_read_message_id")
+                        .HasForeignKey("LastReadMessageId")
                         .HasConstraintName("chat_session_reads_last_message_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("user_id")
+                        .HasForeignKey("UserId")
                         .IsRequired()
                         .HasConstraintName("chat_session_reads_user_id_fkey");
 
-                    b.Navigation("chat_session");
+                    b.Navigation("ChatSession");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.column", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Column", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.board", "board")
-                        .WithMany("columns")
-                        .HasForeignKey("board_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Board", "Board")
+                        .WithMany("Columns")
+                        .HasForeignKey("BoardId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("columns_board_id_fkey");
 
-                    b.Navigation("board");
+                    b.Navigation("Board");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.comment", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Comment", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.task", "task")
-                        .WithMany("comments")
-                        .HasForeignKey("task_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.TaskItem", "Task")
+                        .WithMany("Comments")
+                        .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("comments_task_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("comments")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("Comments")
+                        .HasForeignKey("UserId")
                         .IsRequired()
                         .HasConstraintName("comments_user_id_fkey");
 
-                    b.Navigation("task");
+                    b.Navigation("Task");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.major", "major")
-                        .WithMany("groups")
-                        .HasForeignKey("major_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
+                        .WithMany("Groups")
+                        .HasForeignKey("MajorId")
                         .HasConstraintName("groups_major_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "mentor")
-                        .WithMany("groups")
-                        .HasForeignKey("mentor_id")
-                        .HasConstraintName("groups_mentor_id_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("groups")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("Groups")
+                        .HasForeignKey("SemesterId")
                         .IsRequired()
                         .HasConstraintName("groups_semester_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.topic", "topic")
-                        .WithOne("group")
-                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.group", "topic_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Topic", "Topic")
+                        .WithOne("Group")
+                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.Group", "TopicId")
                         .HasConstraintName("groups_topic_id_fkey");
 
-                    b.Navigation("major");
+                    b.Navigation("Major");
 
-                    b.Navigation("mentor");
+                    b.Navigation("Semester");
 
-                    b.Navigation("semester");
-
-                    b.Navigation("topic");
+                    b.Navigation("Topic");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_feedback", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupFeedback", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "acknowledged_byNavigation")
-                        .WithMany("group_feedbackacknowledged_bies")
-                        .HasForeignKey("acknowledged_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "AcknowledgedByNavigation")
+                        .WithMany("GroupFeedbackacknowledgedBies")
+                        .HasForeignKey("AcknowledgedBy")
                         .HasConstraintName("group_feedback_acknowledged_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("group_feedbacks")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("GroupFeedbacks")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("group_feedback_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "mentor")
-                        .WithMany("group_feedbackmentor_users")
-                        .HasForeignKey("mentor_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
+                        .WithMany("GroupFeedbackmentorUsers")
+                        .HasForeignKey("MentorId")
                         .IsRequired()
                         .HasConstraintName("group_feedback_mentor_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("group_feedbacks")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("GroupFeedbacks")
+                        .HasForeignKey("SemesterId")
                         .IsRequired()
                         .HasConstraintName("group_feedback_semester_id_fkey");
 
-                    b.Navigation("acknowledged_byNavigation");
+                    b.Navigation("AcknowledgedByNavigation");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("mentor");
+                    b.Navigation("Mentor");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_member", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMember", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("group_members")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("GroupMembers")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("group_members_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("group_members")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("GroupMembers")
+                        .HasForeignKey("SemesterId")
                         .IsRequired()
                         .HasConstraintName("group_members_semester_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("group_members")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("GroupMembers")
+                        .HasForeignKey("UserId")
                         .IsRequired()
                         .HasConstraintName("group_members_user_id_fkey");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group_member_role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMemberRole", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group_member", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
                         .WithMany()
-                        .HasForeignKey("group_member_id")
+                        .HasForeignKey("AssignedBy")
+                        .HasConstraintName("group_member_roles_assigned_by_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.GroupMember", null)
+                        .WithMany()
+                        .HasForeignKey("GroupMemberId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("group_member_roles_group_member_id_fkey");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.invitation", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMentor", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("invitations")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("Mentors")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Invitation", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("Invitations")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_invitations_group");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "invited_byNavigation")
-                        .WithMany("invitationinvited_byNavigations")
-                        .HasForeignKey("invited_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "InvitedByNavigation")
+                        .WithMany("InvitationInvitedByNavigations")
+                        .HasForeignKey("InvitedBy")
                         .IsRequired()
                         .HasConstraintName("invitations_invited_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "invitee_user")
-                        .WithMany("invitationinvitee_users")
-                        .HasForeignKey("invitee_user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "InviteeUser")
+                        .WithMany("InvitationinviteeUsers")
+                        .HasForeignKey("InviteeUserId")
                         .IsRequired()
                         .HasConstraintName("invitations_invitee_user_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.topic", "topic")
-                        .WithMany("invitations")
-                        .HasForeignKey("topic_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Topic", "Topic")
+                        .WithMany("Invitations")
+                        .HasForeignKey("TopicId")
                         .HasConstraintName("invitations_topic_id_fkey");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("invited_byNavigation");
+                    b.Navigation("InvitedByNavigation");
 
-                    b.Navigation("invitee_user");
+                    b.Navigation("InviteeUser");
 
-                    b.Navigation("topic");
+                    b.Navigation("Topic");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.message", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.chat_session", "chat_session")
-                        .WithMany("messages")
-                        .HasForeignKey("chat_session_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ChatSession", "ChatSession")
+                        .WithMany("Messages")
+                        .HasForeignKey("ChatSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("messages_chat_session_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
                         .WithMany()
-                        .HasForeignKey("deleted_by")
+                        .HasForeignKey("DeletedBy")
                         .HasConstraintName("messages_deleted_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
                         .WithMany()
-                        .HasForeignKey("pinned_by")
+                        .HasForeignKey("PinnedBy")
                         .HasConstraintName("messages_pinned_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "sender")
-                        .WithMany("messages")
-                        .HasForeignKey("sender_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Sender")
+                        .WithMany("Messages")
+                        .HasForeignKey("SenderId")
                         .IsRequired()
                         .HasConstraintName("messages_sender_id_fkey");
 
-                    b.Navigation("chat_session");
+                    b.Navigation("ChatSession");
 
-                    b.Navigation("sender");
+                    b.Navigation("Sender");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.milestone", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Milestone", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "created_byNavigation")
-                        .WithMany("milestone_created_bies")
-                        .HasForeignKey("created_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "CreatedByNavigation")
+                        .WithMany("MilestoneCreatedBies")
+                        .HasForeignKey("CreatedBy")
                         .IsRequired()
                         .HasConstraintName("milestones_created_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("milestones")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("Milestones")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("milestones_group_id_fkey");
 
-                    b.Navigation("created_byNavigation");
+                    b.Navigation("CreatedByNavigation");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.milestone_item", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MilestoneItem", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.backlog_item", "backlog_item")
-                        .WithMany("milestone_items")
-                        .HasForeignKey("backlog_item_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.BacklogItem", "BacklogItem")
+                        .WithMany("MilestoneItems")
+                        .HasForeignKey("BacklogItemId")
                         .IsRequired()
                         .HasConstraintName("milestone_items_backlog_item_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.milestone", "milestone")
-                        .WithMany("milestone_items")
-                        .HasForeignKey("milestone_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Milestone", "Milestone")
+                        .WithMany("MilestoneItems")
+                        .HasForeignKey("MilestoneId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("milestone_items_milestone_id_fkey");
 
-                    b.Navigation("backlog_item");
+                    b.Navigation("BacklogItem");
 
-                    b.Navigation("milestone");
+                    b.Navigation("Milestone");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.position_list", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.major", "major")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
                         .WithMany()
-                        .HasForeignKey("major_id")
+                        .HasForeignKey("MajorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("position_list_major_id_fkey");
 
-                    b.Navigation("major");
+                    b.Navigation("Major");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.recruitment_post", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RecruitmentPost", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("recruitment_posts")
-                        .HasForeignKey("group_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("RecruitmentPosts")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("recruitment_posts_group_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.major", "major")
-                        .WithMany("recruitment_posts")
-                        .HasForeignKey("major_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
+                        .WithMany("RecruitmentPosts")
+                        .HasForeignKey("MajorId")
                         .HasConstraintName("recruitment_posts_major_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("recruitment_posts")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("RecruitmentPosts")
+                        .HasForeignKey("SemesterId")
                         .IsRequired()
                         .HasConstraintName("recruitment_posts_semester_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("recruitment_posts")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("RecruitmentPosts")
+                        .HasForeignKey("UserId")
                         .HasConstraintName("recruitment_posts_user_id_fkey");
 
-                    b.Navigation("group");
+                    b.Navigation("Group");
 
-                    b.Navigation("major");
+                    b.Navigation("Major");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.semester_policy", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RolePermission", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithOne("semester_policy")
-                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.semester_policy", "semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Permission", "Permission")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("PermissionKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("role_permissions_permission_key_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Role", "Role")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("role_permissions_role_id_fkey");
+
+                    b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SemesterPolicy", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithOne("SemesterPolicy")
+                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.SemesterPolicy", "SemesterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("semester_policy_semester_id_fkey");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.skill_alias", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SkillAlias", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.skill_dictionary", "tokenNavigation")
-                        .WithMany("skill_aliases")
-                        .HasForeignKey("token")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.SkillDictionary", "TokenNavigation")
+                        .WithMany("SkillAliases")
+                        .HasForeignKey("Token")
                         .IsRequired()
                         .HasConstraintName("skill_aliases_token_fkey");
 
-                    b.Navigation("tokenNavigation");
+                    b.Navigation("TokenNavigation");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.student_semester", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.StaffProfile", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithOne("StaffProfile")
+                        .HasForeignKey("Teammy.Infrastructure.Persistence.Models.StaffProfile", "UserId")
+                        .IsRequired()
+                        .HasConstraintName("staff_profiles_user_id_fkey");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.StudentSemester", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
                         .WithMany()
-                        .HasForeignKey("semester_id")
+                        .HasForeignKey("SemesterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("student_semesters_semester_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("user_id")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("student_semesters_user_id_fkey");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.task", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskAssignment", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.backlog_item", "backlog_item")
-                        .WithMany("tasks")
-                        .HasForeignKey("backlog_item_id")
-                        .HasConstraintName("tasks_backlog_item_id_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.column", "column")
-                        .WithMany("tasks")
-                        .HasForeignKey("column_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("tasks_column_id_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.group", "group")
-                        .WithMany("tasks")
-                        .HasForeignKey("group_id")
-                        .IsRequired()
-                        .HasConstraintName("tasks_group_id_fkey");
-
-                    b.Navigation("backlog_item");
-
-                    b.Navigation("column");
-
-                    b.Navigation("group");
-                });
-
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.task_assignment", b =>
-                {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.task", "task")
-                        .WithMany("task_assignments")
-                        .HasForeignKey("task_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.TaskItem", "Task")
+                        .WithMany("TaskAssignments")
+                        .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("task_assignments_task_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("task_assignments")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("TaskAssignments")
+                        .HasForeignKey("UserId")
                         .IsRequired()
                         .HasConstraintName("task_assignments_user_id_fkey");
 
-                    b.Navigation("task");
+                    b.Navigation("Task");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.topic", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskItem", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "created_byNavigation")
-                        .WithMany("topics")
-                        .HasForeignKey("created_by")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.BacklogItem", "BacklogItem")
+                        .WithMany("Tasks")
+                        .HasForeignKey("BacklogItemId")
+                        .HasConstraintName("tasks_backlog_item_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Column", "Column")
+                        .WithMany("Tasks")
+                        .HasForeignKey("ColumnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("tasks_column_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("Tasks")
+                        .HasForeignKey("GroupId")
+                        .IsRequired()
+                        .HasConstraintName("tasks_group_id_fkey");
+
+                    b.Navigation("BacklogItem");
+
+                    b.Navigation("Column");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Topic", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "CreatedByNavigation")
+                        .WithMany("Topics")
+                        .HasForeignKey("CreatedBy")
                         .IsRequired()
                         .HasConstraintName("topics_created_by_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.major", "major")
-                        .WithMany("topics")
-                        .HasForeignKey("major_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
+                        .WithMany("Topics")
+                        .HasForeignKey("MajorId")
                         .HasConstraintName("topics_major_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("topics")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("Topics")
+                        .HasForeignKey("SemesterId")
                         .IsRequired()
                         .HasConstraintName("topics_semester_id_fkey");
 
-                    b.Navigation("created_byNavigation");
+                    b.Navigation("CreatedByNavigation");
 
-                    b.Navigation("major");
+                    b.Navigation("Major");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.User", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.position_list", "desired_position")
-                        .WithMany("users")
-                        .HasForeignKey("desired_position_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.PositionList", "DesiredPosition")
+                        .WithMany("Users")
+                        .HasForeignKey("DesiredPositionId")
                         .HasConstraintName("users_desired_position_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.major", "major")
-                        .WithMany("users")
-                        .HasForeignKey("major_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
+                        .WithMany("Users")
+                        .HasForeignKey("MajorId")
                         .HasConstraintName("users_major_id_fkey");
 
-                    b.Navigation("desired_position");
+                    b.Navigation("DesiredPosition");
 
-                    b.Navigation("major");
+                    b.Navigation("Major");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user_report", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserReport", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "assigned_toNavigation")
-                        .WithMany("user_reportassigned_toNavigations")
-                        .HasForeignKey("assigned_to")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "AssignedToNavigation")
+                        .WithMany("UserReportAssignedToNavigations")
+                        .HasForeignKey("AssignedTo")
                         .HasConstraintName("user_reports_assigned_to_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "reporter")
-                        .WithMany("user_reportreporters")
-                        .HasForeignKey("reporter_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Reporter")
+                        .WithMany("UserReportreporters")
+                        .HasForeignKey("ReporterId")
                         .IsRequired()
                         .HasConstraintName("user_reports_reporter_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.semester", "semester")
-                        .WithMany("user_reports")
-                        .HasForeignKey("semester_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany("UserReports")
+                        .HasForeignKey("SemesterId")
                         .HasConstraintName("user_reports_semester_id_fkey");
 
-                    b.Navigation("assigned_toNavigation");
+                    b.Navigation("AssignedToNavigation");
 
-                    b.Navigation("reporter");
+                    b.Navigation("Reporter");
 
-                    b.Navigation("semester");
+                    b.Navigation("Semester");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user_role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserRole", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.role", "role")
-                        .WithMany("user_roles")
-                        .HasForeignKey("role_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Role", "Role")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("user_roles_role_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", "user")
-                        .WithMany("user_roles")
-                        .HasForeignKey("user_id")
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("user_roles_user_id_fkey");
 
-                    b.Navigation("role");
+                    b.Navigation("Role");
 
-                    b.Navigation("user");
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserSanction", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.UserReport", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("topics_mentor", b =>
                 {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.user", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
                         .WithMany()
                         .HasForeignKey("mentor_id")
                         .IsRequired()
                         .HasConstraintName("topics_mentor_mentor_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.topic", null)
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Topic", null)
                         .WithMany()
                         .HasForeignKey("topic_id")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2283,165 +2962,174 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasConstraintName("topics_mentor_topic_id_fkey");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.backlog_item", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.BacklogItem", b =>
                 {
-                    b.Navigation("milestone_items");
+                    b.Navigation("MilestoneItems");
 
-                    b.Navigation("tasks");
+                    b.Navigation("Tasks");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.board", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Board", b =>
                 {
-                    b.Navigation("columns");
+                    b.Navigation("Columns");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.chat_session", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ChatSession", b =>
                 {
-                    b.Navigation("chat_session_participants");
+                    b.Navigation("ChatSessionParticipants");
 
-                    b.Navigation("messages");
+                    b.Navigation("Messages");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.column", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Column", b =>
                 {
-                    b.Navigation("tasks");
+                    b.Navigation("Tasks");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.group", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>
                 {
-                    b.Navigation("backlog_items");
+                    b.Navigation("BacklogItems");
 
-                    b.Navigation("board");
+                    b.Navigation("Board");
 
-                    b.Navigation("candidates");
+                    b.Navigation("Candidates");
 
-                    b.Navigation("chat_session");
+                    b.Navigation("ChatSession");
 
-                    b.Navigation("group_feedbacks");
+                    b.Navigation("GroupFeedbacks");
 
-                    b.Navigation("group_members");
+                    b.Navigation("GroupMembers");
 
-                    b.Navigation("invitations");
+                    b.Navigation("Invitations");
 
-                    b.Navigation("milestones");
+                    b.Navigation("Mentors");
 
-                    b.Navigation("recruitment_posts");
+                    b.Navigation("Milestones");
 
-                    b.Navigation("tasks");
+                    b.Navigation("RecruitmentPosts");
+
+                    b.Navigation("Tasks");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.major", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Major", b =>
                 {
-                    b.Navigation("groups");
+                    b.Navigation("Groups");
 
-                    b.Navigation("recruitment_posts");
+                    b.Navigation("RecruitmentPosts");
 
-                    b.Navigation("topics");
+                    b.Navigation("Topics");
 
-                    b.Navigation("users");
+                    b.Navigation("Users");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.milestone", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Milestone", b =>
                 {
-                    b.Navigation("milestone_items");
+                    b.Navigation("MilestoneItems");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.position_list", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Permission", b =>
                 {
-                    b.Navigation("users");
+                    b.Navigation("RolePermissions");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.recruitment_post", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>
                 {
-                    b.Navigation("candidates");
+                    b.Navigation("Users");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.role", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RecruitmentPost", b =>
                 {
-                    b.Navigation("user_roles");
+                    b.Navigation("Candidates");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.semester", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Role", b =>
                 {
-                    b.Navigation("announcements");
+                    b.Navigation("RolePermissions");
 
-                    b.Navigation("group_feedbacks");
-
-                    b.Navigation("group_members");
-
-                    b.Navigation("groups");
-
-                    b.Navigation("recruitment_posts");
-
-                    b.Navigation("semester_policy");
-
-                    b.Navigation("topics");
-
-                    b.Navigation("user_reports");
+                    b.Navigation("UserRoles");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.skill_dictionary", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>
                 {
-                    b.Navigation("skill_aliases");
+                    b.Navigation("Announcements");
+
+                    b.Navigation("GroupFeedbacks");
+
+                    b.Navigation("GroupMembers");
+
+                    b.Navigation("Groups");
+
+                    b.Navigation("RecruitmentPosts");
+
+                    b.Navigation("SemesterPolicy");
+
+                    b.Navigation("Topics");
+
+                    b.Navigation("UserReports");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.task", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SkillDictionary", b =>
                 {
-                    b.Navigation("comments");
-
-                    b.Navigation("task_assignments");
+                    b.Navigation("SkillAliases");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.topic", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskItem", b =>
                 {
-                    b.Navigation("group");
+                    b.Navigation("Comments");
 
-                    b.Navigation("invitations");
+                    b.Navigation("TaskAssignments");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.user", b =>
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Topic", b =>
                 {
-                    b.Navigation("announcements");
+                    b.Navigation("Group");
 
-                    b.Navigation("backlog_itemcreated_bies");
+                    b.Navigation("Invitations");
+                });
 
-                    b.Navigation("backlog_itemowner_users");
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.User", b =>
+                {
+                    b.Navigation("Announcements");
 
-                    b.Navigation("candidateapplicant_users");
+                    b.Navigation("BacklogItemcreatedBies");
 
-                    b.Navigation("candidateapplied_by_users");
+                    b.Navigation("BacklogItemownerUsers");
 
-                    b.Navigation("chat_session_participants");
+                    b.Navigation("CandidateapplicantUsers");
 
-                    b.Navigation("comments");
+                    b.Navigation("CandidateappliedByUsers");
 
-                    b.Navigation("group_feedbackacknowledged_bies");
+                    b.Navigation("ChatSessionParticipants");
 
-                    b.Navigation("group_feedbackmentor_users");
+                    b.Navigation("Comments");
 
-                    b.Navigation("group_members");
+                    b.Navigation("GroupFeedbackacknowledgedBies");
 
-                    b.Navigation("groups");
+                    b.Navigation("GroupFeedbackmentorUsers");
 
-                    b.Navigation("invitationinvited_byNavigations");
+                    b.Navigation("GroupMembers");
 
-                    b.Navigation("invitationinvitee_users");
+                    b.Navigation("InvitationInvitedByNavigations");
 
-                    b.Navigation("messages");
+                    b.Navigation("InvitationinviteeUsers");
 
-                    b.Navigation("milestone_created_bies");
+                    b.Navigation("Messages");
 
-                    b.Navigation("recruitment_posts");
+                    b.Navigation("MilestoneCreatedBies");
 
-                    b.Navigation("task_assignments");
+                    b.Navigation("RecruitmentPosts");
 
-                    b.Navigation("topics");
+                    b.Navigation("StaffProfile");
 
-                    b.Navigation("user_reportassigned_toNavigations");
+                    b.Navigation("TaskAssignments");
 
-                    b.Navigation("user_reportreporters");
+                    b.Navigation("Topics");
 
-                    b.Navigation("user_roles");
+                    b.Navigation("UserReportAssignedToNavigations");
+
+                    b.Navigation("UserReportreporters");
+
+                    b.Navigation("UserRoles");
                 });
 #pragma warning restore 612, 618
         }

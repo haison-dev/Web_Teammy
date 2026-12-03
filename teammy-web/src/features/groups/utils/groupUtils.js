@@ -85,7 +85,13 @@ export const normalizeGroup = (group, idx = 0) => {
     (Array.isArray(group.memberProfiles) && group.memberProfiles) ||
     [];
 
-  const normalizedMembers = memberEntries.map((member, memberIdx) => {
+  const memberUserId = (member) => member?.userId ?? member?.userID ?? member?.accountId ?? member?.id ?? member?.memberId;
+  const leaderId = memberUserId(group.leader);
+  const previewEntries = leaderId && !memberEntries.some((member) => memberUserId(member) === leaderId)
+    ? [group.leader, ...memberEntries]
+    : memberEntries;
+
+  const normalizedMembers = previewEntries.map((member, memberIdx) => {
     const name =
       member?.displayName ||
       member?.name ||

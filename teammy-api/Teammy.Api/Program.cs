@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -7,6 +8,7 @@ using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Api.Hubs;
 using Teammy.Application;
+using Teammy.Application.Auth.Services;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure;
 
@@ -15,8 +17,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddApiResponses();
 builder.Services.AddMemoryCache();
+var temporaryPasswordOptions = builder.Configuration.GetSection("Auth:TemporaryPassword").Get<TemporaryPasswordOptions>() ?? new();
+if (temporaryPasswordOptions.LifetimeDays is < 1 or > 365)
+    throw new InvalidOperationException("Thời hạn mật khẩu tạm phải từ 1 đến 365 ngày.");
+builder.Services.AddSingleton(temporaryPasswordOptions);
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSignalR(o => o.AddFilter<AppExceptionHubFilter>());
+builder.Services.AddSingleton<AccountConnections>();
+builder.Services.AddSingleton<IAccountSessionNotifier>(services => services.GetRequiredService<AccountConnections>());
+builder.Services.AddSignalR(o =>
+{
+    o.AddFilter<AppExceptionHubFilter>();
+    o.AddFilter<AccountConnections>();
+});
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "TEAMMY API", Version = "v1" });
@@ -66,7 +78,11 @@ builder.Services.AddScoped<IGroupChatNotifier, GroupChatNotifier>();
 builder.Services.AddScoped<IInvitationNotifier, InvitationNotifier>();
 builder.Services.AddScoped<IAnnouncementNotifier, AnnouncementNotifier>();
 builder.Services.AddScoped<IActivityLogNotifier, ActivityLogNotifier>();
+builder.Services.AddScoped<IPermissionsNotifier, PermissionsNotifier>();
 builder.Services.AddScoped<IGroupStatusNotifier, GroupStatusNotifier>();
+builder.Services.AddScoped<IWorkspaceNotifier, WorkspaceNotifier>();
+builder.Services.AddScoped<IForumNotifier, ForumNotifier>();
+builder.Services.AddScoped<Teammy.Application.Moderation.IModerationNotifier, ModerationNotifier>();
 builder.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
 
 // Tầng Infrastructure (DbContext, xác thực, repository)
@@ -98,6 +114,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         o.Events = new JwtBearerEvents
         {
             // Token lấy từ cookie HttpOnly. Header Authorization vẫn dùng được cho Swagger và công cụ test.
+            OnTokenValidated = AccountSessionGuard.ValidateAsync,
             OnMessageReceived = context =>
             {
                 if (string.IsNullOrEmpty(context.Request.Headers.Authorization))
@@ -111,6 +128,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events.UseResponseData();
     });
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
@@ -133,6 +152,7 @@ app.UseCors("TeammyPolicy");
 // Ép sang object: nếu truyền thẳng string[], UseMiddleware coi nó là cả mảng tham số (params object[]).
 app.UseMiddleware<CsrfProtectionMiddleware>((object)allowedOrigins);
 app.UseAuthentication();
+app.Use(AccountSessionGuard.RestrictTemporarySessionAsync);
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<GroupChatHub>("/groupChatHub");

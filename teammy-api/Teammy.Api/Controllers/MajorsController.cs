@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Common.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Groups.Dtos;
 using Teammy.Application.Majors.Services;
 
@@ -24,12 +26,12 @@ public sealed class MajorsController(IMajorService service) : BaseApiController
         => Success(await service.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<CreatedDto>>> Create([FromBody] CreateMajorRequest req, CancellationToken ct)
         => Success(new CreatedDto(await service.CreateAsync(req.Name, ct)));
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Update([FromRoute] Guid id, [FromBody] UpdateMajorRequest req, CancellationToken ct)
     {
         await service.UpdateAsync(id, req.Name, ct);
@@ -37,7 +39,7 @@ public sealed class MajorsController(IMajorService service) : BaseApiController
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Delete([FromRoute] Guid id, CancellationToken ct)
     {
         await service.DeleteAsync(id, ct);
@@ -45,12 +47,12 @@ public sealed class MajorsController(IMajorService service) : BaseApiController
     }
 
     [HttpGet("template")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public IActionResult DownloadTemplate()
         => Excel(service.BuildTemplate(), "MajorsImportTemplate.xlsx");
 
     [HttpPost("import")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ResponseData<ImportResultDto>>> Import(IFormFile file, CancellationToken ct)
     {

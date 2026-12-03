@@ -1,8 +1,11 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { majorApi } from "@/features/catalog/api/majorApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
+import { useQuery } from "@tanstack/react-query";
 import { reportApi } from "@/features/reports/api/reportApi";
+import { reportQueries } from "@/features/reports/api/reportQueries";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { downloadBlob } from "@/shared/utils/fileUtils";
 import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
@@ -12,45 +15,28 @@ import logger from "@/shared/utils/logger";
  * xem các chỉ số và xuất Excel. filters.startDate/endDate: "YYYY-MM-DD" hoặc null.
  */
 export const useReports = () => {
-  const [majors, setMajors] = useState([]);
-  const [semesters, setSemesters] = useState([]);
-  const [filters, setFilters] = useState({ majorId: null, semesterId: null, startDate: null, endDate: null });
-  const [reportFilter, setReportFilter] = useState(null);
-  const [reportMetrics, setReportMetrics] = useState([]);
+  const [chosen, setChosen] = useState({ majorId: null, semesterId: null, startDate: null, endDate: null });
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const majorList = (await majorApi.list())?.data || [];
-        setMajors(majorList);
-        const semesterList = (await semesterApi.list())?.data || [];
-        const active = semesterList.filter((s) => s.isActive);
-        const visible = active.length > 0 ? active : semesterList;
-        setSemesters(visible);
-        // Chọn sẵn chuyên ngành và học kỳ đầu tiên.
-        setFilters((prev) => ({
-          ...prev,
-          majorId: prev.majorId ?? (majorList[0] ? majorList[0].majorId || majorList[0].id : null),
-          semesterId: prev.semesterId ?? (visible[0] ? visible[0].semesterId || visible[0].id : null),
-        }));
-      } catch (error) {
-        logger.error("Failed to fetch majors/semesters", error);
-      }
-    })();
-  }, []);
+  const { majors } = useMajors({ onError: (error) => logger.error("Failed to fetch majors", error) });
+  const { semesters: allSemesters } = useSemesters({ onError: (error) => logger.error("Failed to fetch semesters", error) });
+  // Chỉ học kỳ đang hoạt động (không có thì hiện tất cả).
+  const semesters = useMemo(() => {
+    const active = allSemesters.filter((s) => s.isActive);
+    return active.length > 0 ? active : allSemesters;
+  }, [allSemesters]);
 
-  useEffect(() => {
-    if (!filters.semesterId || !filters.majorId) return;
-    reportApi
-      .getOptions({ semesterId: filters.semesterId, majorId: filters.majorId })
-      .then((res) => {
-        const payload = res.data || {};
-        setReportFilter(payload.filter || null);
-        setReportMetrics(payload.metrics || []);
-      })
-      .catch((error) => logger.error("Failed to fetch report options", error));
-  }, [filters.semesterId, filters.majorId]);
+  // Chưa chọn thì mặc định chuyên ngành và học kỳ đầu tiên.
+  const filters = {
+    ...chosen,
+    majorId: chosen.majorId ?? (majors[0] ? majors[0].majorId || majors[0].id : null),
+    semesterId: chosen.semesterId ?? (semesters[0] ? semesters[0].semesterId || semesters[0].id : null),
+  };
+
+  const optionsQuery = useQuery(reportQueries.options({ semesterId: filters.semesterId, majorId: filters.majorId }));
+  useQueryError(optionsQuery.error, (error) => logger.error("Failed to fetch report options", error));
+  const reportFilter = optionsQuery.data?.filter || null;
+  const reportMetrics = optionsQuery.data?.metrics || [];
 
   const exportReport = async () => {
     if (!filters.semesterId || !filters.majorId) {
@@ -80,7 +66,7 @@ export const useReports = () => {
     majors,
     semesters,
     filters,
-    setFilter: (name, value) => setFilters((prev) => ({ ...prev, [name]: value })),
+    setFilter: (name, value) => setChosen((prev) => ({ ...prev, [name]: value })),
     /** { semester, major } đang xem. */
     reportFilter,
     /** [{ metric, count, description }] */

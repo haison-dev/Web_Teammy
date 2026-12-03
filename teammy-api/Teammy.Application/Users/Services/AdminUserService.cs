@@ -1,7 +1,11 @@
 ﻿using System.Net.Mail;
+using Teammy.Application.Auth.Dtos;
+using Teammy.Application.Auth.Services;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Users.Dtos;
+using Teammy.Domain.Authorization;
 
 namespace Teammy.Application.Users.Services;
 
@@ -11,9 +15,14 @@ public sealed class AdminUserService(
     IRoleReadOnlyQueries roles,
     IPositionReadOnlyQueries positions,
     IGroupReadOnlyQueries groups,
-    IStudentSemesterWriteRepository studentSemesters,
-    ISemesterReadOnlyQueries semesters,
-    IUnitOfWork unitOfWork) : IAdminUserService
+    IGroupRepository groupRepository,
+    IStudentSemesterReadOnlyQueries studentSemesterQueries,
+    IUserRepository accounts,
+    IAccountSessionNotifier sessions,
+    IAccountAuditService audit,
+    ITemporaryPasswordService temporaryPasswords,
+    IUnitOfWork unitOfWork,
+    IPermissionService permissions) : IAdminUserService
 {
     public Task<IReadOnlyList<AdminUserListItemDto>> ListAsync(CancellationToken ct)
         => users.GetAllForAdminAsync(ct);
@@ -21,11 +30,15 @@ public sealed class AdminUserService(
     public async Task<AdminUserDetailDto> GetAsync(Guid userId, CancellationToken ct)
         => await users.GetAdminDetailAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
 
-    public async Task<AdminUserDetailDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct)
+    public async Task<(AdminUserDetailDto User, CredentialDownload Password)> CreateAsync(AdminCreateUserRequest request, Guid actorId, CancellationToken ct)
     {
+        if (!await permissions.IsAdminAsync(actorId, ct))
+            throw new ForbiddenException("Chỉ quản trị viên được tạo tài khoản cán bộ.");
         EnsureRequired(request.Email, "Email");
         EnsureRequired(request.DisplayName, "DisplayName");
         EnsureRequired(request.Role, "Role");
+        if (string.Equals(request.Role, "student", StringComparison.OrdinalIgnoreCase))
+            throw new BadRequestException("Tài khoản sinh viên được cấp qua danh sách sinh viên của học kỳ.");
 
         if (await repository.EmailExistsAnyAsync(request.Email, ct))
             throw new ConflictException("Email đã tồn tại.");
@@ -47,7 +60,9 @@ public sealed class AdminUserService(
                 ?? throw new BadRequestException("Không tìm thấy vị trí trong chuyên ngành đã chọn.");
         }
 
-        var studentSemesterId = await ResolveStudentSemesterAsync(request.Role, request.SemesterId, ct);
+        var password = temporaryPasswords.Issue();
+        var file = new CredentialDownload("mat-khau-tam.xlsx",
+            temporaryPasswords.Export([new TemporaryPasswordRow(request.Email, request.DisplayName, request.StudentCode, password)]));
 
         var userId = await unitOfWork.ExecuteAsync(async () =>
         {
@@ -59,19 +74,21 @@ public sealed class AdminUserService(
                 request.MajorId,
                 request.Gpa,
                 desiredPositionId,
+                password.Credential,
                 ct);
 
             await repository.SetSingleRoleAsync(createdId, roleId, ct);
-            if (studentSemesterId.HasValue)
-                await studentSemesters.SetCurrentSemesterAsync(createdId, studentSemesterId.Value, ct);
             return createdId;
         }, ct);
 
-        return await GetAsync(userId, ct);
+        var user = await GetAsync(userId, ct);
+        await audit.RecordAsync(actorId, "ACCOUNT_TEMP_PASSWORD_ISSUED", "Đã tạo tài khoản và cấp mật khẩu tạm.", ct, userId);
+        return (user, file);
     }
 
-    public async Task UpdateAsync(Guid userId, AdminUpdateUserRequest request, CancellationToken ct)
+    public async Task UpdateAsync(Guid userId, AdminUpdateUserRequest request, Guid actorId, CancellationToken ct)
     {
+        await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
             var email = request.Email.Trim();
@@ -96,10 +113,34 @@ public sealed class AdminUserService(
 
         var roleId = await ResolveRoleIdAsync(request.Role, ct);
         EnsureValidGpa(request.Gpa);
-        var studentSemesterId = await ResolveStudentSemesterAsync(request.Role, request.SemesterId, ct);
-
-        await unitOfWork.ExecuteAsync(async () =>
+        var revokeSessions = await unitOfWork.ExecuteAsync(async () =>
         {
+            if (!await groupRepository.LockMembershipUserAsync(userId, ct))
+                throw new NotFoundException("Không tìm thấy người dùng.");
+
+            var current = await GetAsync(userId, ct);
+            var roleChanged = !string.Equals(current.Role, request.Role, StringComparison.OrdinalIgnoreCase);
+            if (roleChanged)
+            {
+                await permissions.EnsureAsync(actorId, Permissions.Users.AssignRole, ct);
+                if (actorId == userId)
+                    throw new ForbiddenException("Bạn không thể tự đổi vai trò của chính mình.");
+            }
+
+            if (string.Equals(current.Role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase) && (roleChanged || !request.IsActive))
+                await EnsureNotLastAdminAsync(ct);
+
+            if (string.Equals(request.Role, "student", StringComparison.OrdinalIgnoreCase)
+                && (roleChanged || (request.SemesterId.HasValue && request.SemesterId != current.Semester?.SemesterId)))
+                throw new BadRequestException("Điều phối viên thêm sinh viên vào học kỳ bằng danh sách đủ điều kiện.");
+
+            if (string.Equals(current.Role, "student", StringComparison.OrdinalIgnoreCase) && request.MajorId != current.MajorId
+                && await studentSemesterQueries.GetCurrentSemesterIdAsync(userId, ct) is Guid currentSemesterId
+                && (await groups.CheckUserGroupAsync(userId, currentSemesterId, includePending: false, ct)).HasGroup)
+            {
+                throw new ConflictException("Không thể đổi chuyên ngành khi sinh viên đang tham gia nhóm trong học kỳ hiện tại.");
+            }
+
             await repository.UpdateUserAsync(
                 userId,
                 request.Email,
@@ -112,15 +153,31 @@ public sealed class AdminUserService(
                 request.PortfolioUrl,
                 ct);
 
-            await repository.SetSingleRoleAsync(userId, roleId, ct);
-            if (studentSemesterId.HasValue)
-                await studentSemesters.SetCurrentSemesterAsync(userId, studentSemesterId.Value, ct);
+            if (roleChanged)
+                await repository.SetSingleRoleAsync(userId, roleId, ct);
+            if (roleChanged || current.IsActive != request.IsActive)
+                return await accounts.RevokeSessionsAsync(userId, ct);
+
+            return false;
         }, ct);
+
+        if (revokeSessions)
+            sessions.Disconnect(userId);
     }
 
     /// <summary>Vô hiệu hóa tài khoản; vẫn giữ lịch sử của người dùng.</summary>
-    public Task DeleteAsync(Guid userId, CancellationToken ct)
-        => repository.DeleteUserAsync(userId, ct);
+    public async Task DeleteAsync(Guid userId, Guid actorId, CancellationToken ct)
+    {
+        await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            if (string.Equals(await roles.GetUserRoleNameAsync(userId, ct), RoleNames.Admin, StringComparison.OrdinalIgnoreCase))
+                await EnsureNotLastAdminAsync(ct);
+            await repository.DeleteUserAsync(userId, ct);
+            await accounts.RevokeSessionsAsync(userId, ct);
+        }, ct);
+        sessions.Disconnect(userId);
+    }
 
     public Task<IReadOnlyList<string>> ListRolesAsync(CancellationToken ct)
         => roles.GetAllRoleNamesAsync(ct);
@@ -132,6 +189,13 @@ public sealed class AdminUserService(
             ?? throw new ConflictException("Hiện không có học kỳ đang hoạt động.");
 
         return await users.GetMajorStatsAsync(targetSemesterId, ct);
+    }
+
+    // Luôn phải còn ít nhất một quản trị viên đang hoạt động để cấu hình hệ thống.
+    private async Task EnsureNotLastAdminAsync(CancellationToken ct)
+    {
+        if (await roles.CountActiveUsersInRoleAsync(RoleNames.Admin, ct) <= 1)
+            throw new ConflictException("Không thể bỏ quản trị viên cuối cùng của hệ thống.");
     }
 
     private static void EnsureRequired(string? value, string field)
@@ -150,18 +214,4 @@ public sealed class AdminUserService(
 
     private async Task<Guid> ResolveRoleIdAsync(string role, CancellationToken ct)
         => await roles.GetRoleIdByNameAsync(role, ct) ?? throw new BadRequestException("Vai trò không hợp lệ.");
-
-    /// <summary>Sinh viên phải thuộc một học kỳ có sẵn; vai trò khác không cần học kỳ.</summary>
-    private async Task<Guid?> ResolveStudentSemesterAsync(string role, Guid? semesterId, CancellationToken ct)
-    {
-        if (!string.Equals(role, "student", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        if (!semesterId.HasValue)
-            throw new BadRequestException("Sinh viên bắt buộc có SemesterId.");
-        if (await semesters.GetByIdAsync(semesterId.Value, ct) is null)
-            throw new BadRequestException("Không tìm thấy học kỳ.");
-
-        return semesterId;
-    }
 }

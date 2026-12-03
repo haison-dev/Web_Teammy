@@ -1,26 +1,21 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { groupApi } from "@/features/groups/api/groupApi";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
 import { useGroupEditForm } from "@/features/groups/hooks/useGroupEditForm";
 import { useGroupActivation } from "@/features/groups/hooks/useGroupActivation";
-import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
-import { useTaskListView } from "@/features/workspace/hooks/useTaskListView";
-import { useKanbanColumns } from "@/features/workspace/hooks/useKanbanColumns";
-import { useColumnForm } from "@/features/workspace/hooks/useColumnForm";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
-import { toList } from "@/shared/utils/collection";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 import logger from "@/shared/utils/logger";
-import { isGroupClosedStatus, mergeContributionScores, toGroupFileItem, WORKSPACE_TABS } from "@/features/groups/utils/groupStatusUtils";
+import { isGroupClosedStatus } from "@/features/groups/utils/groupStatusUtils";
 
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
-const SCORE_WEIGHTS = { High: 5, Medium: 3, Low: 1 };
 
 const readStorage = (key) => {
   try {
@@ -38,38 +33,29 @@ const writeStorage = (key, value) => {
 };
 
 /**
- * Trang chi tiết nhóm của sinh viên (/my-group/:id). Tab: overview, members (điểm đóng góp), invitations (chỉ trưởng nhóm,
- * lời mời mentor đang chờ), workspace (kanban/list/backlog/milestones/timeline/reports), feedback, posts, files.
+ * Trang chi tiết nhóm của sinh viên (/my-group/:id). Tab: overview, members, invitations (chỉ trưởng nhóm, lời mời
+ * mentor đang chờ). Bảng công việc nằm ở workspace nên trang này không tải board/bình luận.
+ * Dữ liệu lấy qua TanStack Query (useGroupDetail), dùng chung bộ đệm với workspace.
  * Tab đang mở được nhớ theo nhóm. Nhóm đã đóng thì chỉ xem (isReadOnly).
- * Các tab con dùng hook riêng: useBacklog, useMilestones, useTimeline, useProjectReport, useFeedbackTab, useTaskDetail.
  */
 export const useGroupDetailPage = () => {
   const { id } = useParams();
   const userInfo = useAuthStore((state) => state.userInfo);
+  const queryClient = useQueryClient();
 
   const detail = useGroupDetail({ groupId: id, userInfo });
-  const { group, setGroup, groupMembers, groupFiles, loading, loadGroupFiles, fetchCompletionPercent, fetchGroupDetail } = detail;
+  const { group, setGroup, groupMembers, loading, fetchGroupDetail } = detail;
   const edit = useGroupEditForm({ group, groupMembers, userInfo, setGroup });
   const activation = useGroupActivation({ group, id, setGroup });
 
   const [activeTab, setActiveTab] = useState("overview");
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("kanban");
-  const [pendingInvitations, setPendingInvitations] = useState([]);
-  const [pendingLoading, setPendingLoading] = useState(false);
   const [closeGroupModalOpen, setCloseGroupModalOpen] = useState(false);
   const [closeGroupLoading, setCloseGroupLoading] = useState(false);
-  const [contributionScores, setContributionScores] = useState([]);
-  const [scoreRange, setScoreRange] = useState({ from: dayjs().format("YYYY-MM-DD"), to: dayjs().format("YYYY-MM-DD") });
   const lastHydratedIdRef = useRef(null);
   const lastCloseActionRef = useRef({ action: null, groupId: null, at: 0 });
 
   const groupStatus = group?.status || "";
   const isReadOnly = isGroupClosedStatus(groupStatus);
-
-  const board = useKanbanBoard(id);
-  const listView = useTaskListView({ groupId: id, enabled: activeWorkspaceTab === "list", board });
-  const kanban = useKanbanColumns({ groupId: id, board, readOnly: isReadOnly });
-  const columnForm = useColumnForm({ createColumn: board.createColumn, columnCount: Object.keys(board.columnMeta || {}).length });
 
   const mentors = Array.isArray(group?.mentors) ? group.mentors : [];
   const mentor = mentors[0] || null;
@@ -86,34 +72,27 @@ export const useGroupDetailPage = () => {
   const tabs = useMemo(() => {
     const list = ["overview", "members"];
     if (isLeader && !isReadOnly) list.push("invitations");
-    return [...list, "workspace", "feedback", "posts", "files"];
+    return list;
   }, [isLeader, isReadOnly]);
 
-  const loadPendingInvitations = async () => {
-    if (!id) return;
-    setPendingLoading(true);
-    try {
-      const list = toList((await groupApi.listPendingRequests(id))?.data);
-      setPendingInvitations(list.filter((x) => x.type === "mentor_invitation"));
-    } catch {
-      setPendingInvitations([]);
-    } finally {
-      setPendingLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (activeTab === "files") loadGroupFiles();
-    if (activeTab === "invitations") loadPendingInvitations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, activeTab]);
+  // Lời mời mentor đang chờ: chỉ tải khi mở tab, lần sau mở lại dùng bộ đệm.
+  const pendingQuery = useQuery({
+    ...groupQueries.pendingRequests(id),
+    enabled: Boolean(id) && activeTab === "invitations",
+    select: (list) => list.filter((x) => x.type === "mentor_invitation"),
+  });
 
   // Realtime: nhóm được yêu cầu đóng / được duyệt / bị từ chối thì tải lại; bỏ qua sự kiện do chính mình vừa gây ra.
   useEffect(
     () =>
       realtimeClient.on("GroupStatusChanged", (payload) => {
-        if (!payload?.groupId || String(payload.groupId) !== String(id) || !CLOSE_ACTIONS.includes(payload.action)) return;
-        fetchGroupDetail({ force: true });
+        if (!payload?.groupId || String(payload.groupId) !== String(id)) return;
+        if (["activated_by_moderator", "closed_by_moderator"].includes(payload.action)) {
+          fetchGroupDetail();
+          return;
+        }
+        if (!CLOSE_ACTIONS.includes(payload.action)) return;
+        fetchGroupDetail();
         const last = lastCloseActionRef.current;
         if (last.action === payload.action && String(last.groupId) === String(payload.groupId) && Date.now() - last.at < 5000) return;
         lastCloseActionRef.current = { action: payload.action, groupId: payload.groupId, at: Date.now() };
@@ -127,42 +106,16 @@ export const useGroupDetailPage = () => {
     [id, fetchGroupDetail],
   );
 
-  const fetchContributionScores = async (range) => {
-    if (!id) return;
-    try {
-      const payload = (await projectReportApi.getContributionScores(id, { From: range.from, To: range.to, ...SCORE_WEIGHTS })).data;
-      setContributionScores(Array.isArray(payload?.members) ? payload.members : []);
-    } catch {
-      setContributionScores([]);
-    }
-  };
-
-  useEffect(() => {
-    fetchContributionScores(scoreRange);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  // Tiến độ dự án cập nhật lại mỗi khi bảng công việc đổi.
-  useEffect(() => {
-    if (board.filteredColumns) fetchCompletionPercent();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board.filteredColumns]);
-
   // Khôi phục tab đã mở lần trước của nhóm này.
   useEffect(() => {
     if (!id || loading || lastHydratedIdRef.current === id) return;
     lastHydratedIdRef.current = id;
     const storedTab = readStorage(`mygroup:tab:${id}`);
-    const storedWorkspaceTab = readStorage(`mygroup:workspaceTab:${id}`);
     setActiveTab(storedTab && tabs.includes(storedTab) ? storedTab : "overview");
-    setActiveWorkspaceTab(storedWorkspaceTab && WORKSPACE_TABS.includes(storedWorkspaceTab) ? storedWorkspaceTab : "kanban");
   }, [id, loading, tabs]);
   useEffect(() => {
     if (id) writeStorage(`mygroup:tab:${id}`, activeTab);
   }, [activeTab, id]);
-  useEffect(() => {
-    if (id) writeStorage(`mygroup:workspaceTab:${id}`, activeWorkspaceTab);
-  }, [activeWorkspaceTab, id]);
 
   const requestClose = async () => {
     if (!id) return;
@@ -172,7 +125,7 @@ export const useGroupDetailPage = () => {
       await groupApi.close(id);
       notify.success("Yêu cầu đóng nhóm đã được gửi thành công");
       setCloseGroupModalOpen(false);
-      await fetchGroupDetail({ force: true });
+      await fetchGroupDetail();
     } catch (error) {
       logger.error("Failed to request close group:", error);
       notify.warning(getErrorMessage(error) || "Gửi yêu cầu đóng nhóm thất bại");
@@ -187,18 +140,12 @@ export const useGroupDetailPage = () => {
     try {
       if (action === "accept") await groupApi.acceptJoinRequest(id, invite.id, { type: "mentor_invitation" });
       else await groupApi.rejectJoinRequest(id, invite.id, { type: "mentor_invitation" });
-      await loadPendingInvitations();
-      await fetchGroupDetail({ force: true });
+      // Tải lại cả lời mời đang chờ lẫn thông tin nhóm (mentor mới).
+      await queryClient.invalidateQueries({ queryKey: groupKeys.all(id) });
     } catch (error) {
       notifyError(error);
     }
   };
-
-  const recentActivity = Object.values(board.filteredColumns || {})
-    .flat()
-    .filter(Boolean)
-    .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
-    .slice(0, 4);
 
   return {
     loading,
@@ -217,28 +164,10 @@ export const useGroupDetailPage = () => {
     tabs,
     activeTab,
     setActiveTab,
-    activeWorkspaceTab,
-    setActiveWorkspaceTab,
-    board,
-    listView,
-    kanban,
-    columnForm,
-    /** Truyền vào useTaskDetail để sửa task cũng cập nhật dạng danh sách. */
-    taskBoard: listView.boardWithListSync,
-    recentActivity,
     isInviteLockedBySemesterStart,
-    pendingInvitations,
-    pendingLoading,
+    pendingInvitations: pendingQuery.data || [],
+    pendingLoading: pendingQuery.isFetching,
     respondMentorInvitation,
-    contributionStats: mergeContributionScores(contributionScores, groupMembers),
-    scoreRange,
-    /** Đổi khoảng ngày tính điểm đóng góp ("YYYY-MM-DD"). */
-    setScoreRange: (from, to) => {
-      const next = { from: from || scoreRange.from, to: to || scoreRange.to };
-      setScoreRange(next);
-      fetchContributionScores(next);
-    },
-    files: (groupFiles || []).map(toGroupFileItem),
     closeGroupModalOpen,
     openCloseGroup: () => setCloseGroupModalOpen(true),
     closeCloseGroup: () => setCloseGroupModalOpen(false),

@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Semesters.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Semesters.Services;
 
 namespace Teammy.Api.Controllers;
@@ -10,7 +12,7 @@ namespace Teammy.Api.Controllers;
 public sealed class SemestersController(ISemesterService service) : BaseApiController
 {
     [HttpPost]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Semesters.Manage)]
     public async Task<ActionResult<ResponseData<SemesterDetailDto>>> Create([FromBody] SemesterUpsertRequest req, CancellationToken ct)
     {
         var id = await service.CreateAsync(req, ct);
@@ -18,7 +20,7 @@ public sealed class SemestersController(ISemesterService service) : BaseApiContr
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Semesters.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Update([FromRoute] Guid id, [FromBody] SemesterUpsertRequest req, CancellationToken ct)
     {
         await service.UpdateAsync(id, req, ct);
@@ -41,20 +43,30 @@ public sealed class SemestersController(ISemesterService service) : BaseApiContr
         => Success(await service.GetActiveSemesterAsync(ct));
 
     [HttpGet("{id:guid}/policy")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Semesters.Policy)]
     public async Task<ActionResult<ResponseData<SemesterPolicyDto>>> GetPolicy([FromRoute] Guid id, CancellationToken ct)
         => Success(await service.GetPolicyAsync(id, ct));
 
     [HttpPut("{id:guid}/policy")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Semesters.Policy)]
     public async Task<ActionResult<ResponseData<object>>> UpsertPolicy([FromRoute] Guid id, [FromBody] SemesterPolicyUpsertRequest req, CancellationToken ct)
     {
         await service.UpsertPolicyAsync(id, req, ct);
         return Success();
     }
 
+    public sealed record MentorLimitRequest(int MaxGroupsPerMentor);
+
+    [HttpPut("{id:guid}/policy/mentor-limit")]
+    [HasPermission(Permissions.Semesters.Policy)]
+    public async Task<ActionResult<ResponseData<object>>> SetMentorLimit(Guid id, [FromBody] MentorLimitRequest req, CancellationToken ct)
+    {
+        await service.SetMentorLimitAsync(id, req.MaxGroupsPerMentor, ct);
+        return Success();
+    }
+
     [HttpPost("{id:guid}/activate")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Semesters.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Activate(Guid id, CancellationToken ct)
     {
         await service.ActivateAsync(id, ct);

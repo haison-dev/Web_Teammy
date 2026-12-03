@@ -36,6 +36,10 @@ const KINDS = {
   wait_mentor: { Icon: Hourglass, tone: "neutral", cta: "Xem nhóm", to: (t) => `/my-group/${t.groupId}` },
   activate: { Icon: ShieldCheck, tone: "green", cta: "Xác nhận nhóm", to: (t) => `/my-group/${t.groupId}` },
   task_due: { Icon: CalendarClock, tone: "rose", cta: "Mở bảng việc", to: (t) => `/my-group/${t.groupId}/workspace` },
+  report_pending: { Icon: ShieldCheck, tone: "rose", cta: "Xử lý báo cáo", to: (_, role) => role === "admin" ? "/admin/moderation" : "/moderator/reports/moderation" },
+  group_stalled: { Icon: Users, tone: "rose", cta: "Mở nhóm", to: (t) => `/moderator/group/${t.groupId}/workspace` },
+  students_unassigned: { Icon: UserPlus, tone: "brand", cta: "Xem sinh viên", to: () => "/moderator/group/monitoring" },
+  mentors_at_capacity: { Icon: GraduationCap, tone: "violet", cta: "Xem tải hướng dẫn", to: () => "/moderator/group/monitoring" },
   close_request: { Icon: Power, tone: "rose", cta: "Xem nhóm", to: (t) => `/mentor/my-groups/${t.groupId}` },
 };
 
@@ -47,7 +51,7 @@ const dueLabel = (iso) => {
   return { text: `Còn ${days} ngày · ${dayjs(iso).format("DD/MM")}`, late: false };
 };
 
-export default function TodoCard({ todo, busy, onAccept, onDecline }) {
+export default function TodoCard({ todo, role, busy, onAccept, onDecline }) {
   const kind = KINDS[todo.kind] || { Icon: Inbox, tone: "neutral" };
   const { Icon } = kind;
   const due = todo.dueAt && todo.kind === "task_due" ? dueLabel(todo.dueAt) : null;
@@ -90,7 +94,7 @@ export default function TodoCard({ todo, busy, onAccept, onDecline }) {
         ) : (
           kind.to && (
             <Link
-              to={kind.to(todo)}
+              to={kind.to(todo, role)}
               className={`${todo.priority === "high" ? "btn-ink" : "btn-outline"} w-full px-4 py-2 text-sm sm:w-auto`}
             >
               {kind.cta}

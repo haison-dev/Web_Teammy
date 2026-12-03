@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Topics.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Topics.Services;
 
 namespace Teammy.Api.Controllers;
@@ -46,7 +48,7 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
         => Success(await service.GetByIdAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ResponseData<CreatedDto>>> Create([FromForm] CreateTopicFormRequest form, CancellationToken ct)
     {
@@ -57,7 +59,7 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ResponseData<object>>> Update(Guid id, [FromForm] UpdateTopicFormRequest form, CancellationToken ct)
     {
@@ -69,7 +71,7 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Delete(Guid id, CancellationToken ct)
     {
         await service.DeleteAsync(id, ct);
@@ -77,12 +79,12 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     }
 
     [HttpGet("template")]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     public async Task<IActionResult> GetTemplate(CancellationToken ct)
         => File(await service.BuildTemplateAsync(ct), "application/zip", "TopicRegistrationPackage.zip");
 
     [HttpPost("import")]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     [DisableRequestSizeLimit]
     [RequestFormLimits(MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024, ValueLengthLimit = int.MaxValue)]
     [Consumes("multipart/form-data")]
@@ -93,7 +95,7 @@ public sealed class TopicsController(ITopicService service) : BaseApiController
     }
 
     [HttpPost("import/validate")]
-    [Authorize(Roles = "moderator")]
+    [HasPermission(Permissions.Topics.Manage)]
     public async Task<ActionResult<ResponseData<TopicImportValidationResult>>> ValidateImport([FromBody] TopicImportValidationRequest request, CancellationToken ct)
         => Success(await service.ValidateImportAsync(request, ct));
 }

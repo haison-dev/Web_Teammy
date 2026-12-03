@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { groupApi } from "@/features/groups/api/groupApi";
+import { useQuery } from "@tanstack/react-query";
+import { groupQueries } from "@/features/groups/api/groupQueries";
 import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
 import { isGroupClosedStatus } from "@/features/groups/utils/groupStatusUtils";
 import { useAuthStore } from "@/features/auth/store/authStore";
@@ -11,6 +12,18 @@ import { useColumnForm } from "@/features/workspace/hooks/useColumnForm";
 import { normalizeTitle } from "@/features/workspace/utils/taskListUtils";
 
 const LAST_GROUP_KEY = "last_group_id";
+const LAST_TAB_KEY = "workspace_tab";
+
+/** Các tab của workspace; tab lạ trong URL hoặc localStorage thì về Tổng quan. */
+export const WORKSPACE_TABS = ["overview", "backlog", "milestones", "board", "list", "timeline", "report", "performance", "activity"];
+
+const readLastTab = () => {
+  try {
+    return localStorage.getItem(LAST_TAB_KEY) || "";
+  } catch {
+    return "";
+  }
+};
 
 const readLastGroup = () => {
   try {
@@ -38,7 +51,19 @@ export const useWorkspacePage = () => {
   const searchParams = new URLSearchParams(location.search);
   const [groupId, setGroupId] = useState(searchParams.get("groupId") || routeGroupId || readLastGroup());
   const [boardView, setBoardView] = useState(searchParams.get("view") === "list" ? "list" : "kanban");
-  const [activeTab, setActiveTab] = useState("overview");
+  // Tab mở đầu: ?tab= trong URL, ?view=list, tab mở lần trước; lần đầu vào là Tổng quan để biết bắt đầu từ đâu.
+  const [activeTab, setActiveTabState] = useState(() => {
+    const initial = searchParams.get("tab") || (searchParams.get("view") === "list" ? "list" : "") || readLastTab();
+    return WORKSPACE_TABS.includes(initial) ? initial : "overview";
+  });
+  const setActiveTab = (tab) => {
+    setActiveTabState(tab);
+    try {
+      localStorage.setItem(LAST_TAB_KEY, tab);
+    } catch {
+      // Không lưu được thì lần sau mở Tổng quan.
+    }
+  };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const userInfo = useAuthStore((state) => state.userInfo);
@@ -55,23 +80,18 @@ export const useWorkspacePage = () => {
     existingNames: Object.values(board.columnMeta || {}).map((meta) => meta?.title),
   });
 
-  // Chưa có nhóm: lấy nhóm đầu tiên của tôi.
+  // Chưa có nhóm: lấy nhóm đầu tiên của tôi (bộ đệm dùng chung với trang Nhóm của tôi).
+  const firstMine = useQuery({ ...groupQueries.mine(), enabled: !groupId }).data?.[0];
   useEffect(() => {
     if (groupId) {
       saveLastGroup(groupId);
       return;
     }
-    groupApi
-      .listMine()
-      .then((res) => {
-        const first = (res?.data || [])[0];
-        if (!first) return;
-        const fallback = first.id || first._id || "";
-        setGroupId(fallback);
-        saveLastGroup(fallback);
-      })
-      .catch(() => {});
-  }, [groupId]);
+    const fallback = firstMine?.id || firstMine?._id || "";
+    if (!fallback) return;
+    setGroupId(fallback);
+    saveLastGroup(fallback);
+  }, [groupId, firstMine]);
 
   const sortedColumns = useMemo(
     () => Object.entries(board.columnMeta || {}).sort((a, b) => (a[1]?.position || 0) - (b[1]?.position || 0)),

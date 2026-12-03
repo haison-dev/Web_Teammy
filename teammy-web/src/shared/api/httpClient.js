@@ -21,6 +21,7 @@ const instance = axios.create({
 // Phiên đăng nhập được gắn lúc khởi động app, để tầng shared không phụ thuộc vào feature auth.
 let session = {
   onUnauthorized: () => {},
+  onPasswordChangeRequired: () => {},
 };
 
 export const configureHttpClient = (handlers) => {
@@ -49,6 +50,7 @@ const toApiError = async (error) => {
     message: wrapped ? body.error?.message : "",
     status,
     result: wrapped ? body.result : API_RESULT.SYSTEM_ERROR,
+    reason: wrapped ? body.error?.reason : null,
     cause: error,
   });
 };
@@ -62,6 +64,8 @@ const send = async (config) => {
     // Đăng nhập sai cũng trả 401: để trang đăng nhập tự báo lỗi.
     if (apiError.status === 401 && !config.skipAuthRedirect) {
       session.onUnauthorized();
+    } else if (apiError.status === 403 && apiError.reason === "PASSWORD_CHANGE_REQUIRED") {
+      session.onPasswordChangeRequired();
     }
     throw apiError;
   }

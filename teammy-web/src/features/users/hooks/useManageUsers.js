@@ -1,9 +1,15 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { userApi } from "@/features/users/api/userApi";
+import { userKeys } from "@/features/users/api/userQueries";
 import { toList } from "@/shared/utils/collection";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useAuthStore } from "@/features/auth/store/authStore";
+import { getErrorMessage } from "@/shared/api/apiError";
+import { ROUTER_URL } from "@/shared/constants/routes";
 
 export const ROLE_FILTERS = ["All Roles", "Admin", "Mentor", "Moderator", "Student"];
 export const STATUS_FILTERS = ["All Status", "Active", "Suspended"];
@@ -39,37 +45,31 @@ export const useManageUsers = () => {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [userList, setUserList] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [detailLoading, setDetailLoading] = useState(false);
   const { majors } = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      setLoading(true);
-      try {
-        const list = toList((await userApi.adminList()).data);
-        if (mounted) setUserList(list.map(toUserRow));
-      } catch {
-        notify.error("Không tải được danh sách người dùng");
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Bộ đệm lưu sẵn hàng hiển thị; thêm/sửa/khóa sửa thẳng bộ đệm, không tải lại cả danh sách.
+  const listKey = userKeys.adminList();
+  const usersQuery = useQuery({
+    queryKey: listKey,
+    queryFn: async () => toList((await userApi.adminList())?.data).map(toUserRow),
+  });
+  useQueryError(usersQuery.error, () => notify.error("Không tải được danh sách người dùng"));
+  const userList = usersQuery.data ?? [];
+  const loading = usersQuery.isLoading;
+  const setUserList = (updater) => queryClient.setQueryData(listKey, (prev = []) => updater(prev));
 
   const openDetail = async (user) => {
     setSelectedUser(user);
     setIsDetailOpen(true);
     setDetailLoading(true);
     try {
-      const payload = (await userApi.adminGetById(user.raw?.userId || user.key)).data;
+      const userId = user.raw?.userId || user.key;
+      const payload = await queryClient.fetchQuery({
+        queryKey: userKeys.adminDetail(userId),
+        queryFn: async () => (await userApi.adminGetById(userId))?.data ?? null,
+      });
       const fullUser = Array.isArray(payload) ? payload[0] : payload;
       setSelectedUser({
         ...user,
@@ -109,10 +109,33 @@ export const useManageUsers = () => {
     if (!ok) return;
     try {
       await userApi.adminBan(user.raw?.userId || user.key);
-      setUserList((prev) => prev.map((u) => (u.key === user.key ? { ...u, isActive: false } : u)));
+      setUserList((prev) => prev.map((u) => (u.key === user.key ? { ...u, isActive: false, status: "Suspended" } : u)));
+      queryClient.removeQueries({ queryKey: userKeys.adminDetail(user.raw?.userId || user.key) });
       notify.success("Người dùng đã bị cấm thành công."?.replace("{name}", name) || `${name} has been banned.`);
     } catch {
       notify.error("Cấm người dùng thất bại."?.replace("{name}", name) || `Failed to ban ${name}`);
+    }
+  };
+
+  const logoutUser = async (user) => {
+    const ok = await confirm({
+      title: "Đăng xuất tài khoản",
+      content: `Đăng xuất ${user.displayName} khỏi mọi thiết bị?`,
+      okText: "Đăng xuất",
+    });
+    if (!ok) return;
+
+    const userId = user.raw?.userId || user.key;
+    try {
+      await userApi.adminLogoutAll(userId);
+      const session = useAuthStore.getState();
+      if (session.userInfo?.userId === userId) {
+        session.logout();
+        navigate(ROUTER_URL.COMMON.LOGIN, { replace: true });
+      }
+      notify.success("Đã đăng xuất tài khoản khỏi mọi thiết bị.");
+    } catch (error) {
+      notify.error("Không thể đăng xuất tài khoản", getErrorMessage(error, "Vui lòng thử lại."));
     }
   };
 
@@ -143,13 +166,17 @@ export const useManageUsers = () => {
     openEdit,
     closeEdit: () => setIsEditOpen(false),
     /** Gọi sau khi useUserEditForm lưu xong. */
-    applyEdit: (updatedUser) => setUserList((prev) => prev.map((u) => (u.key === updatedUser.key ? updatedUser : u))),
+    applyEdit: (updatedUser) => {
+      setUserList((prev) => prev.map((u) => (u.key === updatedUser.key ? updatedUser : u)));
+      queryClient.removeQueries({ queryKey: userKeys.adminDetail(updatedUser.raw?.userId || updatedUser.key) });
+    },
     isAddOpen,
     openAdd: () => setIsAddOpen(true),
     closeAdd: () => setIsAddOpen(false),
     /** Gọi sau khi useUserAddForm tạo xong. */
     applyAdd: (newUser) => setUserList((prev) => [newUser, ...prev]),
     ban,
+    logoutUser,
     goToImport: () => navigate("/admin/import-users"),
   };
 };

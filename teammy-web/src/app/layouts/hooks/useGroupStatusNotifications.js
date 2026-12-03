@@ -1,20 +1,21 @@
 ﻿import { useEffect, useRef } from "react";
-import { groupApi } from "@/features/groups/api/groupApi";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
+import { queryClient } from "@/shared/api/queryClient";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { normalizeRole } from "@/features/auth/utils/roleUtils";
 
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
 
 const TITLES = {
-  close_requested: "Close request received",
-  close_confirmed: "Close request accepted",
-  close_rejected: "Close request rejected",
+  close_requested: "Nhận được yêu cầu đóng nhóm",
+  close_confirmed: "Yêu cầu đóng nhóm được chấp nhận",
+  close_rejected: "Yêu cầu đóng nhóm bị từ chối",
 };
 
 const buildMessage = (action, groupName) => {
-  if (action === "close_requested") return `${groupName} sent a close request`;
-  if (action === "close_confirmed") return `Mentor accepted closing ${groupName}`;
-  return `Mentor rejected closing ${groupName}`;
+  if (action === "close_requested") return `Nhóm ${groupName} đã gửi yêu cầu đóng nhóm.`;
+  if (action === "close_confirmed") return `Mentor đã chấp nhận đóng nhóm ${groupName}.`;
+  return `Mentor đã từ chối đóng nhóm ${groupName}.`;
 };
 
 /**
@@ -22,25 +23,22 @@ const buildMessage = (action, groupName) => {
  * Mentor chỉ nhận yêu cầu đóng; sinh viên chỉ nhận kết quả chấp nhận hoặc từ chối.
  *
  * @param onNotification Được gọi với mỗi thông báo mới:
- *   { id, groupId, action, type: "group_status", title, message, time: "just now", actions: [] }
+ *   { id, groupId, action, type: "group_status", title, message, time: "vừa xong", actions: [] }
  */
 export const useGroupStatusNotifications = (role, onNotification) => {
-  const groupNameRef = useRef({});
   const onNotificationRef = useRef(onNotification);
   useEffect(() => {
     onNotificationRef.current = onNotification;
   });
 
   useEffect(() => {
+    // Tên nhóm lấy từ bộ đệm chi tiết nhóm (gọi API nếu chưa có).
     const getGroupName = async (groupId) => {
-      if (groupNameRef.current[groupId]) return groupNameRef.current[groupId];
       try {
-        const res = await groupApi.getById(groupId);
-        const name = res?.data?.name || res?.data?.title || res?.data?.groupName || `Group ${groupId}`;
-        groupNameRef.current = { ...groupNameRef.current, [groupId]: name };
-        return name;
+        const data = await queryClient.fetchQuery({ ...groupQueries.detail(groupId), staleTime: Infinity });
+        return data?.name || data?.title || data?.groupName || `Nhóm ${groupId}`;
       } catch {
-        return `Group ${groupId}`;
+        return `Nhóm ${groupId}`;
       }
     };
 
@@ -53,6 +51,9 @@ export const useGroupStatusNotifications = (role, onNotification) => {
       if (action === "close_requested" && !isMentor) return;
       if (action !== "close_requested" && isMentor) return;
 
+      // Trạng thái nhóm vừa đổi: đánh dấu dữ liệu nhóm cũ để trang đang mở tải lại khi cần.
+      queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId), refetchType: "none" });
+      queryClient.invalidateQueries({ queryKey: groupKeys.lists(), refetchType: "none" });
       const groupName = await getGroupName(groupId);
       onNotificationRef.current?.({
         id: `group-status-${groupId}-${action}-${Date.now()}`,
@@ -61,7 +62,7 @@ export const useGroupStatusNotifications = (role, onNotification) => {
         type: "group_status",
         title: TITLES[action],
         message: buildMessage(action, groupName),
-        time: "just now",
+        time: "vừa xong",
         actions: [],
       });
     };

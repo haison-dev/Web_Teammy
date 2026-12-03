@@ -1,7 +1,8 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { topicApi } from "@/features/topics/api/topicApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { majorApi } from "@/features/catalog/api/majorApi";
+﻿import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { topicQueries } from "@/features/topics/api/topicQueries";
+import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { formatSemesterValue, toOptionArray, uniqueOptions } from "@/features/semesters/utils/semesterUtils";
 
 const CLOSED_DETAIL = { open: false, topic: null, loading: false };
@@ -51,48 +52,33 @@ const mapTopic = (topic) => ({
  * Danh sách lựa chọn bộ lọc lấy từ API; nếu API lỗi thì suy ra từ chính các đề tài.
  */
 export const useMentorTopics = () => {
-  const [topics, setTopics] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [filters, setFilters] = useState({ search: "", semesterId: "all", majorId: "all", status: "all" });
-  const [semesterOptions, setSemesterOptions] = useState([]);
-  const [majorOptions, setMajorOptions] = useState([]);
-  const [filtersLoading, setFiltersLoading] = useState(false);
   const [detail, setDetail] = useState(CLOSED_DETAIL);
 
   const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || "Đang cập nhật", []);
 
-  useEffect(() => {
-    setLoading(true);
-    topicApi
-      .listOwnedOpen()
-      .then((res) => setTopics(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setTopics([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const topicsQuery = useQuery(topicQueries.ownedOpen());
+  const topics = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data]);
+  const loading = topicsQuery.isLoading;
 
-  useEffect(() => {
-    (async () => {
-      setFiltersLoading(true);
-      try {
-        const [semesterRes, majorRes] = await Promise.all([semesterApi.list(), majorApi.list()]);
-        setSemesterOptions(
-          toOptionArray(semesterRes?.data ?? semesterRes)
-            .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
-            .filter((item) => item.id && item.label),
-        );
-        setMajorOptions(
-          toOptionArray(majorRes?.data ?? majorRes)
-            .map((item) => ({ id: item.id || item.majorId || item._id, label: item.name || item.title || item.majorName || "" }))
-            .filter((item) => item.id && item.label),
-        );
-      } catch {
-        setSemesterOptions([]);
-        setMajorOptions([]);
-      } finally {
-        setFiltersLoading(false);
-      }
-    })();
-  }, [formatSemesterLabel]);
+  const { semesters, isLoading: semestersLoading } = useSemesters();
+  const { majors, isLoading: majorsLoading } = useMajors();
+  const filtersLoading = semestersLoading || majorsLoading;
+  const semesterOptions = useMemo(
+    () =>
+      toOptionArray(semesters)
+        .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
+        .filter((item) => item.id && item.label),
+    [semesters, formatSemesterLabel],
+  );
+  const majorOptions = useMemo(
+    () =>
+      toOptionArray(majors)
+        .map((item) => ({ id: item.id || item.majorId || item._id, label: item.name || item.title || item.majorName || "" }))
+        .filter((item) => item.id && item.label),
+    [majors],
+  );
 
   const mappedTopics = useMemo(() => topics.map(mapTopic), [topics]);
 
@@ -123,7 +109,7 @@ export const useMentorTopics = () => {
     if (!topic?.topicId) return;
     setDetail({ open: true, topic, loading: true });
     try {
-      const fullTopic = (await topicApi.getById(topic.topicId)).data;
+      const fullTopic = await queryClient.fetchQuery(topicQueries.detail(topic.topicId));
       setDetail({
         open: true,
         loading: false,

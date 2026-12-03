@@ -1,9 +1,12 @@
-﻿import { useCallback, useEffect, useRef } from "react";
+﻿import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
 import logger from "@/shared/utils/logger";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import { invitationApi } from "@/features/invitations/api/invitationApi";
+import { invitationKeys, invitationQueries } from "@/features/invitations/api/invitationQueries";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { useInvitationStore } from "@/features/invitations/store/invitationStore";
 import { normalizeInvitation } from "@/features/invitations/utils/invitationUtils";
 
@@ -39,45 +42,26 @@ const APPLICATION_NOTICES = {
  * Chỉ gọi một lần ở gốc ứng dụng; màn hình khác đọc từ useInvitationStore.
  */
 export const useInvitationSync = () => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated && !state.userInfo?.mustChangePassword);
   const isConnected = useRealtimeStatus();
-  const isSyncingRef = useRef(false);
+  const queryClient = useQueryClient();
 
-  const syncPendingInvitations = useCallback(async () => {
-    if (isSyncingRef.current) return;
-    isSyncingRef.current = true;
-    try {
-      const [direct, fromPosts] = await Promise.all([
-        invitationApi.list({ status: "pending" }),
-        invitationApi.listFromProfilePosts({ status: "pending" }),
-      ]);
-
-      useInvitationStore
-        .getState()
-        .setPendingInvitations([
-          ...(direct.data ?? []).map((item) => normalizeInvitation({ ...item, type: "direct" })),
-          ...(fromPosts.data ?? []).map((item) =>
-            normalizeInvitation({
-              ...item,
-              type: "profile-post",
-              invitedByName: item.leaderDisplayName || item.invitedByName,
-            }),
-          ),
-        ]);
-    } catch (error) {
-      logger.error("Không đồng bộ được lời mời đang chờ", error);
-    } finally {
-      isSyncingRef.current = false;
-    }
-  }, []);
+  // Lời mời đang chờ: tải khi đã đăng nhập và kết nối realtime, rồi đổ vào store (realtime thêm/bớt trên store).
+  const pendingQuery = useQuery({ ...invitationQueries.pending(), enabled: isAuthenticated && isConnected });
+  useEffect(() => {
+    if (pendingQuery.data) useInvitationStore.getState().setPendingInvitations(pendingQuery.data);
+  }, [pendingQuery.data]);
+  useEffect(() => {
+    if (pendingQuery.error) logger.error("Không đồng bộ được lời mời đang chờ", pendingQuery.error);
+  }, [pendingQuery.error]);
+  const syncPendingInvitations = () => queryClient.invalidateQueries({ queryKey: invitationKeys.pending() });
 
   useEffect(() => {
     if (!isAuthenticated) useInvitationStore.getState().reset();
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    if (isAuthenticated && isConnected) syncPendingInvitations();
-  }, [isAuthenticated, isConnected, syncPendingInvitations]);
+  // Mất kết nối rồi nối lại: tải lại để không sót lời mời.
+  useEffect(() => realtimeClient.on("Reconnected", () => queryClient.invalidateQueries({ queryKey: invitationKeys.pending() })), [queryClient]);
 
   useRealtimeEvent("InvitationCreated", (payload) => {
     useInvitationStore.getState().addPendingInvitation(normalizeInvitation(payload));
@@ -88,10 +72,15 @@ export const useInvitationSync = () => {
   useRealtimeEvent("InvitationStatusChanged", (payload) => {
     if (payload.status !== "pending") {
       useInvitationStore.getState().removeInvitation(payload.invitationId || payload.id);
+      queryClient.invalidateQueries({ queryKey: invitationKeys.pending(), refetchType: "none" });
     }
   });
 
   useRealtimeEvent("PendingUpdated", (payload) => {
+    // Đơn chờ của nhóm đổi: trang nhóm đang mở tự làm mới.
+    if (payload.groupId) queryClient.invalidateQueries({ queryKey: groupKeys.pendingRequests(payload.groupId) });
+    // Đơn của mình được duyệt: mình vừa vào nhóm.
+    if (payload.status === "approved") queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
     // Trưởng nhóm nhận đơn ứng tuyển mới (backend gửi thẳng tới người dùng, kèm thông tin người ứng tuyển).
     if (Array.isArray(payload.candidates) && payload.candidates.length > 0) {
       useInvitationStore.getState().upsertApplications(payload);

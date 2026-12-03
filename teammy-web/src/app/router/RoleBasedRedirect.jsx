@@ -1,16 +1,19 @@
 ﻿import { useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Navigate, useNavigate, useLocation } from "react-router-dom";
+import { ROUTER_URL } from "@/shared/constants/routes";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { normalizeRole } from "@/features/auth/utils/roleUtils";
 
 const RoleBasedRedirect = ({ children }) => {
   const role = useAuthStore((state) => state.role);
+  const mustChangePassword = useAuthStore((state) => state.userInfo?.mustChangePassword);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     const userRole = normalizeRole(role);
     const currentPath = location.pathname;
+    if (mustChangePassword || currentPath === ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE) return;
 
     const roleRedirects = {
       admin: {
@@ -38,7 +41,10 @@ const RoleBasedRedirect = ({ children }) => {
         navigate(roleConfig.defaultPath, { replace: true });
       }
     }
-  }, [role, location.pathname, navigate]);
+  }, [role, location.pathname, navigate, mustChangePassword]);
+
+  if (mustChangePassword && location.pathname !== ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE)
+    return <Navigate to={ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE} replace />;
 
   return children;
 };

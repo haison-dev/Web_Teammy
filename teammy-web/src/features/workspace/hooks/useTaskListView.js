@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { boardApi } from "@/features/workspace/api/boardApi";
-import { normalizeAssignees, normalizeListTask, normalizeTitle, parseListResponse, toApiStatusFilter } from "@/features/workspace/utils/taskListUtils";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { workspaceQueries } from "@/features/workspace/api/workspaceQueries";
+import { normalizeAssignees, normalizeListTask, normalizeTitle, toApiStatusFilter } from "@/features/workspace/utils/taskListUtils";
 
 const statusKey = (value = "") => value.toString().toLowerCase().replace(/[\s_]+/g, "");
 
@@ -16,11 +17,20 @@ export const useTaskListView = ({ groupId, enabled, board }) => {
   const [filterPriority, setFilterPriority] = useState("All");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [rawTasks, setRawTasks] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [isServerPaged, setIsServerPaged] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Trang hiện tại lấy từ máy chủ (lưu đệm theo trang/bộ lọc; đổi trang vẫn giữ trang cũ trong lúc tải).
+  const params = useMemo(() => {
+    const next = { page, pageSize };
+    const apiStatus = toApiStatusFilter(filterStatus);
+    if (apiStatus) next.status = apiStatus;
+    return next;
+  }, [page, pageSize, filterStatus]);
+  const listOptions = workspaceQueries.boardList(groupId, params);
+  const listQuery = useQuery({ ...listOptions, enabled: Boolean(enabled && groupId), placeholderData: keepPreviousData });
+  const rawTasks = useMemo(() => (listQuery.error ? [] : (listQuery.data?.items ?? [])), [listQuery.data, listQuery.error]);
+  const loading = listQuery.isFetching;
+  const error = listQuery.error ? "Không tải được danh sách công việc." : "";
 
   const filterTasks = useCallback(
     (tasks) => {
@@ -54,31 +64,10 @@ export const useTaskListView = ({ groupId, enabled, board }) => {
     setPage(1);
   }, [filterStatus, filterPriority, pageSize, groupId]);
 
-  useEffect(() => {
-    if (!enabled || !groupId) return;
-    (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const params = { page, pageSize };
-        const apiStatus = toApiStatusFilter(filterStatus);
-        if (apiStatus) params.status = apiStatus;
-        const { items, total: apiTotal } = parseListResponse(await boardApi.get(groupId, params));
-        const resolvedTotal = apiTotal > items.length ? apiTotal : Math.max(items.length, fallbackCount);
-        setRawTasks(items);
-        setTotal(resolvedTotal);
-        setIsServerPaged(resolvedTotal > items.length);
-      } catch {
-        setError("Không tải được danh sách công việc.");
-        setRawTasks([]);
-        setTotal(0);
-        setIsServerPaged(false);
-      } finally {
-        setLoading(false);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, groupId, page, pageSize, filterStatus, fallbackCount]);
+  // API không trả tổng thì ước lượng theo dữ liệu board.
+  const apiTotal = listQuery.data?.total ?? 0;
+  const total = listQuery.error ? 0 : apiTotal > rawTasks.length ? apiTotal : Math.max(rawTasks.length, fallbackCount);
+  const isServerPaged = total > rawTasks.length;
 
   const pagedTasks = isServerPaged
     ? tasks.slice(0, pageSize)
@@ -112,14 +101,19 @@ export const useTaskListView = ({ groupId, enabled, board }) => {
   /** Cập nhật ngay task trong danh sách khi sửa ở modal (không cần tải lại). status là id cột. */
   const patchTask = (taskId, changes = {}) => {
     if (!taskId) return;
-    setRawTasks((prev) =>
-      prev.map((task) => {
-        if (String(task.id || task.taskId || task._id) !== String(taskId)) return task;
-        const next = { ...task, ...changes };
-        if (changes.status && columnMeta?.[changes.status]) next.columnId = changes.status;
-        if (changes.columnId) next.columnId = changes.columnId;
-        return next;
-      }),
+    queryClient.setQueryData(listOptions.queryKey, (prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((task) => {
+              if (String(task.id || task.taskId || task._id) !== String(taskId)) return task;
+              const next = { ...task, ...changes };
+              if (changes.status && columnMeta?.[changes.status]) next.columnId = changes.status;
+              if (changes.columnId) next.columnId = changes.columnId;
+              return next;
+            }),
+          }
+        : prev,
     );
   };
 

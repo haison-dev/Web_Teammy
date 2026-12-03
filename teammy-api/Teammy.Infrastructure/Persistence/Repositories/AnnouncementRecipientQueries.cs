@@ -200,8 +200,7 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             from g in db.Groups.AsNoTracking()
             from u in db.Users.AsNoTracking()
             where g.SemesterId == semesterId
-                  && (g.MentorId == u.UserId
-                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && (g.Mentors.Any(mentor => mentor.UserId == u.UserId))
                   && u.IsActive
                   && !string.IsNullOrWhiteSpace(u.Email)
             select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
@@ -233,8 +232,7 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             from g in db.Groups.AsNoTracking()
             from u in db.Users.AsNoTracking()
             where g.GroupId == groupId
-                  && (g.MentorId == u.UserId
-                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && (g.Mentors.Any(mentor => mentor.UserId == u.UserId))
                   && u.IsActive
                   && !string.IsNullOrWhiteSpace(u.Email)
             select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);
@@ -257,8 +255,7 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             from g in db.Groups.AsNoTracking()
             from u in db.Users.AsNoTracking()
             where groupIds.Contains(g.GroupId)
-                  && (g.MentorId == u.UserId
-                      || (g.MentorIds != null && g.MentorIds.Contains(u.UserId)))
+                  && (g.Mentors.Any(mentor => mentor.UserId == u.UserId))
                   && u.IsActive
                   && !string.IsNullOrWhiteSpace(u.Email)
             select new RecipientProjection(u.UserId, u.Email!, u.DisplayName);

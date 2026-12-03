@@ -2,7 +2,9 @@
 import { useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
+import { useQueryClient } from "@tanstack/react-query";
 import { topicApi } from "@/features/topics/api/topicApi";
+import { topicKeys } from "@/features/topics/api/topicQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { downloadBlob } from "@/shared/utils/fileUtils";
@@ -82,6 +84,7 @@ const TEMPLATE_FALLBACK = [
  */
 export const useTopicImport = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState([]);
   const [originalFile, setOriginalFile] = useState(null);
@@ -150,6 +153,7 @@ export const useTopicImport = () => {
       if (res?.data) {
         notify.success("Nhập thành công", `${res.data.createdCount || preview.length} topics imported successfully`);
         setStep(2);
+        queryClient.invalidateQueries({ queryKey: topicKeys.all() });
       }
     } catch (error) {
       notify.error("Nhập thất bại", getErrorMessage(error) || "Vui lòng thử lại.");

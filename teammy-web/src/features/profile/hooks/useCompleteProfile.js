@@ -2,8 +2,11 @@
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { isStaffRole as isStaff } from "@/features/auth/utils/roleUtils";
 import { profileApi } from "@/features/profile/api/profileApi";
-import { userApi } from "@/features/users/api/userApi";
-import { skillApi } from "@/features/catalog/api/skillApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { userQueries } from "@/features/users/api/userQueries";
+import { catalogQueries } from "@/features/catalog/api/catalogQueries";
+import { profileKeys } from "@/features/profile/api/profileQueries";
+import { todoKeys } from "@/features/todos/api/todoQueries";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
@@ -36,9 +39,7 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { majors } = useMajors({ enabled: open });
-  const [positions, setPositions] = useState([]);
-  const [isLoadingPositions, setIsLoadingPositions] = useState(false);
-  const [availableSkills, setAvailableSkills] = useState([]);
+  const queryClient = useQueryClient();
   // "all" nghĩa là không giới hạn theo vai trò.
   const [primaryRole, setPrimaryRole] = useState("all");
   const [enabledRoles, setEnabledRoles] = useState(["all"]);
@@ -49,7 +50,6 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
   const pruneWarnKeyRef = useRef("");
   const fallbackWarnKeyRef = useRef("");
 
-  const rolesInSkills = useMemo(() => new Set(availableSkills.map((s) => s.role).filter(Boolean)), [availableSkills]);
 
   useEffect(() => {
     if (!profileData) return;
@@ -63,37 +63,21 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
     setSelectedSkills(normalizeSkillTokens(profileData.skills));
   }, [profileData]);
 
-  // Vị trí theo chuyên ngành; vị trí đang chọn không còn hợp lệ thì bỏ.
+  // Vị trí theo chuyên ngành (lưu đệm theo chuyên ngành); vị trí đang chọn không còn hợp lệ thì bỏ.
+  const positionsQuery = useQuery({ ...userQueries.positions(formData.majorId), enabled: open && Boolean(formData.majorId) });
+  const positions = useMemo(() => (open && formData.majorId ? (positionsQuery.data ?? []) : []), [open, formData.majorId, positionsQuery.data]);
+  const isLoadingPositions = positionsQuery.isFetching;
   useEffect(() => {
-    if (!open || !formData.majorId) {
-      setPositions([]);
-      return;
-    }
-    setIsLoadingPositions(true);
-    userApi
-      .listPositions(formData.majorId)
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data : [];
-        setPositions(list);
-        const ids = new Set(list.map((p) => p.positionId ?? p.id));
-        setFormData((prev) => (prev.desiredPositionId && !ids.has(prev.desiredPositionId) ? { ...prev, desiredPositionId: "" } : prev));
-      })
-      .catch(() => setPositions([]))
-      .finally(() => setIsLoadingPositions(false));
-  }, [open, formData.majorId]);
+    if (!positionsQuery.data) return;
+    const ids = new Set(positionsQuery.data.map((p) => p.positionId ?? p.id));
+    setFormData((prev) => (prev.desiredPositionId && !ids.has(prev.desiredPositionId) ? { ...prev, desiredPositionId: "" } : prev));
+  }, [positionsQuery.data]);
 
   // Kỹ năng theo chuyên ngành.
-  useEffect(() => {
-    const major = majors.find((m) => m.majorId === formData.majorId);
-    if (!formData.majorId || !major) {
-      setAvailableSkills([]);
-      return;
-    }
-    skillApi
-      .list({ major: major.majorName })
-      .then((res) => setAvailableSkills(res?.data || []))
-      .catch(() => setAvailableSkills([]));
-  }, [formData.majorId, majors]);
+  const majorName = majors.find((m) => m.majorId === formData.majorId)?.majorName;
+  const skillsQuery = useQuery({ ...catalogQueries.skills({ major: majorName }), enabled: Boolean(formData.majorId && majorName) });
+  const availableSkills = useMemo(() => (formData.majorId && majorName ? (skillsQuery.data ?? []) : []), [formData.majorId, majorName, skillsQuery.data]);
+  const rolesInSkills = useMemo(() => new Set(availableSkills.map((s) => s.role).filter(Boolean)), [availableSkills]);
 
   // Vị trí → vai trò chính. Danh mục kỹ năng không có vai trò đó thì mở khóa toàn bộ.
   useEffect(() => {
@@ -128,7 +112,6 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
       setEnabledRoles(uniq([inferred]));
       setSkillFilter(inferred);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.desiredPositionId, positions, availableSkills, rolesInSkills]);
 
   // Bộ lọc đang trỏ vào vai trò vừa tắt thì quay về vai trò chính.
@@ -262,6 +245,9 @@ export const useCompleteProfile = ({ open, profileData, onComplete, onClose }) =
       const payload = { ...formData, skills: selectedSkills, desiredPositionId: formData.desiredPositionId || null, skillsCompleted: true };
       const res = await profileApi.updateMine(payload);
       notify.success("Thành công", "Cập nhật hồ sơ thành công.");
+      // Hồ sơ và việc cần làm ("hoàn thiện hồ sơ") đổi.
+      queryClient.invalidateQueries({ queryKey: profileKeys.all() });
+      queryClient.invalidateQueries({ queryKey: todoKeys.all() });
       onComplete?.(res?.data ?? payload);
       onClose?.();
     } catch (error) {

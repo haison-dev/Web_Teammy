@@ -27,7 +27,7 @@ export const getTaskCardInfo = (task, columnMeta = {}) => {
       dayjs(task.dueDate).isBefore(dayjs().startOf("day")) &&
       !column?.isDone &&
       !isDoneStatus(task.status),
-    commentsCount: Array.isArray(task.comments) ? task.comments.length : 0,
+    commentsCount: task.commentCount ?? (Array.isArray(task.comments) ? task.comments.length : 0),
   };
 };
 

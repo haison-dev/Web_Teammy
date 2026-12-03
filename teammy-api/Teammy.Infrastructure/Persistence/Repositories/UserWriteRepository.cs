@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
+using Teammy.Application.Users.Dtos;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -29,12 +30,16 @@ public sealed class UserWriteRepository : IUserWriteRepository
         Guid? majorId,
         double? gpa,
         Guid? desiredPositionId,
+        TemporaryCredentialWrite credential,
         CancellationToken ct)
     {
         var entity = new User
         {
             UserId = Guid.NewGuid(),
             Email = email,
+            PasswordHash = credential.PasswordHash,
+            MustChangePassword = true,
+            TempPasswordExpiresAt = credential.ExpiresAt,
             EmailVerified = true,
             DisplayName = displayName,
             AvatarUrl = null,
@@ -155,6 +160,33 @@ public sealed class UserWriteRepository : IUserWriteRepository
         entity.SkillsCompleted = skillsCompleted;
         entity.PortfolioUrl = NormalizePortfolio(portfolioUrl);
         entity.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task UpsertStaffProfileAsync(Guid userId, StaffProfileWrite data, CancellationToken ct)
+    {
+        var user = await _db.Users.Include(u => u.StaffProfile).FirstOrDefaultAsync(u => u.UserId == userId, ct)
+            ?? throw new NotFoundException("Không tìm thấy người dùng.");
+
+        user.DisplayName = data.DisplayName;
+        user.Phone = data.Phone;
+        user.MajorId = data.MajorId;
+        user.PortfolioUrl = NormalizePortfolio(data.PortfolioUrl);
+        user.UpdatedAt = DateTime.UtcNow;
+
+        var profile = user.StaffProfile;
+        if (profile is null)
+        {
+            profile = new StaffProfile { UserId = userId };
+            _db.StaffProfiles.Add(profile);
+        }
+        profile.AcademicTitle = data.AcademicTitle;
+        profile.Department = data.Department;
+        profile.ResearchAreas = data.ResearchAreasJson;
+        profile.Bio = data.Bio;
+        profile.OfficeHours = data.OfficeHours;
+        profile.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
     }

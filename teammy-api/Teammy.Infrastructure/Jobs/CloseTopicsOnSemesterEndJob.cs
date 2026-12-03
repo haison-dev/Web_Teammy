@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Teammy.Infrastructure.Persistence;
+using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Groups.Services;
 
 namespace Teammy.Infrastructure.Jobs;
 
@@ -32,9 +34,10 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
             {
                 var nowVn = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, VietnamTimeZone);
                 var today = DateOnly.FromDateTime(nowVn);
-                await CloseEndedSemesterTopicsAsync(today, stoppingToken);
+                await RunTransitionsAsync(today, stoppingToken);
 
-                var nextRunUtc = await GetNextRunUtcAsync(today, stoppingToken);
+                var nextRun = today.AddDays(1).ToDateTime(new TimeOnly(0, 5));
+                var nextRunUtc = TimeZoneInfo.ConvertTimeToUtc(nextRun, VietnamTimeZone);
                 var delay = nextRunUtc - DateTime.UtcNow;
                 if (delay < MinDelay)
                     delay = MinDelay;
@@ -55,10 +58,15 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
         }
     }
 
-    private async Task CloseEndedSemesterTopicsAsync(DateOnly today, CancellationToken ct)
+    private async Task RunTransitionsAsync(DateOnly today, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<AppDbContext>();
+        await services.GetRequiredService<IGroupService>().RunScheduledTransitionsAsync(today, ct);
+        await services.GetRequiredService<IRecruitmentPostRepository>().ExpireOpenPostsAsync(DateTime.UtcNow, ct);
+        await services.GetRequiredService<IInvitationRepository>().ExpirePendingAsync(DateTime.UtcNow, ct);
+        await CloseSelectionWindowsAsync(db, today, ct);
 
         var affected = await db.Topics
             .Where(t => t.Status == "open" && t.Semester.EndDate.HasValue && t.Semester.EndDate.Value < today)
@@ -68,23 +76,19 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
             _logger.LogInformation("Đã đóng {Count} đề tài của các học kỳ đã kết thúc.", affected);
     }
 
-    private async Task<DateTime> GetNextRunUtcAsync(DateOnly today, CancellationToken ct)
+    private static async Task CloseSelectionWindowsAsync(AppDbContext db, DateOnly today, CancellationToken ct)
     {
-        using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var nextEndDate = await db.Semesters.AsNoTracking()
-            .Where(s => s.EndDate.HasValue && s.EndDate.Value >= today)
-            .OrderBy(s => s.EndDate)
-            .Select(s => s.EndDate)
-            .FirstOrDefaultAsync(ct);
-
-        if (nextEndDate is null)
-            return DateTime.UtcNow.Add(FallbackDelay);
-
-        var runDate = nextEndDate.Value.AddDays(1);
-        var localRun = new DateTime(runDate.Year, runDate.Month, runDate.Day, 0, 5, 0, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(localRun, VietnamTimeZone);
+        var now = DateTime.UtcNow;
+        var endedTeamSelection = db.SemesterPolicies.Where(p => p.TeamSelfSelectEnd < today).Select(p => p.SemesterId);
+        var endedTopicSelection = db.SemesterPolicies.Where(p => p.TopicSelfSelectEnd < today).Select(p => p.SemesterId);
+        await db.RecruitmentPosts.Where(p => p.Status == "open" && endedTeamSelection.Contains(p.SemesterId))
+            .ExecuteUpdateAsync(update => update.SetProperty(p => p.Status, "closed").SetProperty(p => p.UpdatedAt, now), ct);
+        await db.Candidates.Where(c => c.Status == "pending" && (c.Post.Status != "open"
+                || endedTeamSelection.Contains(c.Post.SemesterId)))
+            .ExecuteUpdateAsync(update => update.SetProperty(c => c.Status, "expired").SetProperty(c => c.UpdatedAt, now), ct);
+        await db.Invitations.Where(i => i.Status == "pending" && (i.TopicId == null
+                ? endedTeamSelection.Contains(i.Group.SemesterId) : endedTopicSelection.Contains(i.Group.SemesterId)))
+            .ExecuteUpdateAsync(update => update.SetProperty(i => i.Status, "expired").SetProperty(i => i.RespondedAt, now), ct);
     }
 
     private static TimeZoneInfo ResolveVietnamTimeZone()

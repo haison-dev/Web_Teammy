@@ -1,8 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/authStore";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { chatApi } from "@/features/chat/api/chatApi";
-import { groupApi } from "@/features/groups/api/groupApi";
+import { chatKeys, chatQueries } from "@/features/chat/api/chatQueries";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import logger from "@/shared/utils/logger";
 
 export const CONVERSATION_FILTERS = ["all", "dm", "group"];
@@ -58,41 +61,29 @@ export const useMessagesPage = () => {
   const location = useLocation();
   const { userId: paramUserId } = useParams();
   const [selectedSession, setSelectedSession] = useState(null);
-  const [conversations, setConversations] = useState([]);
-  const [groupConversations, setGroupConversations] = useState([]);
+  const queryClient = useQueryClient();
   const [targetUserId, setTargetUserId] = useState(paramUserId || null);
   const [showChatView, setShowChatView] = useState(false);
   const [filter, setFilter] = useState("all");
+  // Lời mở đầu soạn sẵn khi mở từ nơi khác (vd. trang Mentor), chỉ điền một lần cho đúng người được nhắn.
+  const [draft, setDraft] = useState(() => (paramUserId && location.state?.draft ? { userId: paramUserId, text: location.state.draft } : null));
 
-  const fetchConversations = async () => {
-    try {
-      const res = await chatApi.listConversations();
-      setConversations(Array.isArray(res?.data) ? res.data : []);
-    } catch (error) {
-      logger.error("Không tải được danh sách hội thoại", error);
-    }
-  };
+  const conversationsQuery = useQuery(chatQueries.conversations());
+  useQueryError(conversationsQuery.error, (error) => logger.error("Không tải được danh sách hội thoại", error));
+  const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data]);
+  const fetchConversations = () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
 
+  // Hội thoại nhóm: từ bộ đệm "nhóm của tôi" (dùng chung với các trang nhóm).
+  const groupsQuery = useQuery({
+    ...groupQueries.mine(),
+    select: (list) =>
+      list.map((g) => ({ sessionId: g.id || g.groupId, groupId: g.id || g.groupId, groupName: g.name || "Group chat", type: "group" })),
+  });
+  const groupConversations = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+
+  // /messages/:userId: mở hội thoại có sẵn hoặc tạo mới (chờ danh sách tải xong để không tạo trùng).
   useEffect(() => {
-    fetchConversations();
-    groupApi
-      .listMine()
-      .then((res) =>
-        setGroupConversations(
-          (Array.isArray(res?.data) ? res.data : []).map((g) => ({
-            sessionId: g.id || g.groupId,
-            groupId: g.id || g.groupId,
-            groupName: g.name || "Group chat",
-            type: "group",
-          })),
-        ),
-      )
-      .catch(() => setGroupConversations([]));
-  }, []);
-
-  // /messages/:userId: mở hội thoại có sẵn hoặc tạo mới.
-  useEffect(() => {
-    if (!paramUserId) return;
+    if (!paramUserId || conversationsQuery.isLoading) return;
     const existing = conversations.find((conv) => conv.type === "dm" && conv.otherUserId === paramUserId);
     if (existing) {
       setSelectedSession(normalizeSession(existing));
@@ -104,13 +95,13 @@ export const useMessagesPage = () => {
       .openDirectConversation(paramUserId)
       .then((res) => {
         if (!res?.data) return;
-        setSelectedSession(normalizeSession(res.data));
+        setSelectedSession(normalizeSession({ otherUserId: paramUserId, ...res.data }));
         setShowChatView(true);
         fetchConversations();
       })
       .catch(() => setTargetUserId(paramUserId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramUserId, conversations]);
+  }, [paramUserId, conversations, conversationsQuery.isLoading]);
 
   // Hội thoại nhóm lấy từ danh sách nhóm (kể cả nhóm mentor hướng dẫn), nên bỏ bản nhóm trong API chat.
   const mergedConversations = useMemo(() => {
@@ -125,7 +116,9 @@ export const useMessagesPage = () => {
   const handleNewMessage = ({ sessionId, message }) => {
     if (!sessionId || !message) return;
     const patch = { lastMessage: message.content, lastMessageAt: message.createdAt || new Date().toISOString() };
-    setConversations((prev) => prev.map((c) => (String(c.sessionId || c.id || c.groupId) === String(sessionId) ? { ...c, ...patch } : c)));
+    queryClient.setQueryData(chatKeys.conversations(), (prev) =>
+      (prev || []).map((c) => (String(c.sessionId || c.id || c.groupId) === String(sessionId) ? { ...c, ...patch } : c)),
+    );
     setSelectedSession((prev) => (prev && String(prev.sessionId || prev.id || prev.groupId) === String(sessionId) ? { ...prev, ...patch } : prev));
   };
 
@@ -145,5 +138,8 @@ export const useMessagesPage = () => {
     showChatView,
     backToList: () => setShowChatView(false),
     handleNewMessage,
+    // Lời mở đầu cho hội thoại đang mở (nếu có); gọi consumeDraft sau khi đã điền vào ô nhập.
+    initialDraft: draft && selectedSession?.otherUserId === draft.userId ? draft.text : "",
+    consumeDraft: () => setDraft(null),
   };
 };

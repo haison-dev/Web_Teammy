@@ -1,7 +1,10 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { majorApi } from "@/features/catalog/api/majorApi";
+﻿import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { positionApi } from "@/features/catalog/api/positionApi";
-import { moveNewItemsFirst, toList } from "@/shared/utils/collection";
+import { catalogKeys, catalogQueries } from "@/features/catalog/api/catalogQueries";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useQueryError } from "@/shared/hooks/useQueryError";
+import { moveNewItemsFirst } from "@/shared/utils/collection";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
@@ -17,50 +20,38 @@ const getPositionId = (position) => String(position?.positionId ?? position?.id)
  * Hàng hiển thị: { key, positionId, positionName, majorId, majorName, raw }.
  */
 export const useManagePositions = () => {
-  const [positionList, setPositionList] = useState([]);
-  const [majorList, setMajorList] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [filters, setFilters] = useState({ search: "", majorId: "" });
+  const [search, setSearch] = useState("");
+  // null = chưa chọn: dùng chuyên ngành mặc định.
+  const [chosenMajorId, setChosenMajorId] = useState(null);
+  const [knownBeforeImport, setKnownBeforeImport] = useState(null);
+
+  const majorsState = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
+  const majorList = useMemo(() => putDefaultMajorFirst(majorsState.majors), [majorsState.majors]);
+  const defaultMajor = findDefaultMajor(majorsState.majors);
+  const majorId = chosenMajorId ?? defaultMajor?.majorId ?? defaultMajor?.id ?? "";
+  const filters = { search, majorId };
+
+  // Chờ có chuyên ngành mặc định rồi mới tải để không tải hai lần.
+  const queryParams = useMemo(() => (majorId ? { majorId } : {}), [majorId]);
+  const positionsQuery = useQuery({
+    ...catalogQueries.positions(queryParams),
+    enabled: !majorsState.isLoading,
+    placeholderData: keepPreviousData,
+  });
+  useQueryError(positionsQuery.error, () => notify.error("Không tải được danh sách vị trí"));
+  const loading = positionsQuery.isFetching;
+  const positionList = useMemo(() => {
+    const list = positionsQuery.data ?? [];
+    return knownBeforeImport ? moveNewItemsFirst(list, knownBeforeImport, getPositionId) : list;
+  }, [positionsQuery.data, knownBeforeImport]);
+  const setPositionList = (updater) => queryClient.setQueryData(catalogKeys.positions(queryParams), (prev = []) => updater(prev));
+  const refreshPositions = () => queryClient.invalidateQueries({ queryKey: catalogKeys.allPositions() });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState(null);
   const required = [{ required: true, message: "Bắt buộc" }];
   const form = useFormState({ initialValues: { name: "", majorId: undefined }, rules: { majorId: required, name: required } });
-
-  const fetchMajors = async () => {
-    try {
-      const list = toList((await majorApi.list()).data);
-      setMajorList(putDefaultMajorFirst(list));
-      return list;
-    } catch {
-      notify.error("Không thể tải chuyên ngành");
-    }
-    return [];
-  };
-
-  const fetchPositions = async (majorId) => {
-    setLoading(true);
-    try {
-      const res = await positionApi.list(majorId ? { majorId } : undefined);
-      setPositionList(toList(res.data));
-    } catch {
-      notify.error("Không tải được danh sách vị trí");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    (async () => {
-      const majors = await fetchMajors();
-      const defaultMajor = findDefaultMajor(majors);
-      const defaultMajorId = defaultMajor?.majorId ?? defaultMajor?.id ?? "";
-      setFilters((prev) => ({ ...prev, majorId: defaultMajorId }));
-      await fetchPositions(defaultMajorId);
-    })();
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const majorNameById = useMemo(() => {
     const map = new Map();
@@ -96,13 +87,8 @@ export const useManagePositions = () => {
     );
   }, [rows, filters.majorId, filters.search]);
 
-  const setSearch = (search) => setFilters((prev) => ({ ...prev, search }));
-
-  /** Đổi chuyên ngành lọc và tải lại danh sách theo chuyên ngành đó. */
-  const setMajorFilter = (majorId) => {
-    setFilters((prev) => ({ ...prev, majorId }));
-    fetchPositions(majorId);
-  };
+  /** Đổi chuyên ngành lọc; danh sách tự tải theo chuyên ngành đó. */
+  const setMajorFilter = (nextMajorId) => setChosenMajorId(nextMajorId ?? "");
 
   const openAddModal = () => {
     setEditingPosition(null);
@@ -170,7 +156,7 @@ export const useManagePositions = () => {
     try {
       await positionApi.remove(position.positionId);
       notify.success("Đã xóa thành công");
-      await fetchPositions(filters.majorId);
+      await refreshPositions();
     } catch {
       notify.error("Xóa thất bại");
     }
@@ -181,10 +167,8 @@ export const useManagePositions = () => {
     importFile: positionApi.importFile,
     failedMessage: "Nhập thất bại",
     onImported: async () => {
-      const knownIds = new Set(positionList.map(getPositionId));
-      await fetchPositions(filters.majorId);
-      // Đưa các dòng mới import lên đầu để dễ kiểm tra.
-      setPositionList((current) => moveNewItemsFirst(current, knownIds, getPositionId));
+      setKnownBeforeImport(new Set(positionList.map(getPositionId)));
+      await refreshPositions();
     },
   });
 

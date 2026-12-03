@@ -55,7 +55,8 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
             BoardId = boardId,
             ColumnName = name,
             Position = desired,
-            IsDone = false,
+            // Cột tên "Done", "Hoàn thành"... được coi là cột hoàn thành ngay, khỏi phải nhớ tích ô.
+            IsDone = LooksLikeDoneColumn(name),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -103,13 +104,45 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         }
 
         // Cập nhật thông tin cột
+        var doneChanged = col.IsDone != isDone;
         col.ColumnName = name;
         col.IsDone = isDone;
         col.DueDate = dueDate;
         col.UpdatedAt = DateTime.UtcNow;
         await SaveColumnChangesAsync(ct);
 
+        // Đổi cột thành (hoặc thôi là) cột hoàn thành: hạng mục backlog của các công việc trong cột đổi trạng thái theo.
+        if (doneChanged)
+            await SyncBacklogOfColumnAsync(columnId, isDone, ct);
+
         await tx.CommitAsync(ct);
+    }
+
+    private static readonly string[] DoneColumnNames = ["done", "completed", "complete", "hoàn thành", "đã xong", "xong", "đã hoàn thành"];
+
+    internal static bool LooksLikeDoneColumn(string? name)
+        => DoneColumnNames.Contains((name ?? "").Trim().ToLowerInvariant());
+
+    // Ghi lúc công việc vào cột hoàn thành (giữ mốc cũ nếu vẫn ở cột hoàn thành), xóa khi rời cột.
+    private static void ApplyTaskCompletion(TaskItem task, bool columnIsDone)
+    {
+        if (!columnIsDone) task.CompletedAt = null;
+        else task.CompletedAt ??= DateTime.UtcNow;
+    }
+
+    private async Task SyncBacklogOfColumnAsync(Guid columnId, bool columnIsDone, CancellationToken ct)
+    {
+        DateTime? completedAt = columnIsDone ? DateTime.UtcNow : null;
+        await db.Tasks
+            .Where(t => t.ColumnId == columnId && (columnIsDone ? t.CompletedAt == null : t.CompletedAt != null))
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.CompletedAt, completedAt), ct);
+
+        var backlogIds = db.Tasks.Where(t => t.ColumnId == columnId && t.BacklogItemId != null).Select(t => t.BacklogItemId);
+        var status = columnIsDone ? "completed" : "in_progress";
+        var now = DateTime.UtcNow;
+        await db.BacklogItems
+            .Where(b => backlogIds.Contains(b.BacklogItemId) && b.Status != "archived")
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.Status, status).SetProperty(b => b.UpdatedAt, now), ct);
     }
 
     /// <summary>
@@ -184,6 +217,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
             Status = string.IsNullOrWhiteSpace(status) ? null : status,
             DueDate = dueDate,
             SortOrder = tail + GAP,
+            CompletedAt = column.IsDone ? now : null,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -225,6 +259,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         t.Status = string.IsNullOrWhiteSpace(status) ? null : status;
         t.DueDate = dueDate;
         t.UpdatedAt = DateTime.UtcNow;
+        ApplyTaskCompletion(t, targetColumn.IsDone);
 
         var backlogPayloadProvided = backlogItemId.HasValue;
         if (backlogPayloadProvided)
@@ -298,6 +333,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         task.ColumnId = req.ColumnId;
         task.SortOrder = newSort;
         task.UpdatedAt = DateTime.UtcNow;
+        ApplyTaskCompletion(task, dstCol.IsDone);
 
         await UpdateLinkedBacklogAsync(task.BacklogItemId, dstCol.IsDone, ct);
 

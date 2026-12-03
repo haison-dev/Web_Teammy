@@ -1,6 +1,9 @@
 ﻿import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { feedbackApi } from "@/features/feedback/api/feedbackApi";
+import { feedbackKeys, feedbackQueries } from "@/features/feedback/api/feedbackQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
@@ -27,13 +30,11 @@ const SEARCH_FIELDS = ["summary", "details", "category", "blockers", "nextSteps"
  */
 export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }) => {
   const userInfo = useAuthStore((state) => state.userInfo);
-  const [feedbackList, setFeedbackList] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const pageSize = 10;
-  const [totalItems, setTotalItems] = useState(0);
   const [sendOpen, setSendOpen] = useState(false);
   const [editingFeedback, setEditingFeedback] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -50,30 +51,22 @@ export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }
     );
   }, [isMentor, groupDetail, userInfo]);
 
-  const fetchFeedback = async (pageParam = page, statusParam = statusFilter) => {
-    setLoading(true);
-    try {
-      const status = String(statusParam || "").toLowerCase().trim();
-      const payload = (
-        await feedbackApi.list(groupId, { page: pageParam, pageSize, status: FEEDBACK_STATUSES.includes(status) ? status : undefined })
-      ).data;
-      const list = Array.isArray(payload) ? payload : findFirstArray(payload) || [];
-      setFeedbackList(list);
-      const total = Number(payload?.totalItems || payload?.total || payload?.totalCount || payload?.page?.totalElements || payload?.meta?.total || 0);
-      setTotalItems(total || list.length);
-    } catch (error) {
-      logger.error("Failed to fetch feedback:", error);
-      setFeedbackList([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Trang phản hồi theo bộ lọc trạng thái (lưu đệm theo trang; đổi trang giữ trang cũ trong lúc tải).
+  const status = String(statusFilter || "").toLowerCase().trim();
+  const params = { page, pageSize, status: FEEDBACK_STATUSES.includes(status) ? status : undefined };
+  const feedbackQuery = useQuery({ ...feedbackQueries.list(groupId, params), placeholderData: keepPreviousData });
+  useQueryError(feedbackQuery.error, (error) => logger.error("Failed to fetch feedback:", error));
+  const payload = feedbackQuery.error ? null : feedbackQuery.data;
+  const feedbackList = useMemo(() => (Array.isArray(payload) ? payload : findFirstArray(payload) || []), [payload]);
+  const totalItems =
+    Number(payload?.totalItems || payload?.total || payload?.totalCount || payload?.page?.totalElements || payload?.meta?.total || 0) ||
+    feedbackList.length;
+  const loading = feedbackQuery.isFetching;
+  // Sau khi gửi/sửa/xóa/đổi trạng thái: làm mới mọi trang phản hồi của nhóm (và bộ đếm ở dashboard mentor).
+  const fetchFeedback = () => queryClient.invalidateQueries({ queryKey: feedbackKeys.all(groupId) });
 
   useEffect(() => {
-    if (!groupId) return;
-    fetchFeedback(1, statusFilter);
     setPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, statusFilter]);
 
   const notifyFailure = (error, fallback) => {
@@ -176,10 +169,7 @@ export const useFeedbackTab = ({ groupId, isMentor = false, groupDetail = null }
     totalItems,
     page,
     pageSize,
-    setPage: (next) => {
-      setPage(next);
-      fetchFeedback(next);
-    },
+    setPage,
     searchQuery,
     setSearchQuery,
     statusFilter,

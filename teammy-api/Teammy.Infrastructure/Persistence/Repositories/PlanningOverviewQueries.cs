@@ -39,7 +39,7 @@ public sealed class PlanningOverviewQueries(AppDbContext db) : IPlanningOverview
                 db.GroupMembers.Count(m => m.GroupId == g.GroupId
                     && (m.Status == "leader" || m.Status == "member" || m.Status == "pending")),
                 g.TopicId,
-                g.MentorId,
+                g.Mentors.Where(m => m.IsPrimary).Select(m => (Guid?)m.UserId).FirstOrDefault(),
                 g.Status))
             .ToListAsync(ct);
 }

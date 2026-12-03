@@ -1,5 +1,9 @@
 ﻿using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
+using Teammy.Application.Groups.Services;
+using Teammy.Application.Authorization.Services;
+using Teammy.Application.Moderation;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Todos.Dtos;
 
 namespace Teammy.Application.Todos.Services;
@@ -11,15 +15,22 @@ namespace Teammy.Application.Todos.Services;
 public sealed class TodoService(
     IGroupReadOnlyQueries groupQueries,
     IInvitationReadOnlyQueries invitationQueries,
-    IKanbanReadOnlyQueries kanbanQueries) : ITodoService
+    IKanbanReadOnlyQueries kanbanQueries,
+    IGroupMonitoringService monitoring,
+    IForumModerationRepository moderation,
+    ISemesterReadOnlyQueries semesters,
+    IPermissionService permissions) : ITodoService
 {
     // Task đến hạn trong khoảng này (hoặc đã quá hạn) mới đưa lên trang chủ.
     private static readonly TimeSpan TaskDueWindow = TimeSpan.FromDays(7);
 
     private static readonly string[] ActiveMemberRoles = ["leader", "member"];
 
-    public async Task<IReadOnlyList<TodoItemDto>> ListMyTodosAsync(Guid currentUserId, bool isStudent, CancellationToken ct)
+    public async Task<IReadOnlyList<TodoItemDto>> ListMyTodosAsync(Guid currentUserId, string role, CancellationToken ct)
     {
+        if (role is RoleNames.Moderator or RoleNames.Admin)
+            return await ListStaffTodosAsync(currentUserId, ct);
+
         var items = new List<TodoItemDto>();
         var semesterId = await groupQueries.GetActiveSemesterIdAsync(ct);
 
@@ -32,7 +43,7 @@ public sealed class TodoService(
             .ToList();
 
         var hasPendingMemberInvite = items.Any(i => i.Kind == "invitation");
-        if (isStudent && semesterId.HasValue && memberGroups.Count == 0 && !hasPendingMemberInvite)
+        if (role == RoleNames.Student && semesterId.HasValue && memberGroups.Count == 0 && !hasPendingMemberInvite)
         {
             items.Add(new TodoItemDto("no_group", "high", "Bạn chưa có nhóm",
                 "Tạo nhóm mới hoặc ứng tuyển vào nhóm đang tuyển trên diễn đàn.", null, null, null, null, null));
@@ -56,6 +67,41 @@ public sealed class TodoService(
             .OrderBy(i => PriorityRank(i.Priority))
             .ThenBy(i => i.DueAt ?? DateTime.MaxValue)
             .ToList();
+    }
+
+    private async Task<IReadOnlyList<TodoItemDto>> ListStaffTodosAsync(Guid userId, CancellationToken ct)
+    {
+        var items = new List<TodoItemDto>();
+        if (await permissions.HasAsync(userId, Permissions.Reports.Moderate, ct))
+        {
+            var count = await moderation.CountPendingAsync(ct);
+            if (count > 0)
+                items.Add(new TodoItemDto("report_pending", "high", $"{count} báo cáo chờ xử lý", null,
+                    null, null, null, null, count));
+        }
+
+        if (!await permissions.HasAsync(userId, Permissions.Groups.Monitor, ct)
+            || await semesters.GetActiveAsync(ct) is not { } semester)
+            return items;
+
+        var overview = await monitoring.GetOverviewAsync(semester.SemesterId, ct);
+        foreach (var group in overview.Groups.Where(g => g.AwaitingActivation || g.UnderstaffedWithTopic))
+            items.Add(new TodoItemDto("group_stalled", "high", $"Cần điều phối nhóm {group.Name}",
+                $"{group.CurrentMembers}/{group.MaxMembers} thành viên", group.GroupId, group.Name, null, null, null));
+
+        if (semester.Policy is { } policy && DateOnly.FromDateTime(DateTime.UtcNow) >= policy.TeamSelfSelectEnd.AddDays(-7))
+        {
+            var students = await monitoring.ListUnassignedStudentsAsync(semester.SemesterId, 1, ct);
+            if (students.Total > 0)
+                items.Add(new TodoItemDto("students_unassigned", "high", $"{students.Total} sinh viên chưa có nhóm",
+                    "Xem danh sách sinh viên trong kỳ hiện tại.", null, null, null, null, students.Total));
+        }
+
+        var mentorsAtCapacity = overview.MentorsAtCapacity.Count;
+        if (mentorsAtCapacity > 0)
+            items.Add(new TodoItemDto("mentors_at_capacity", "normal", $"{mentorsAtCapacity} mentor đã đủ suất",
+                "Xem tải hướng dẫn trong kỳ hiện tại.", null, null, null, null, mentorsAtCapacity));
+        return items;
     }
 
     private async Task AddInvitationsAsync(List<TodoItemDto> items, Guid userId, Guid? semesterId, CancellationToken ct)

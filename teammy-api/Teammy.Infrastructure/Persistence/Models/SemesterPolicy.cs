@@ -20,5 +20,7 @@ public partial class SemesterPolicy
 
     public int DesiredGroupSizeMax { get; set; }
 
+    public int MaxGroupsPerMentor { get; set; } = 3;
+
     public virtual Semester Semester { get; set; } = null!;
 }

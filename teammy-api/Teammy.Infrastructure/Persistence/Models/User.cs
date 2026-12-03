@@ -7,6 +7,10 @@ public partial class User
     public string Email { get; set; } = null!;
 
     public string? PasswordHash { get; set; }
+    public Guid SecurityStamp { get; set; }
+    public bool MustChangePassword { get; set; }
+    public DateTime? TempPasswordExpiresAt { get; set; }
+    public DateTime? PasswordChangedAt { get; set; }
 
     public bool EmailVerified { get; set; }
 
@@ -52,7 +56,7 @@ public partial class User
 
     public virtual ICollection<GroupMember> GroupMembers { get; set; } = new List<GroupMember>();
 
-    public virtual ICollection<Group> Groups { get; set; } = new List<Group>();
+
 
     public virtual ICollection<Invitation> InvitationInvitedByNavigations { get; set; } = new List<Invitation>();
 

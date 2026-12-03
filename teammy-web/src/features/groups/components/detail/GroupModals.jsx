@@ -103,12 +103,15 @@ export function EditGroupModal({ edit }) {
         <Field label="Mô tả">
           <textarea rows={4} className="field-input" value={edit.editForm.description} onChange={(e) => edit.handleEditChange("description", e.target.value)} />
         </Field>
-        <Field label="Số thành viên tối đa" hint="Không nhỏ hơn số thành viên hiện tại, nằm trong khoảng học kỳ cho phép.">
+        <Field label="Số thành viên tối đa" hint={edit.canChangeMaxMembers
+          ? "Số tối đa phải đủ cho các thành viên hiện tại và nằm trong khoảng học kỳ cho phép."
+          : "Chỉ đổi được sĩ số tối đa khi nhóm đang tuyển thành viên."}>
           <input
             type="number"
             min={1}
             className="field-input w-32"
             value={edit.editForm.maxMembers}
+            disabled={!edit.canChangeMaxMembers}
             onChange={(e) => edit.handleEditChange("maxMembers", e.target.value)}
           />
         </Field>

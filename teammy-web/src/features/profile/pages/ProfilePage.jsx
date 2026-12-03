@@ -1,17 +1,22 @@
-﻿import Avatar from "@/shared/components/Avatar";
+﻿import Guide from "@/shared/components/ui/Guide";
+import { GUIDES } from "@/shared/constants/guides";
+import Avatar from "@/shared/components/Avatar";
 import { Link } from "react-router-dom";
-import { Briefcase, ExternalLink, GraduationCap, Hash, Mail, MessageSquare, Phone, Users } from "lucide-react";
+import { Briefcase, Building2, Clock, ExternalLink, GraduationCap, Hash, Mail, MessageSquare, Phone, Users } from "lucide-react";
 import LoadingState from "@/shared/components/LoadingState";
 import { useProfilePage, useProfileGroups, useProfilePosts } from "@/features/profile/hooks/useProfilePage";
 import { useProfileSettings } from "@/features/profile/hooks/useProfileSettings";
+import { useLogoutAll } from "@/features/auth/hooks/useLogoutAll";
 import ProfileSettingsForm from "@/features/profile/components/ProfileSettingsForm";
+import StaffProfileForm from "@/features/profile/components/StaffProfileForm";
+import { useStaffProfileSettings } from "@/features/profile/hooks/useStaffProfileSettings";
+import { ROLE_LABELS, formatStaffName } from "@/features/profile/utils/staffProfile";
 
 // Trang hồ sơ: đầu trang (avatar, tên, thông tin liên hệ), bốn tab Tổng quan / Nhóm / Bài viết / Cài đặt.
-// Tab Cài đặt chỉ có ở hồ sơ của mình. Logic: useProfilePage, useProfileGroups, useProfilePosts, useProfileSettings.
+// Tab Cài đặt chỉ có ở hồ sơ của mình. Giảng viên / cán bộ có bố cục riêng (StaffOverview, StaffProfileForm). Logic: useProfilePage, useProfileGroups, useProfilePosts, useProfileSettings.
 
 const TAB_LABELS = { overview: "Tổng quan", groups: "Nhóm", posts: "Bài viết", settings: "Cài đặt" };
 
-const ROLE_LABELS = { student: "Sinh viên", mentor: "Mentor", moderator: "Điều phối viên", admin: "Quản trị viên" };
 
 const GROUP_STATUS = {
   recruiting: "Đang tuyển",
@@ -83,6 +88,45 @@ function Overview({ profile }) {
   );
 }
 
+// Tổng quan của giảng viên / cán bộ: thông tin công tác, lĩnh vực chuyên môn, giới thiệu.
+function StaffOverview({ profile }) {
+  const { staff } = profile;
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <section className="card-raised p-6">
+        <h2 className="font-display text-lg font-bold text-ink">Thông tin công tác</h2>
+        <dl className="mt-2 divide-y divide-line">
+          <InfoRow icon={<Building2 size={16} />} label="Khoa / bộ môn">{staff.department}</InfoRow>
+          <InfoRow icon={<GraduationCap size={16} />} label="Chuyên ngành phụ trách">{profile.major}</InfoRow>
+          <InfoRow icon={<Clock size={16} />} label="Lịch tiếp sinh viên">{staff.officeHours}</InfoRow>
+          <InfoRow icon={<Mail size={16} />} label="Email">{profile.email}</InfoRow>
+          <InfoRow icon={<Phone size={16} />} label="Điện thoại">{profile.phone}</InfoRow>
+          <InfoRow icon={<ExternalLink size={16} />} label="Trang cá nhân">
+            {profile.portfolioUrl && (
+              <a href={profile.portfolioUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline dark:text-brand-300">
+                {profile.portfolioUrl}
+              </a>
+            )}
+          </InfoRow>
+        </dl>
+      </section>
+
+      <div className="space-y-6">
+        <section className="card-raised p-6">
+          <h2 className="font-display text-lg font-bold text-ink">Lĩnh vực chuyên môn</h2>
+          <div className="mt-4">
+            {staff.researchAreas.length ? <SkillTags skills={staff.researchAreas} /> : <p className="text-sm text-ink-faint">Chưa cập nhật.</p>}
+          </div>
+        </section>
+        <section className="card-raised p-6">
+          <h2 className="font-display text-lg font-bold text-ink">Giới thiệu</h2>
+          <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-ink-soft">{staff.bio || "Chưa có giới thiệu."}</p>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 function GroupsTab({ groups, isOwnProfile }) {
   if (!isOwnProfile) return <Empty>Danh sách nhóm chỉ hiển thị trên hồ sơ của chính bạn.</Empty>;
   if (groups.loading) return <LoadingState message="Đang tải nhóm..." />;
@@ -137,14 +181,21 @@ function PostsTab({ posts }) {
 
 export default function ProfilePage() {
   const page = useProfilePage();
+  const security = useLogoutAll();
   const groups = useProfileGroups(page.isOwnProfile ? page.profile.userId : null);
   const posts = useProfilePosts(page.profile.userId);
   const settings = useProfileSettings({ profile: page.profile, onUpdate: page.applyUpdate });
+  const staffSettings = useStaffProfileSettings({ profile: page.profile, onUpdate: page.applyUpdate, enabled: page.isOwnProfile && page.profile.isStaff });
   if (page.loading) return <LoadingState message="Đang tải hồ sơ..." />;
 
   const { profile, isOwnProfile, activeTab } = page;
-  const tabs = isOwnProfile ? ["overview", "groups", "posts", "settings"] : ["overview", "posts"];
-  const roleKey = String(profile.role || "").toLowerCase().replace(/^role[_-]?/, "");
+  const { isStaff, staff } = profile;
+  // Giảng viên / cán bộ không có nhóm sinh viên và bài giới thiệu bản thân.
+  const tabs = isStaff ? (isOwnProfile ? ["overview", "settings"] : ["overview"]) : isOwnProfile ? ["overview", "groups", "posts", "settings"] : ["overview", "posts"];
+  const displayName = isStaff ? formatStaffName(profile.name, staff.academicTitle) : profile.name;
+  const subtitle = isStaff
+    ? [ROLE_LABELS[profile.role], staff.department || profile.major].filter(Boolean).join(" · ")
+    : [ROLE_LABELS[profile.role] || profile.role, profile.major].filter(Boolean).join(" · ");
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -152,17 +203,15 @@ export default function ProfilePage() {
       <header className="card-raised flex flex-wrap items-center gap-6 p-6 sm:p-8">
         <Avatar name={profile.name} url={profile.photoURL} size="xl" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-bold text-ink">{profile.name}</h1>
-          <p className="mt-1 text-sm text-ink-faint dark:text-ink-faint">
-            {ROLE_LABELS[roleKey] || profile.role}
-            {profile.major && ` · ${profile.major}`}
-          </p>
-          {profile.desiredPositionName && (
+          <h1 className="font-display text-2xl font-bold text-ink">{displayName}</h1>
+          <p className="mt-1 text-sm text-ink-faint dark:text-ink-faint">{subtitle}</p>
+          {!isStaff && profile.desiredPositionName && (
             <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs text-ink-soft dark:text-ink-faint">
               <Briefcase size={12} /> {profile.desiredPositionName}
             </span>
           )}
         </div>
+        {isOwnProfile && <Guide content={GUIDES.profile} />}
         {!isOwnProfile && (
           <button type="button" onClick={page.messageUser} className="btn-primary px-4 py-2 text-sm">
             <MessageSquare size={16} /> Nhắn tin
@@ -171,7 +220,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Nhắc hoàn thiện hồ sơ */}
-      {isOwnProfile && !profile.skillsCompleted && (
+      {isOwnProfile && !isStaff && !profile.skillsCompleted && (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Hồ sơ chưa hoàn thiện. Hãy chọn vị trí mong muốn và ít nhất 3 kỹ năng ở tab{" "}
           <button type="button" className="font-semibold underline" onClick={() => page.setActiveTab("settings")}>
@@ -201,10 +250,17 @@ export default function ProfilePage() {
       </nav>
 
       <div className="mt-6">
-        {activeTab === "overview" && <Overview profile={profile} />}
+        {activeTab === "overview" && (isStaff ? <StaffOverview profile={profile} /> : <Overview profile={profile} />)}
         {activeTab === "groups" && isOwnProfile && <GroupsTab groups={groups} isOwnProfile={isOwnProfile} />}
         {activeTab === "posts" && <PostsTab posts={posts} />}
-        {activeTab === "settings" && isOwnProfile && <ProfileSettingsForm settings={settings} />}
+        {activeTab === "settings" && isOwnProfile && (
+          <>
+            {isStaff ? <StaffProfileForm settings={staffSettings} /> : <ProfileSettingsForm settings={settings} />}
+            <button type="button" className="btn-outline mt-4" onClick={security.logoutAll} disabled={security.pending}>
+              Đăng xuất mọi thiết bị
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

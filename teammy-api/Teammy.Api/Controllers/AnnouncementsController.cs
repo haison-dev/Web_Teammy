@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Announcements.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Announcements.Services;
 
 namespace Teammy.Api.Controllers;
@@ -22,17 +24,17 @@ public sealed class AnnouncementsController(
         => Success(await service.GetAsync(id, CurrentUserId, ct));
 
     [HttpPost]
-    [Authorize(Roles = "mentor,moderator,admin")]
+    [HasPermission(Permissions.Announcements.Global, Permissions.Announcements.AnyScope, Permissions.Announcements.OwnGroups)]
     public async Task<ActionResult<ResponseData<AnnouncementDto>>> Create([FromBody] CreateAnnouncementRequest request, CancellationToken ct)
         => Success(await service.CreateAsync(CurrentUserId, request, ct));
 
     [HttpGet("recipients-preview")]
-    [Authorize(Roles = "mentor,moderator,admin")]
+    [HasPermission(Permissions.Announcements.Global, Permissions.Announcements.AnyScope, Permissions.Announcements.OwnGroups)]
     public async Task<ActionResult<ResponseData<AnnouncementRecipientPreviewDto>>> PreviewRecipients([FromQuery] AnnouncementRecipientPreviewRequest request, CancellationToken ct)
         => Success(await service.PreviewRecipientsAsync(CurrentUserId, request, ct));
 
     [HttpGet("planning-overview")]
-    [Authorize(Roles = "moderator,admin")]
+    [HasPermission(Permissions.Announcements.AnyScope)]
     public async Task<ActionResult<ResponseData<AnnouncementPlanningOverviewDto>>> GetPlanningOverview([FromQuery] Guid majorId, [FromQuery] Guid? semesterId, CancellationToken ct)
         => Success(await overviewService.GetOverviewAsync(new AnnouncementPlanningOverviewRequest(majorId, semesterId), ct));
 }

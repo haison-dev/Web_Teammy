@@ -8,5 +8,6 @@ public sealed record SemesterPolicyUpsertRequest(
     DateOnly TopicSelfSelectEnd,
     DateOnly TopicSuggestStart,
     int DesiredGroupSizeMin,
-    int DesiredGroupSizeMax
+    int DesiredGroupSizeMax,
+    int? MaxGroupsPerMentor = null
 );

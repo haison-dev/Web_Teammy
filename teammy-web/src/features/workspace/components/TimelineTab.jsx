@@ -1,14 +1,14 @@
 ﻿import { CalendarRange, ChevronLeft, ChevronRight, Flag, Search } from "lucide-react";
 import Modal from "@/shared/components/Modal";
 import { useTimeline } from "@/features/workspace/hooks/useTimeline";
-import { getMilestoneOverdueInfo, getMilestoneProgress } from "@/features/workspace/hooks/useMilestones";
+import { getMilestoneDisplayStatus, getMilestoneOverdueInfo, getMilestoneProgress } from "@/features/workspace/hooks/useMilestones";
 import { EmptyState } from "@/features/workspace/components/WorkspaceBits";
 import { formatDate } from "@/features/workspace/utils/workspaceUi";
 
-// Dòng thời gian cácột mốc (như Jira Timeline): trục dọc, mỗi cột mốcó tiến độ và danh sách công việc. Logic: useTimeline.
+// Dòng thời gian các cột mốc (như Jira Timeline): trục dọc, mỗi cột mốc có tiến độ và danh sách công việc. Logic: useTimeline.
 
 const STATUS = {
-  done: { label: "Hoàn thành", dot: "bg-emerald-600", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
+  completed: { label: "Hoàn thành", dot: "bg-emerald-600", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
   in_progress: { label: "Đang thực hiện", dot: "bg-brand-500", chip: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" },
   planned: { label: "Dự kiến", dot: "bg-ink-faint", chip: "bg-sunken text-ink-soft" },
 };
@@ -44,13 +44,13 @@ export default function TimelineTab({ page }) {
         <p className="px-6 py-14 text-center text-sm text-rose-600">{t.error}</p>
       ) : t.milestones.length === 0 ? (
         <EmptyState icon={<Flag size={22} />} title="Chưa có cột mốc">
-          Cột mốcủa nhóm trong khoảng thời gian này sẽ hiện ở đây.
+          Cột mốc của nhóm trong khoảng thời gian này sẽ hiện ở đây.
         </EmptyState>
       ) : (
         <ol className="relative px-6 py-6">
           <span className="absolute bottom-6 left-[2.15rem] top-6 w-0.5 bg-sunken" aria-hidden="true" />
           {t.milestones.map((m) => {
-            const status = STATUS[String(m.status || "planned").toLowerCase()] || STATUS.planned;
+            const status = STATUS[getMilestoneDisplayStatus(m)] || STATUS.planned;
             const progress = getMilestoneProgress(m);
             const overdue = getMilestoneOverdueInfo(m);
             return (

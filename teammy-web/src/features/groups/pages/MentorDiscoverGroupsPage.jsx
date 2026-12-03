@@ -1,4 +1,5 @@
-﻿import { BookOpen, Compass, GraduationCap, Send, UsersRound } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { BookOpen, Compass, GraduationCap, Send, UsersRound } from "lucide-react";
 import { useMentorDiscoverGroups } from "@/features/groups/hooks/useMentorGroups";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
@@ -126,7 +127,7 @@ export default function MentorDiscoverGroupsPage() {
   const p = useMentorDiscoverGroups();
 
   return (
-    <AdminPage tone="blue" icon={<Compass size={22} />} title="Khám phá nhóm" description="Các nhóm đang tìm mentor hướng dẫn.">
+    <AdminPage guide={GUIDES.mentorDiscover} tone="blue" icon={<Compass size={22} />} title="Khám phá nhóm" description="Các nhóm đang tìm mentor hướng dẫn.">
       <Toolbar>
         <SearchInput value={p.searchText} onChange={p.setSearchText} placeholder="Tìm theo tên nhóm, đề tài, chuyên ngành..." />
       </Toolbar>

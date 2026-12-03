@@ -1,16 +1,17 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { majorApi } from "@/features/catalog/api/majorApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { topicApi } from "@/features/topics/api/topicApi";
-import { toList } from "@/shared/utils/collection";
+import { topicKeys, topicQueries } from "@/features/topics/api/topicQueries";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
+import { isValidEmail } from "@/shared/utils/emailValidation";
 
 export const TOPIC_STATUSES = ["open", "closed"];
 export const REGISTRATION_FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const normalizeTitle = (value = "") => value.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -29,13 +30,23 @@ const EMPTY = { title: "", description: "", majorId: undefined, semesterId: unde
  * registrationFile: File mới chọn, hoặc { name, url } của tệp đã có (khi sửa). Thêm mới bắt buộc có tệp
  * và chỉ được tạo trong học kỳ đang hoạt động. Tên đề tài không được trùng trong cùng học kỳ.
  */
+const ALL_TOPICS_PARAMS = { pageSize: 1000 };
+
 export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
   const isEdit = Boolean(topic);
+  const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
-  const [majors, setMajors] = useState([]);
-  const [semesters, setSemesters] = useState([]);
-  const [existingTopics, setExistingTopics] = useState([]);
-  const [topicDetail, setTopicDetail] = useState(null);
+
+  // Chuyên ngành, học kỳ và danh sách đề tài (để kiểm tra trùng tên): tải khi mở form, lưu đệm.
+  const loadFailed = () => notify.error("Tải dữ liệu thất bại");
+  const { majors } = useMajors({ enabled: open, onError: loadFailed });
+  const { semesters } = useSemesters({ enabled: open, onError: loadFailed });
+  const existingQuery = useQuery({ ...topicQueries.list(ALL_TOPICS_PARAMS), enabled: open });
+  useQueryError(existingQuery.error, loadFailed);
+  const existingTopics = existingQuery.data ?? [];
+  // Khi sửa: lấy chi tiết đề tài (lỗi thì dùng dữ liệu có sẵn).
+  const detailQuery = useQuery({ ...topicQueries.detail(topic?.topicId), enabled: open && Boolean(topic?.topicId) });
+  const topicDetail = detailQuery.data ?? null;
   const currentTopicId = topicDetail?.topicId || topic?.topicId;
 
   const findDuplicate = (title, semesterId) => {
@@ -64,7 +75,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         { required: true, message: "Vui lòng nhập email mentor" },
         {
           validator: (value) =>
-            parseMentorEmails(value).some((email) => !EMAIL_PATTERN.test(email))
+            parseMentorEmails(value).some((email) => !isValidEmail(email))
               ? "Vui lòng nhập email mentor hợp lệ."
               : undefined,
         },
@@ -75,40 +86,12 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
 
   const activeSemester = useMemo(() => semesters.find((s) => s.isActive), [semesters]);
 
-  // Tải chuyên ngành, học kỳ và danh sách đề tài (để kiểm tra trùng tên) mỗi khi mở.
+  // Thêm mới: chọn sẵn học kỳ đang hoạt động.
   useEffect(() => {
-    if (!open) return;
-    (async () => {
-      try {
-        const [majorsRes, semestersRes, topicsRes] = await Promise.all([
-          majorApi.list(),
-          semesterApi.list(),
-          topicApi.list({ pageSize: 1000 }),
-        ]);
-        const semestersData = semestersRes?.data || [];
-        setMajors(majorsRes?.data || []);
-        setSemesters(semestersData);
-        setExistingTopics(toList(topicsRes?.data));
-        const active = semestersData.find((s) => s.isActive);
-        if (!isEdit && !form.getFieldValue("semesterId") && active?.semesterId) {
-          form.setFieldsValue({ semesterId: active.semesterId });
-        }
-      } catch {
-        notify.error("Tải dữ liệu thất bại");
-      }
-    })();
-    // Chỉ tải khi mở.
+    if (!open || isEdit || !activeSemester?.semesterId || form.getFieldValue("semesterId")) return;
+    form.setFieldsValue({ semesterId: activeSemester.semesterId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  // Khi sửa: lấy chi tiết đề tài rồi điền vào form.
-  useEffect(() => {
-    if (!open || !topic?.topicId) return;
-    topicApi
-      .getById(topic.topicId)
-      .then((res) => setTopicDetail(res.data))
-      .catch(() => setTopicDetail(topic));
-  }, [open, topic]);
+  }, [open, isEdit, activeSemester]);
 
   useEffect(() => {
     const data = topicDetail || topic;
@@ -168,6 +151,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         notify.success("Tạo chủ đề thành công");
         resetForCreate();
       }
+      queryClient.invalidateQueries({ queryKey: topicKeys.all() });
       onSuccess?.();
       onClose?.();
     } catch (error) {

@@ -1,10 +1,11 @@
-﻿using Teammy.Application.Common.Exceptions;
+﻿using Teammy.Application.Auth.Services;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Users.Import.Dtos;
 
 namespace Teammy.Application.Users.Services;
 
-public sealed class UserImportService(IUserSpreadsheetImporter importer) : IUserImportService
+public sealed class UserImportService(IUserSpreadsheetImporter importer, IUnitOfWork unitOfWork, IAccountAuditService audit) : IUserImportService
 {
     private static readonly string[] AllowedContentTypes =
     [
@@ -16,12 +17,17 @@ public sealed class UserImportService(IUserSpreadsheetImporter importer) : IUser
     public Task<byte[]> BuildTemplateAsync(CancellationToken ct)
         => importer.BuildTemplateAsync(ct);
 
-    public Task<ImportUsersResult> ImportAsync(Stream content, string? contentType, Guid performedByUserId, CancellationToken ct)
+    public async Task<ImportUsersOperation> ImportAsync(Stream content, string? contentType, Guid performedByUserId, CancellationToken ct)
     {
         if (contentType is null || !AllowedContentTypes.Contains(contentType))
             throw new BadRequestException("Loại tệp không hợp lệ. Vui lòng tải lên tệp Excel.");
 
-        return importer.ImportAsync(content, performedByUserId, ct);
+        var operation = await unitOfWork.ExecuteAsync(() => importer.ImportAsync(content, performedByUserId, ct), ct);
+        if (operation.Result.CreatedCount > 0)
+            await audit.RecordAsync(performedByUserId, "STAFF_ACCOUNTS_IMPORTED",
+                $"Đã cấp mật khẩu tạm cho {operation.Result.CreatedCount} tài khoản.", ct);
+
+        return operation;
     }
 
     public Task<UserImportValidationResult> ValidateRowsAsync(IReadOnlyList<UserImportPayloadRow>? rows, CancellationToken ct)

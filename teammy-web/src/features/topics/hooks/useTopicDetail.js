@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from "react";
-import { topicApi } from "@/features/topics/api/topicApi";
+﻿import { useQuery } from "@tanstack/react-query";
+import { topicQueries } from "@/features/topics/api/topicQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { formatSeason } from "@/features/topics/utils/topicUtils";
 
@@ -8,30 +9,12 @@ import { formatSeason } from "@/features/topics/utils/topicUtils";
  * summary: { title, mentor, major, createdAt, description, source, semesterLabel, groupLabel, isOpen }.
  */
 export const useTopicDetail = ({ open, topicId, topicDetails }) => {
-  const [detailData, setDetailData] = useState(topicDetails);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open || !topicId) {
-      setDetailData(topicDetails);
-      return undefined;
-    }
-    let mounted = true;
-    setLoading(true);
-    topicApi
-      .getById(topicId)
-      .then((res) => mounted && setDetailData(res.data))
-      .catch(() => {
-        notify.error("Không thể tải chi tiết chủ đề");
-        if (mounted) setDetailData(topicDetails);
-      })
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-    // Tải lại khi mở hoặc đổi đề tài.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, topicId, topicDetails]);
+  const enabled = Boolean(open && topicId);
+  const query = useQuery({ ...topicQueries.detail(topicId), enabled });
+  useQueryError(query.error, () => notify.error("Không thể tải chi tiết chủ đề"));
+  // Chưa tải xong hoặc lỗi thì dùng dữ liệu đang có.
+  const detailData = (enabled && query.data) || topicDetails;
+  const loading = enabled && query.isLoading;
 
   const d = detailData;
   const summary = d

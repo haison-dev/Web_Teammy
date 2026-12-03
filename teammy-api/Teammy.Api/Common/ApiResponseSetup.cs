@@ -11,6 +11,7 @@ public static class ApiResponseSetup
 {
     public static IServiceCollection AddApiResponses(this IServiceCollection services)
     {
+        services.AddSingleton<RuntimeApiErrors>();
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails();
 

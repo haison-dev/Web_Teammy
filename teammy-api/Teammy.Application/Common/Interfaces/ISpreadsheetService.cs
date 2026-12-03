@@ -6,6 +6,8 @@ public interface ISpreadsheetService
     /// <summary>Tạo tệp mẫu gồm dòng tiêu đề và một dòng ví dụ.</summary>
     byte[] CreateTemplate(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<string> example);
 
+    byte[] CreateSheet(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows);
+
     /// <summary>
     /// Đọc trang tính đầu tiên. Báo lỗi cho người dùng khi tệp không phải bảng tính hoặc dòng tiêu đề
     /// thiếu một cột trong <paramref name="requiredColumns"/>.

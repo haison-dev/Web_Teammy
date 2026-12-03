@@ -1,8 +1,10 @@
-﻿import { useState } from "react";
+﻿import { createContext, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, closestCorners, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Maximize2, MessageSquare, Minimize2, Pencil, Plus, ScanLine, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { useBoardCanvas } from "@/features/workspace/hooks/useBoardCanvas";
 import { getTaskCardInfo, useKanbanColumns, useQuickTaskForm } from "@/features/workspace/hooks/useKanbanColumns";
 import { AvatarStack, DueChip, EmptyState, PriorityBadge } from "@/features/workspace/components/WorkspaceBits";
 import { columnTone, priorityStyle, taskKey } from "@/features/workspace/utils/workspaceUi";
@@ -11,10 +13,45 @@ import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/c
 
 // Bảng kanban kiểu Jira: cột xám có viền màu, thẻ công việc kéo thả được, tạo nhanh ở cuối mỗi cột.
 // Logic: useKanbanBoard (kéo thả, CRUD), useKanbanColumns (cột), useColumnForm (thêm cột).
+// Bảng là một canvas: phóng to / thu nhỏ, vừa khung, kéo vùng trống để di chuyển, toàn màn hình (useBoardCanvas).
+
+/** Thanh điều khiển canvas của bảng. */
+function CanvasToolbar({ canvas }) {
+  const btn = "flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-40";
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <span className="hidden text-xs text-ink-faint md:inline">Kéo vùng trống để di chuyển · Ctrl + lăn chuột để phóng to, thu nhỏ</span>
+      <div className="flex items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5 shadow-sm">
+        <button type="button" className={btn} onClick={canvas.zoomOut} disabled={!canvas.canZoomOut} aria-label="Thu nhỏ" title="Thu nhỏ">
+          <ZoomOut size={16} />
+        </button>
+        <button type="button" onClick={canvas.resetZoom} className="h-8 min-w-14 rounded-lg px-2 text-xs font-bold text-ink-soft hover:bg-sunken" title="Về 100%">
+          {canvas.zoomPercent}%
+        </button>
+        <button type="button" className={btn} onClick={canvas.zoomIn} disabled={!canvas.canZoomIn} aria-label="Phóng to" title="Phóng to">
+          <ZoomIn size={16} />
+        </button>
+        <span className="mx-0.5 h-5 w-px bg-line" />
+        <button type="button" className={btn} onClick={canvas.fitToWidth} aria-label="Vừa khung" title="Vừa khung: hiện hết các cột">
+          <ScanLine size={16} />
+        </button>
+        <button type="button" className={btn} onClick={canvas.toggleFullscreen} aria-label={canvas.fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"} title={canvas.fullscreen ? "Thoát toàn màn hình (Esc)" : "Toàn màn hình"}>
+          {canvas.fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Mức zoom của canvas: dnd-kit tính khoảng dịch theo pixel màn hình, trong vùng bị zoom phải chia lại cho khớp.
+const ZoomContext = createContext(1);
 
 function TaskCard({ task, info, onOpen, overlay = false, locked = false }) {
   const sortable = useSortable({ id: task.id, disabled: overlay || locked });
-  const style = overlay ? undefined : { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
+  const zoom = useContext(ZoomContext);
+  const t = sortable.transform;
+  const transform = t && zoom !== 1 ? { ...t, x: t.x / zoom, y: t.y / zoom } : t;
+  const style = overlay ? undefined : { transform: CSS.Transform.toString(transform), transition: sortable.transition };
   const priority = priorityStyle(task.priority);
 
   return (
@@ -267,6 +304,7 @@ export default function KanbanBoardView({ page }) {
   const { columns, moveColumn, createQuickTask, updateColumn } = useKanbanColumns({ groupId: page.groupId, board, readOnly, canManageColumns: canManage });
   const [activeTask, setActiveTask] = useState(null);
   const [editing, setEditing] = useState(null);
+  const canvas = useBoardCanvas();
 
   if (board.loading && columns.length === 0) {
     return (
@@ -310,7 +348,15 @@ export default function KanbanBoardView({ page }) {
         }}
         onDragCancel={() => setActiveTask(null)}
       >
-        <div className="-mx-4 flex items-start gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
+        <div className={canvas.fullscreen ? "fixed inset-0 z-40 flex flex-col gap-3 bg-canvas p-4 sm:p-6" : "space-y-3"}>
+          <CanvasToolbar canvas={canvas} />
+          <div
+            ref={canvas.viewportRef}
+            {...canvas.viewportHandlers}
+            className={`${canvas.fullscreen ? "min-h-0 flex-1 overflow-auto" : "-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6"} ${canvas.panning ? "cursor-grabbing select-none" : "cursor-grab"}`}
+          >
+        <ZoomContext.Provider value={canvas.zoom}>
+        <div ref={canvas.contentRef} style={canvas.contentStyle} className="flex w-max items-start gap-4">
           {columns.map((column) => (
             <Column
               key={column.id}
@@ -335,7 +381,20 @@ export default function KanbanBoardView({ page }) {
             </button>
           )}
         </div>
-        <DragOverlay>{activeTask ? <TaskCard task={activeTask} info={getTaskCardInfo(activeTask, board.columnMeta)} onOpen={() => {}} overlay /> : null}</DragOverlay>
+        </ZoomContext.Provider>
+          </div>
+        </div>
+        {/* Thẻ đang kéo nằm ngoài vùng bị zoom (portal) rồi zoom lại cho cùng cỡ, để vị trí khớp con trỏ. */}
+        {createPortal(
+          <DragOverlay>
+            {activeTask ? (
+              <div style={canvas.contentStyle}>
+                <TaskCard task={activeTask} info={getTaskCardInfo(activeTask, board.columnMeta)} onOpen={() => {}} overlay />
+              </div>
+            ) : null}
+          </DragOverlay>,
+          document.body,
+        )}
       </DndContext>
       {canManage && <AddColumnModal columnForm={columnForm} />}
       {editing && <EditColumnModal key={editing.id} column={editing} columns={columns} onClose={() => setEditing(null)} onSave={updateColumn} />}

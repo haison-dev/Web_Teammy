@@ -105,8 +105,7 @@ public sealed class AnnouncementReadOnlyQueries(AppDbContext db) : IAnnouncement
             .ToListAsync(ct);
 
         var mentorGroups = await db.Groups
-            .Where(g => g.MentorId == userId
-                        || (g.MentorIds != null && g.MentorIds.Contains(userId)))
+            .Where(g => g.Mentors.Any(mentor => mentor.UserId == userId))
             .Select(g => new { g.GroupId, g.SemesterId })
             .ToListAsync(ct);
 

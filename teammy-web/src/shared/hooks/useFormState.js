@@ -1,4 +1,5 @@
 ﻿import { useCallback, useMemo, useRef, useState } from "react";
+import { isValidEmail } from "@/shared/utils/emailValidation";
 
 /**
  * Quản lý giá trị và lỗi của form, không phụ thuộc thư viện UI.
@@ -28,7 +29,6 @@ const measure = (value) => {
   return undefined;
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_PATTERN = /^https?:\/\/\S+$/i;
 
 const checkRule = async (rule, value, values) => {
@@ -53,7 +53,7 @@ const checkRule = async (rule, value, values) => {
   if (rule.pattern && typeof value === "string" && !rule.pattern.test(value)) {
     return rule.message || "Invalid format";
   }
-  if (rule.type === "email" && typeof value === "string" && !EMAIL_PATTERN.test(value.trim())) {
+  if (rule.type === "email" && typeof value === "string" && !isValidEmail(value)) {
     return rule.message || "Invalid email";
   }
   if (rule.type === "url" && typeof value === "string" && !URL_PATTERN.test(value.trim())) {

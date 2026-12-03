@@ -1,6 +1,8 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { reportApi } from "@/features/reports/api/reportApi";
+import { useQuery } from "@tanstack/react-query";
+import { reportQueries } from "@/features/reports/api/reportQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 
@@ -30,34 +32,18 @@ const toLogRow = (item, index) => ({
   description: item.message || "",
 });
 
+const LOG_PARAMS = { limit: 200 };
+
 /**
  * Nhật ký hoạt động (admin): 200 bản ghi gần nhất, lọc theo hành động, khoảng ngày và tìm theo người thực hiện/hành động/đối tượng.
  * filters.dateRange: ["YYYY-MM-DD", "YYYY-MM-DD"] hoặc null.
  */
 export const useAuditLogs = () => {
   const [filters, setFilters] = useState({ search: "", action: ALL_ACTION, dateRange: null });
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        const res = await reportApi.listActivityLogs({ limit: 200 });
-        setLogs((Array.isArray(res?.data) ? res.data : []).map(toLogRow));
-      } catch (error) {
-        notify.error(
-          "Không tải được nhật ký",
-          getErrorMessage(error) || "Vui lòng thử lại.",
-        );
-        setLogs([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const logsQuery = useQuery(reportQueries.activityLogs(LOG_PARAMS));
+  useQueryError(logsQuery.error, (error) => notify.error("Không tải được nhật ký", getErrorMessage(error) || "Vui lòng thử lại."));
+  const logs = useMemo(() => (logsQuery.data ?? []).map(toLogRow), [logsQuery.data]);
+  const loading = logsQuery.isLoading;
 
   const searchText = filters.search.toLowerCase();
   const [rangeStart, rangeEnd] = filters.dateRange ?? [];

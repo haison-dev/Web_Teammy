@@ -1,9 +1,11 @@
 ﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { userApi } from "@/features/users/api/userApi";
+import { userKeys } from "@/features/users/api/userQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
-import { downloadBlob } from "@/shared/utils/fileUtils";
+import { downloadBlob, downloadCredentialFile } from "@/shared/utils/fileUtils";
 import { readFirstSheet, writeSheet } from "@/shared/utils/excelUtils";
 
 export const IMPORT_STEPS = ["upload", "review", "result"];
@@ -69,6 +71,7 @@ const buildPreview = (validationResult, uploadedUsers) =>
  */
 export const useUserImport = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState([]);
   const [originalFile, setOriginalFile] = useState(null);
@@ -116,11 +119,15 @@ export const useUserImport = () => {
     try {
       const res = await userApi.importFile(originalFile);
       if (res?.data) {
-        notify.success(
-          "Nhập thành công",
-          `${res.data.createdCount || preview.length} users imported successfully`,
-        );
+        downloadCredentialFile(res.data2nd);
+        notify.success("Nhập thành công",
+          res.data2nd?.content
+            ? `Đã tạo ${res.data.createdCount} tài khoản. Gửi riêng mật khẩu rồi xóa tệp.`
+            : "Tệp không có tài khoản mới.");
         setStep(2);
+        // Danh sách người dùng và thống kê đổi.
+        queryClient.invalidateQueries({ queryKey: userKeys.all() });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       }
     } catch (error) {
       notify.error("Nhập thất bại", getErrorMessage(error) || "Vui lòng thử lại.");

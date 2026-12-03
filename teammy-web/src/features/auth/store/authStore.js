@@ -2,6 +2,8 @@
 import { persist } from "zustand/middleware";
 import { authApi } from "@/features/auth/api/authApi";
 import { normalizeRole } from "@/features/auth/utils/roleUtils";
+import { queryClient } from "@/shared/api/queryClient";
+import { authKeys } from "@/features/auth/api/authQueries";
 
 // Token nằm trong cookie HttpOnly nên frontend không giữ và không đọc được. Chỉ nhớ đã đăng nhập hay chưa.
 const SIGNED_OUT = { isAuthenticated: false, role: null, userInfo: null };
@@ -23,6 +25,8 @@ const toUserInfo = (user) => {
     role: user.role,
     emailVerified: !!user.emailVerified,
     skillsCompleted: !!user.skillsCompleted,
+    mustChangePassword: !!user.mustChangePassword,
+    permissions: Array.isArray(user.permissions) ? user.permissions : [],
     semester: user.semester || null,
   };
 };
@@ -35,7 +39,6 @@ export const useAuthStore = create(
       /** Đăng nhập rồi tải hồ sơ. Trả về userInfo; ném ApiError khi thất bại. */
       async login(email, password) {
         await authApi.login({ email, password });
-        set({ isAuthenticated: true });
         try {
           return await get().refreshUser();
         } catch (error) {
@@ -46,6 +49,7 @@ export const useAuthStore = create(
 
       async refreshUser() {
         const { data } = await authApi.getMe();
+        queryClient.setQueryData(authKeys.me(), data ?? null);
         const userInfo = toUserInfo(data);
         set({ isAuthenticated: true, userInfo, role: normalizeRole(userInfo.role) || null });
         return userInfo;
@@ -58,6 +62,8 @@ export const useAuthStore = create(
 
       logout() {
         set(SIGNED_OUT);
+        // Dữ liệu đệm phụ thuộc người đăng nhập (vai trò trong nhóm...): xóa để tài khoản sau không thấy.
+        queryClient.clear();
         // Báo máy chủ xóa cookie; lỗi mạng không được chặn việc đăng xuất ở giao diện.
         authApi.logout().catch(() => {});
       },

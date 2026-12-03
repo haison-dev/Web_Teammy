@@ -12,6 +12,7 @@ public sealed class UserProfileService(
     IGroupRepository groupRepository,
     IGroupReadOnlyQueries groups,
     IStudentSemesterReadOnlyQueries studentSemesters,
+    IMajorReadOnlyQueries majors,
     IUnitOfWork unitOfWork) : IUserProfileService
 {
     /// <summary>
@@ -90,6 +91,51 @@ public sealed class UserProfileService(
         }, ct);
 
         return await GetProfileAsync(userId, ct);
+    }
+
+    private const int MaxResearchAreas = 10;
+
+    public async Task<UserProfileDto> UpdateStaffProfileAsync(Guid userId, UpdateStaffProfileRequest request, CancellationToken ct)
+    {
+        if (request is null) throw new BadRequestException("Vui lòng gửi dữ liệu yêu cầu.");
+        if (string.IsNullOrWhiteSpace(request.DisplayName))
+            throw new BadRequestException("Vui lòng nhập họ tên.");
+
+        var current = await read.GetProfileAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
+        if (current.Role == "student")
+            throw new ForbiddenException("Hồ sơ giảng viên chỉ dành cho mentor, điều phối viên và quản trị viên.");
+        if (request.MajorId is Guid majorId && await majors.GetAsync(majorId, ct) is null)
+            throw new BadRequestException("Không tìm thấy chuyên ngành.");
+
+        var areas = (request.ResearchAreas ?? [])
+            .Select(a => a?.Trim())
+            .Where(a => !string.IsNullOrEmpty(a))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (areas.Count > MaxResearchAreas)
+            throw new BadRequestException($"Chỉ nhập tối đa {MaxResearchAreas} lĩnh vực chuyên môn.");
+
+        await write.UpsertStaffProfileAsync(userId, new StaffProfileWrite(
+            request.DisplayName.Trim(),
+            Clean(request.Phone, 30, "Số điện thoại"),
+            request.MajorId,
+            Clean(request.AcademicTitle, 50, "Học hàm, học vị"),
+            Clean(request.Department, 200, "Khoa / bộ môn"),
+            areas.Count == 0 ? null : JsonSerializer.Serialize(areas),
+            Clean(request.Bio, 2000, "Giới thiệu"),
+            Clean(request.OfficeHours, 300, "Lịch tiếp sinh viên"),
+            NormalizePortfolio(request.PortfolioUrl)), ct);
+
+        return await GetProfileAsync(userId, ct);
+    }
+
+    private static string? Clean(string? value, int maxLength, string label)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        return trimmed.Length > maxLength
+            ? throw new BadRequestException($"{label} tối đa {maxLength} ký tự.")
+            : trimmed;
     }
 
     private static string? NormalizeJson(JsonElement? element)

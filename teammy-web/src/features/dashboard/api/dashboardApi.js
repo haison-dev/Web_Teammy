@@ -1,6 +1,6 @@
 ﻿import { httpClient } from "@/shared/api/httpClient";
 
 export const dashboardApi = {
-  getAdminStats: (params) => httpClient.get("/dashboard", { params }),
+  getAdminStats: () => httpClient.get("/dashboard/system"),
   getModeratorStats: (params) => httpClient.get("/dashboard/moderator", { params }),
 };

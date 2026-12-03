@@ -4,7 +4,7 @@ import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
-import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { downloadCredentialFile } from "@/shared/utils/fileUtils";
 
 export const USER_ROLES = ["Admin", "Moderator", "Mentor", "Student"];
 const ROLES_WITH_MAJOR = ["Student", "Mentor", "Moderator"];
@@ -31,64 +31,31 @@ const onlyFor = (roles, rule) => ({
     roles.includes(values.role) && (value === undefined || value === null || value === "") ? rule.message : undefined,
 });
 
-const gpaRule = () => ({
-  validator: (value, values) => {
-    if (values.role !== "Student" || value === "" || value == null) return undefined;
-    const gpa = Number(value);
-    return Number.isNaN(gpa) || gpa < 0 || gpa > 10 ? "Điểm Trung Bình phải từ 0.0 đến 4.0" : undefined;
-  },
-});
-
-/**
- * Form thêm người dùng (admin). Trường: name, email, role, status, majorId (Student/Mentor/Moderator),
- * semesterId, studentCode, gpa (chỉ Student). Kiểm tra trùng email và mã sinh viên với danh sách hiện có.
- * Gọi setRole khi đổi vai trò để xóa các trường không còn áp dụng.
- */
-export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers = [] }) => {
+/** Tạo tài khoản cán bộ và tải mật khẩu tạm đúng một lần. */
+export const useUserAddForm = ({ onClose, onAdd, majorList, existingUsers = [] }) => {
   const [submitting, setSubmitting] = useState(false);
-  const { semesters, isLoading: semestersLoading } = useSemesters({ enabled: open });
+
   const form = useFormState({
-    initialValues: { name: "", email: "", role: "Student", status: "Hoạt Động", majorId: undefined, semesterId: undefined, studentCode: "", gpa: "" },
+    initialValues: { name: "", email: "", role: "Mentor", majorId: undefined },
     rules: {
       name: [{ required: true, message: "Vui lòng nhập họ tên" }],
       email: [{ required: true, type: "email", message: "Email không hợp lệ" }],
       role: [{ required: true, message: "Chọn vai trò" }],
       majorId: [onlyFor(ROLES_WITH_MAJOR, { message: "Chọn chuyên ngành" })],
-      semesterId: [onlyFor(["Student"], { message: "Vui lòng chọn học kỳ" })],
-      studentCode: [onlyFor(["Student"], { message: "Vui lòng nhập mã sinh viên" })],
-      gpa: [onlyFor(["Student"], { message: "Vui lòng nhập Điểm Trung Bình" }), gpaRule()],
+
     },
   });
 
-  /** Đổi vai trò: không phải Student thì xóa mã SV, GPA, học kỳ; Admin thì xóa chuyên ngành. */
   const setRole = (role) => {
-    const patch = { role };
-    if (role !== "Student") Object.assign(patch, { studentCode: "", gpa: "", semesterId: undefined });
-    if (role === "Admin") patch.majorId = undefined;
-    form.setFieldsValue(patch);
+    form.setFieldsValue(role === "Admin" ? { role, majorId: undefined } : { role });
   };
-
-  useEffect(() => {
-    // Chọn sẵn học kỳ đang hoạt động khi người dùng chưa chọn.
-    const active = semesters.find((semester) => semester.isActive);
-    if (open && active && !form.getFieldValue("semesterId")) form.setFieldsValue({ semesterId: active.semesterId });
-  }, [open, semesters, form]);
 
   const submit = async () => {
     try {
       const values = await form.validateFields();
       setSubmitting(true);
-      const isStudent = values.role === "Student";
-      const needMajor = ROLES_WITH_MAJOR.includes(values.role);
-
-      const duplicateEmail = existingUsers.some((u) => normalize(u.email) === normalize(values.email));
-      const studentCode = normalize(values.studentCode);
-      const duplicateStudentCode = isStudent && studentCode && existingUsers.some((u) => normalize(u.studentCode) === studentCode);
-      if (duplicateEmail || duplicateStudentCode) {
-        form.setErrors({
-          ...(duplicateEmail && { email: "Email đã tồn tại." }),
-          ...(duplicateStudentCode && { studentCode: "Mã sinh viên đã tồn tại." }),
-        });
+      if (existingUsers.some((u) => normalize(u.email) === normalize(values.email))) {
+        form.setErrors({ email: "Email đã tồn tại." });
         return;
       }
 
@@ -96,13 +63,12 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
         email: values.email,
         displayName: values.name,
         role: values.role,
-        studentCode: isStudent ? values.studentCode || null : null,
-        gpa: isStudent && values.gpa !== "" ? Number(values.gpa) : null,
-        majorId: needMajor ? values.majorId || null : null,
-        semesterId: isStudent ? values.semesterId || null : null,
+        majorId: ROLES_WITH_MAJOR.includes(values.role) ? values.majorId || null : null,
       };
 
-      const created = (await userApi.adminCreate(payload)).data;
+      const response = await userApi.adminCreate(payload);
+      const created = response.data;
+      downloadCredentialFile(response.data2nd);
       const majorName = created.majorName || majorList?.find((m) => m.majorId === payload.majorId)?.majorName || "";
       onAdd?.({
         key: created.userId || created.id || Date.now(),
@@ -110,16 +76,17 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
         email: created.email || payload.email,
         role: (created.role && String(created.role).charAt(0).toUpperCase() + String(created.role).slice(1)) || payload.role,
         major: majorName,
-        studentCode: created.studentCode || payload.studentCode || null,
-        gpa: created.gpa ?? payload.gpa ?? null,
-        semesterId: created.semesterId ?? payload.semesterId ?? null,
+        studentCode: null,
+        gpa: null,
+        semesterId: null,
         avatarUrl: created.avatarUrl || null,
         displayName: created.displayName || payload.displayName,
         majorId: created.majorId || payload.majorId || null,
-        isActive: typeof created.isActive === "boolean" ? created.isActive : values.status === ("Hoạt Động"),
+        isActive: created.isActive ?? true,
+        status: created.isActive === false ? "Suspended" : "Active",
         raw: created,
       });
-      notify.success("Thêm người dùng thành công.");
+      notify.success("Đã tạo tài khoản.", "Gửi riêng mật khẩu tạm rồi xóa tệp.");
       form.resetFields();
       onClose?.();
     } catch (error) {
@@ -130,18 +97,18 @@ export const useUserAddForm = ({ open, onClose, onAdd, majorList, existingUsers 
     }
   };
 
-  return { form, setRole, submitting, submit, semesters, semestersLoading, isStudent: form.values.role === "Student", showMajor: ROLES_WITH_MAJOR.includes(form.values.role) };
+  return { form, setRole, submitting, submit, showMajor: ROLES_WITH_MAJOR.includes(form.values.role) };
 };
 
-const EDIT_FIELDS = ["displayName", "email", "role", "isActive", "majorId", "studentCode", "gpa", "semesterId"];
+const EDIT_FIELDS = ["displayName", "email", "role", "isActive", "majorId", "studentCode", "gpa"];
 
 /**
  * Form sửa người dùng (admin). Trường: displayName, email, role, isActive, majorId,
- * studentCode, gpa, semesterId (ba trường cuối chỉ cho Student).
+ * studentCode và gpa cho sinh viên.
  */
 export const useUserEditForm = ({ open, onClose, user, onSave }) => {
   const { majors, isLoading: majorsLoading } = useMajors({ enabled: open });
-  const { semesters, isLoading: semestersLoading } = useSemesters({ enabled: open });
+
   const [submitting, setSubmitting] = useState(false);
   const form = useFormState({
     initialValues: {},
@@ -163,7 +130,7 @@ export const useUserEditForm = ({ open, onClose, user, onSave }) => {
               : undefined,
         },
       ],
-      semesterId: [onlyFor(["Student"], { message: "Vui lòng chọn học kỳ" })],
+
     },
   });
 
@@ -183,7 +150,7 @@ export const useUserEditForm = ({ open, onClose, user, onSave }) => {
       majorId: raw.majorId ?? user.majorId ?? undefined,
       studentCode: user.studentCode ?? "",
       gpa: raw.gpa ?? user.gpa ?? "",
-      semesterId: raw.semesterId ?? user.semesterId ?? undefined,
+
     });
     // Chỉ nạp lại khi mở modal hoặc đổi người dùng.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -238,5 +205,5 @@ export const useUserEditForm = ({ open, onClose, user, onSave }) => {
     }
   };
 
-  return { form, submitting, submit, majors, majorsLoading, semesters, semestersLoading, isStudent: form.values.role === "Student" };
+  return { form, submitting, submit, majors, majorsLoading };
 };

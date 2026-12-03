@@ -38,7 +38,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                     p.TopicSelfSelectEnd,
                     p.TopicSuggestStart,
                     p.DesiredGroupSizeMin,
-                    p.DesiredGroupSizeMax
+                    p.DesiredGroupSizeMax,
+                    p.MaxGroupsPerMentor
                 );
             }
 
@@ -88,7 +89,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                 p.TopicSelfSelectEnd,
                 p.TopicSuggestStart,
                 p.DesiredGroupSizeMin,
-                p.DesiredGroupSizeMax))
+                p.DesiredGroupSizeMax,
+                p.MaxGroupsPerMentor))
             .FirstOrDefaultAsync(ct);
 
     public async Task<bool> ExistsAsync(string normalizedSeason, int year, Guid? excludeSemesterId, CancellationToken ct)
@@ -134,7 +136,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                 sp.TopicSelfSelectEnd,
                 sp.TopicSuggestStart,
                 sp.DesiredGroupSizeMin,
-                sp.DesiredGroupSizeMax
+                sp.DesiredGroupSizeMax,
+                sp.MaxGroupsPerMentor
             );
         }
 
@@ -154,26 +157,9 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
     {
         var p = s.SemesterPolicy;
         if (p is null) return SemesterPhase.Unknown;
-        var today = DateOnly.FromDateTime(nowUtc);
-        var teamSelfStart = p.TeamSelfSelectStart;
-        var teamSelfEnd = p.TeamSelfSelectEnd;
-        var topicSelfStart = p.TopicSelfSelectStart;
-        var topicSelfEnd = p.TopicSelfSelectEnd;
-        var semesterEnd = s.EndDate ?? topicSelfEnd;
-        if (teamSelfStart == default ||
-            teamSelfEnd == default ||
-            topicSelfStart == default ||
-            topicSelfEnd == default)
-        {
-            return SemesterPhase.Unknown;
-        }
-
-        if (today < teamSelfStart) return SemesterPhase.BeforeTeamSelection;
-        if (today <= teamSelfEnd) return SemesterPhase.TeamSelfSelection;
-        if (today < topicSelfStart) return SemesterPhase.TeamSuggesting;
-        if (today <= topicSelfEnd) return SemesterPhase.TopicSelfSelection;
-        if (today <= semesterEnd) return SemesterPhase.TopicSuggesting;
-        return SemesterPhase.Finished;
+        return Semester.GetPhase(DateOnly.FromDateTime(nowUtc), s.EndDate ?? p.TopicSelfSelectEnd,
+            p.TeamSelfSelectStart, p.TeamSelfSelectEnd, p.TeamSuggestStart,
+            p.TopicSelfSelectStart, p.TopicSelfSelectEnd, p.TopicSuggestStart);
     }
     private static string NormalizeSeason(string? season)
         => string.IsNullOrWhiteSpace(season) ? string.Empty : season.Trim().ToUpperInvariant();

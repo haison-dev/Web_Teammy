@@ -1,6 +1,8 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { boardApi } from "@/features/workspace/api/boardApi";
+import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
@@ -41,9 +43,8 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
   const [commentLoading, setCommentLoading] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editingContent, setEditingContent] = useState("");
-  const [files, setFiles] = useState([]);
+  const queryClient = useQueryClient();
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [loadingFiles, setLoadingFiles] = useState(false);
   const loadCommentsRef = useRef(board?.loadTaskComments);
   useEffect(() => {
     loadCommentsRef.current = board?.loadTaskComments;
@@ -63,30 +64,21 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
       priority: task.priority || "",
       description: task.description || "",
     });
-    setFiles(task.files || []);
     setCommentText("");
     setEditingCommentId(null);
     setEditingContent("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task, columnMeta]);
 
-  const fetchFiles = async () => {
-    if (!groupId || !task?.id) return;
-    setLoadingFiles(true);
-    try {
-      const res = await boardApi.listTaskFiles(groupId, task.id);
-      setFiles((Array.isArray(res?.data) ? res.data : []).map((file) => toFile(file, { name: "Không rõ" }, task.id)));
-    } catch {
-      setFiles([]);
-    } finally {
-      setLoadingFiles(false);
-    }
-  };
-
-  useEffect(() => {
-    if (groupId && task?.id) fetchFiles();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task?.id, groupId]);
+  // Tệp đính kèm của task (lưu đệm theo task; mở lại task không tải lại). Lỗi thì coi như chưa có tệp.
+  const filesKey = workspaceKeys.taskFiles(groupId, task?.id);
+  const filesQuery = useQuery({
+    ...workspaceQueries.taskFiles(groupId, task?.id),
+    select: (list) => list.map((file) => toFile(file, { name: "Không rõ" }, task?.id)),
+  });
+  const files = filesQuery.data ?? task?.files ?? [];
+  const loadingFiles = filesQuery.isLoading && Boolean(groupId && task?.id);
+  const fetchFiles = () => queryClient.invalidateQueries({ queryKey: filesKey });
 
   useEffect(() => {
     if (!task?.id || typeof loadCommentsRef.current !== "function") return undefined;
@@ -211,7 +203,8 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
     } catch (error) {
       notify.info("Xóa tệp thất bại", getErrorMessage(error) || "Vui lòng thử lại.", { duration: 2000 });
     } finally {
-      setFiles((prev) => prev.filter((f) => f.id !== fileId));
+      // Bỏ khỏi bộ đệm (dữ liệu thô dùng fileId hoặc id).
+      queryClient.setQueryData(filesKey, (prev) => (prev || []).filter((f) => (f.fileId || f.id) !== fileId));
     }
   };
 

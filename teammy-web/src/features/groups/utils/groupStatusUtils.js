@@ -29,24 +29,4 @@ export const toGroupFileItem = (f, idx) => ({
   date: f.createdAt ? new Date(f.createdAt) : null,
 });
 
-/** Ghép điểm đóng góp với thông tin thành viên. */
-export const mergeContributionScores = (scores = [], members = []) => {
-  const memberMap = new Map();
-  members.forEach((member) => {
-    const key = member.id || member.userId || member.memberId || member.accountId || member.email;
-    if (key) memberMap.set(String(key), member);
-  });
-  return scores.map((score) => {
-    const member = memberMap.get(String(score.memberId)) || {};
-    return {
-      ...member,
-      ...score,
-      name: score.memberName || member.displayName || member.name || "Unknown",
-      avatarUrl: member.avatarUrl,
-      email: member.email,
-      role: member.role,
-    };
-  });
-};
-
 export const WORKSPACE_TABS = ["kanban", "list", "backlog", "milestones", "timeline", "reports"];

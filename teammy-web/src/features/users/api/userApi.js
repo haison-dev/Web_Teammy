@@ -10,6 +10,7 @@ export const userApi = {
   adminCreate: (payload) => httpClient.post("/users/admin", payload),
   adminUpdate: (userId, payload) => httpClient.put(`/users/admin/${userId}`, payload),
   adminBan: (userId) => httpClient.delete(`/users/admin/${userId}`),
+  adminLogoutAll: (userId) => httpClient.post(`/auth/users/${userId}/logout-all`),
   getMajorStats: (params) => httpClient.get("/users/admin/major-stats", { params }),
 
   // Import người dùng

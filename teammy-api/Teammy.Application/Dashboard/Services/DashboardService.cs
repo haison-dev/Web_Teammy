@@ -5,6 +5,8 @@ namespace Teammy.Application.Dashboard.Services;
 
 public sealed class DashboardService(IDashboardReadOnlyQueries queries) : IDashboardService
 {
+    public Task<SystemDashboardDto> GetSystemStatsAsync(CancellationToken ct) => queries.GetSystemStatsAsync(ct);
+
     public Task<DashboardStatsDto> GetStatsAsync(Guid? semesterId, CancellationToken ct)
         => queries.GetStatsAsync(semesterId, ct);
 

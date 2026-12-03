@@ -1,5 +1,8 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import { chatApi } from "@/features/chat/api/chatApi";
+import { chatKeys } from "@/features/chat/api/chatQueries";
+import { queryClient } from "@/shared/api/queryClient";
+import { toList } from "@/shared/utils/collection";
 import { useChatStore } from "@/features/chat/store/chatStore";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -31,7 +34,7 @@ const normalizeMessage = (msg) => ({
  * Tin mới chỉ thêm vào danh sách khi server phát lại qua "ReceiveMessage" (tránh trùng tin).
  * bindInput gắn vào ô nhập: <textarea {...bindInput} /> (Enter để gửi, Shift+Enter xuống dòng).
  */
-export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
+export const useChatWindow = ({ session, currentUser, onNewMessage, initialDraft = "", onDraftUsed }) => {
   const sessionKey = session?.sessionId || session?.id;
   const groupKey = session?.groupId || sessionKey;
   const messages = useChatStore((state) => state.messages[sessionKey]) ?? NO_MESSAGES;
@@ -49,6 +52,14 @@ export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
     onNewMessageRef.current = onNewMessage;
   });
 
+  // Điền lời mở đầu soạn sẵn vào ô nhập (một lần), người dùng sửa rồi tự gửi.
+  useEffect(() => {
+    if (!initialDraft) return;
+    setInput((current) => current || initialDraft);
+    onDraftUsed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDraft]);
+
   const isGroupSession = isGroup(session) || Boolean(session?.groupId);
   const sessionId = session?.sessionId || session?.id || session?.groupId;
   const groupId = session?.groupId || session?.sessionId || session?.id;
@@ -63,8 +74,14 @@ export const useChatWindow = ({ session, currentUser, onNewMessage }) => {
       setLoading(true);
       try {
         try {
-          const res = isGroupSession ? await chatApi.listGroupMessages(groupId) : await chatApi.listMessages(sessionId);
-          const data = Array.isArray(res?.data) ? res.data : [];
+          // Tin nhắn sống trong chatStore (realtime thêm vào); query chỉ để gộp các lần tải trùng.
+          // Luôn lấy bản mới vì lúc chưa vào phòng có thể đã lỡ tin.
+          const data = await queryClient.fetchQuery({
+            queryKey: chatKeys.messages(isGroupSession ? "group" : "session", isGroupSession ? groupId : sessionId),
+            queryFn: async () =>
+              toList((isGroupSession ? await chatApi.listGroupMessages(groupId) : await chatApi.listMessages(sessionId))?.data),
+            staleTime: 0,
+          });
           store.setMessages(sessionId, data.length > MAX_MESSAGES ? data.slice(-MAX_MESSAGES) : data);
         } catch (error) {
           logger.error("Failed to load messages:", error.message);
