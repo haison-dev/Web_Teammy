@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Auth.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Auth.Services;
 
 namespace Teammy.Api.Controllers;
@@ -37,16 +38,34 @@ public sealed class AuthController(IAuthService service, AuthCookieWriter cookie
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
-        await service.ChangePasswordAsync(CurrentUserId, request, ct);
+        var login = await service.ChangePasswordAsync(CurrentUserId, AccountSessionGuard.GetSecurityStamp(User), request, ct);
+        cookie.Write(Response, login.AccessToken, login.ExpiresIn);
         return Success();
     }
 
-    // Tài khoản mới (tạo tay hoặc import) chỉ đăng nhập được sau khi admin đặt mật khẩu.
+    [HttpPost("me/logout-all")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> LogoutAll(CancellationToken ct)
+    {
+        await service.RevokeSessionsAsync(CurrentUserId, CurrentUserId, ct);
+        cookie.Clear(Response);
+        return Success();
+    }
+
+    [HttpPost("users/{userId:guid}/logout-all")]
+    [HasPermission(Permissions.Users.ForceLogout)]
+    public async Task<ActionResult<ResponseData<object>>> LogoutUser(Guid userId, CancellationToken ct)
+    {
+        await service.RevokeSessionsAsync(userId, CurrentUserId, ct);
+        return Success();
+    }
+
+    // Admin đặt lại mật khẩu cho một tài khoản đã được cấp.
     [HttpPut("users/{userId:guid}/password")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.ResetPassword)]
     public async Task<ActionResult<ResponseData<object>>> SetPassword(Guid userId, [FromBody] SetPasswordRequest request, CancellationToken ct)
     {
-        await service.SetPasswordAsync(userId, request.NewPassword, ct);
+        await service.SetPasswordAsync(userId, request.NewPassword, CurrentUserId, ct);
         return Success();
     }
 }

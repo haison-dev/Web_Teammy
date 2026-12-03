@@ -6,6 +6,18 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class DashboardReadOnlyQueries(AppDbContext db) : IDashboardReadOnlyQueries
 {
+    public async Task<SystemDashboardDto> GetSystemStatsAsync(CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddDays(-7);
+        var total = await db.Users.CountAsync(ct);
+        var disabled = await db.Users.CountAsync(user => !user.IsActive, ct);
+        var locks = await db.Set<Models.UserSanction>().Where(item => item.Type == "lock" && item.RevokedAt == null
+                && (item.EndsAt == null || item.EndsAt > now)).Select(item => item.UserId).Distinct().CountAsync(ct);
+        var logins = await db.ActivityLogs.CountAsync(log => log.Action == "ACCOUNT_LOGIN" && log.CreatedAt >= cutoff, ct);
+        return new SystemDashboardDto(total, total - disabled, disabled, locks, logins);
+    }
+
     public async Task<DashboardStatsDto> GetStatsAsync(Guid? semesterId, CancellationToken ct)
     {
         var usersTotal = await db.Users.CountAsync(ct);

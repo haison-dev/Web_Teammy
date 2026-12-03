@@ -1,9 +1,11 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import { topicApi } from "@/features/topics/api/topicApi";
+import { topicKeys, topicQueries } from "@/features/topics/api/topicQueries";
 import { groupApi } from "@/features/groups/api/groupApi";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
-import { toList } from "@/shared/utils/collection";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
@@ -49,62 +51,33 @@ const mapTopics = (list) =>
  */
 export const useDiscoverTopics = () => {
   const userInfo = useAuthStore((state) => state.userInfo);
-  const [projects, setProjects] = useState([]);
-  const [membership, setMembership] = useState({ hasGroup: false, groupId: null, status: null });
-  const [myGroupDetails, setMyGroupDetails] = useState(null);
+  const queryClient = useQueryClient();
   const [invite, setInvite] = useState(CLOSED_INVITE);
   const [detail, setDetail] = useState(CLOSED_DETAIL);
   const [majorFilter, setMajorFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [isLoadingTopics, setIsLoadingTopics] = useState(true);
   const { majors } = useMajors({
     onError: () =>
       notify.error("Không thể tải chuyên ngành", "Không thể tải danh mục chuyên ngành"),
   });
 
-  const refetchTopics = useCallback(async () => {
-    const semesterId = userInfo?.semester?.semesterId;
-    const res = await topicApi.list(semesterId ? { semesterId } : {});
-    setProjects(mapTopics(toList(res.data)));
-  }, [userInfo]);
+  // Đề tài của học kỳ người dùng (lưu đệm theo học kỳ).
+  const semesterId = userInfo?.semester?.semesterId;
+  const topicsQuery = useQuery({ ...topicQueries.list(semesterId ? { semesterId } : {}), select: mapTopics });
+  useQueryError(topicsQuery.error, () => notify.error("Không thể tải chủ đề"));
+  const projects = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data]);
+  const isLoadingTopics = topicsQuery.isLoading;
 
-  const refetchGroupData = useCallback(async () => {
-    try {
-      const res = await groupApi.getMembership();
-      const groupId = res?.data?.groupId || null;
-      setMembership({ hasGroup: !!res?.data?.hasGroup, groupId, status: res?.data?.status || null });
-      if (groupId) {
-        try {
-          setMyGroupDetails((await groupApi.getById(groupId))?.data || null);
-        } catch {
-          setMyGroupDetails(null);
-        }
-      }
-    } catch (error) {
-      logger.error("Failed to refetch group data:", error);
-    }
-  }, []);
-
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      setIsLoadingTopics(true);
-      try {
-        await refetchTopics();
-      } catch {
-        notify.error("Không thể tải chủ đề");
-      } finally {
-        if (mounted) setIsLoadingTopics(false);
-      }
-    })();
-    // Trước đây chỉ tải sau khi gửi lời mời, nên trạng thái chờ duyệt của nhóm hiển thị sai lúc mở trang.
-    refetchGroupData();
-    return () => {
-      mounted = false;
-    };
-    // Tải lại khi học kỳ của người dùng đổi.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refetchTopics, refetchGroupData]);
+  // Nhóm của mình (để biết trạng thái chọn đề tài), dùng chung bộ đệm với các trang nhóm.
+  const membershipQuery = useQuery(groupQueries.membership());
+  useQueryError(membershipQuery.error, (error) => logger.error("Failed to load group membership:", error));
+  const membershipData = membershipQuery.data;
+  const membership = {
+    hasGroup: !!membershipData?.hasGroup,
+    groupId: membershipData?.groupId || null,
+    status: membershipData?.status || null,
+  };
+  const myGroupDetails = useQuery(groupQueries.detail(membership.groupId)).data ?? null;
 
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,7 +108,7 @@ export const useDiscoverTopics = () => {
     if (!topic?.topicId) return;
     setDetail({ open: true, topic, loading: true });
     try {
-      const fullTopic = (await topicApi.getById(topic.topicId)).data;
+      const fullTopic = await queryClient.fetchQuery(topicQueries.detail(topic.topicId));
       setDetail({
         open: true,
         loading: false,
@@ -175,7 +148,7 @@ export const useDiscoverTopics = () => {
     if (!topic) return;
     setInvite((s) => ({ ...s, loading: true }));
     try {
-      const myGroups = (await groupApi.listMine())?.data || [];
+      const myGroups = await queryClient.fetchQuery(groupQueries.mine());
       if (!myGroups.length) {
         notify.error("Không tìm thấy nhóm", "Vui lòng tạo hoặc tham gia một nhóm trước.");
         return;
@@ -188,8 +161,12 @@ export const useDiscoverTopics = () => {
         return;
       }
       await groupApi.inviteMentor(groupId, { mentorUserId: mentor.mentorId, topicId: topic.topicId || topic.id, message });
-      await refetchGroupData();
-      await refetchTopics();
+      // Nhóm có lời mời mentor đang chờ; trạng thái đề tài có thể đổi.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: groupKeys.all(groupId) }),
+        queryClient.invalidateQueries({ queryKey: topicKeys.all() }),
+      ]);
       notify.success(
         "Đã chọn chủ đề",
         `${"Chọn thành công"} "${topic.title}" ${"và gửi lời mời mentor"}`,

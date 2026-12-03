@@ -3,6 +3,7 @@ import { UserRoundCheck } from "lucide-react";
 import AppShell from "./AppShell";
 import { getRoleMenus } from "./roleMenus";
 import { useSession } from "./hooks/useSession";
+import { useActivityInbox } from "./hooks/useGroupActivityNotifications";
 import { useInvitationNotifications } from "./hooks/useInvitationNotifications";
 import { useProfileGate } from "./hooks/useProfileGate";
 import NotificationList from "./NotificationList";
@@ -55,6 +56,7 @@ export default function MainLayout({ children, requireProfile = false }) {
   const { userInfo, role, isAuthenticated, signOut } = useSession();
   const gate = useProfileGate(requireProfile);
   const { notifications, processingId, accept, reject, getNotificationId } = useInvitationNotifications();
+  const inbox = useActivityInbox(isAuthenticated, role);
   const content = children || <Outlet />;
 
   if (!isAuthenticated) return <GuestShell>{content}</GuestShell>;
@@ -62,17 +64,18 @@ export default function MainLayout({ children, requireProfile = false }) {
   const roleKey = normalizeRole(role);
   return (
     <AppShell
-      menus={getRoleMenus(roleKey)}
+      menus={getRoleMenus(roleKey, userInfo?.permissions)}
       homePath={getHomePath(role)}
       profilePath="/profile"
       userInfo={userInfo}
       role={roleKey}
       onSignOut={() => signOut("/")}
       bell={{
-        count: notifications.length,
+        count: notifications.length + inbox.unreadCount,
+        onOpen: inbox.markRead,
         content: (
           <NotificationList
-            items={notifications}
+            items={[...inbox.items, ...notifications]}
             processingId={processingId}
             getNotificationId={getNotificationId}
             onAccept={accept}

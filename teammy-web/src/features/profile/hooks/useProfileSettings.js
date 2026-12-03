@@ -1,8 +1,9 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { profileApi } from "@/features/profile/api/profileApi";
-import { userApi } from "@/features/users/api/userApi";
-import { skillApi } from "@/features/catalog/api/skillApi";
+import { useQuery } from "@tanstack/react-query";
+import { userQueries } from "@/features/users/api/userQueries";
+import { catalogQueries } from "@/features/catalog/api/catalogQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 
@@ -29,55 +30,32 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
   const userInfo = useAuthStore((state) => state.userInfo);
   const [values, setValues] = useState(() => fromProfile(profile));
   const [saving, setSaving] = useState(false);
-  const [availableSkills, setAvailableSkills] = useState([]);
-  const [skillsLoading, setSkillsLoading] = useState(false);
-  const [positions, setPositions] = useState([]);
-  const [positionsLoading, setPositionsLoading] = useState(false);
   const [skillFilter, setSkillFilter] = useState("all");
 
   useEffect(() => {
     setValues(fromProfile(profile));
   }, [profile]);
 
-  // Vị trí theo chuyên ngành; vị trí đã chọn không còn trong danh sách thì bỏ.
+  // Vị trí theo chuyên ngành (lưu đệm); vị trí đã chọn không còn trong danh sách (hoặc tải lỗi) thì bỏ.
+  const majorId = profile?.majorId || userInfo?.majorId || profile?.majorID;
+  const positionsQuery = useQuery(userQueries.positions(majorId));
+  const positions = useMemo(() => (majorId ? (positionsQuery.data ?? []) : []), [majorId, positionsQuery.data]);
+  const positionsLoading = positionsQuery.isFetching;
   useEffect(() => {
-    const majorId = profile?.majorId || userInfo?.majorId || profile?.majorID;
-    if (!majorId) {
-      setPositions([]);
-      setValues((prev) => ({ ...prev, desiredPositionId: "" }));
-      return undefined;
+    if (!majorId || positionsQuery.isError) {
+      setValues((prev) => (prev.desiredPositionId ? { ...prev, desiredPositionId: "" } : prev));
+      return;
     }
-    let active = true;
-    setPositionsLoading(true);
-    userApi
-      .listPositions(majorId)
-      .then((res) => {
-        if (!active) return;
-        const list = Array.isArray(res?.data) ? res.data : [];
-        setPositions(list);
-        const ids = new Set(list.map((p) => p.positionId ?? p.id));
-        setValues((prev) => (prev.desiredPositionId && !ids.has(prev.desiredPositionId) ? { ...prev, desiredPositionId: "" } : prev));
-      })
-      .catch(() => {
-        if (!active) return;
-        setPositions([]);
-        setValues((prev) => ({ ...prev, desiredPositionId: "" }));
-      })
-      .finally(() => active && setPositionsLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [profile?.majorId, profile?.majorID, userInfo?.majorId]);
+    if (!positionsQuery.data) return;
+    const ids = new Set(positionsQuery.data.map((p) => p.positionId ?? p.id));
+    setValues((prev) => (prev.desiredPositionId && !ids.has(prev.desiredPositionId) ? { ...prev, desiredPositionId: "" } : prev));
+  }, [majorId, positionsQuery.data, positionsQuery.isError]);
 
-  useEffect(() => {
-    const majorName = userInfo?.majorName || profile?.major || profile?.majorName;
-    setSkillsLoading(true);
-    skillApi
-      .list({ pageSize: 100, ...(majorName && { major: majorName }) })
-      .then((response) => setAvailableSkills(Array.isArray(response?.data) ? response.data : []))
-      .catch(() => setAvailableSkills([]))
-      .finally(() => setSkillsLoading(false));
-  }, [userInfo?.majorName, profile?.major, profile?.majorName]);
+  // Kỹ năng theo chuyên ngành (lưu đệm danh mục).
+  const majorName = userInfo?.majorName || profile?.major || profile?.majorName;
+  const skillsQuery = useQuery(catalogQueries.skills({ pageSize: 100, ...(majorName && { major: majorName }) }));
+  const availableSkills = useMemo(() => skillsQuery.data ?? [], [skillsQuery.data]);
+  const skillsLoading = skillsQuery.isLoading;
 
   const filteredSkills = useMemo(
     () => (skillFilter === "all" ? availableSkills : availableSkills.filter((s) => s.role?.toLowerCase() === skillFilter.toLowerCase())),

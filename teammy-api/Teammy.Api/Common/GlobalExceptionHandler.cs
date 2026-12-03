@@ -4,7 +4,7 @@ using Teammy.Application.Common.Exceptions;
 namespace Teammy.Api.Common;
 
 /// <summary>Nơi duy nhất chuyển exception thành phản hồi API.</summary>
-public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, RuntimeApiErrors errors) : IExceptionHandler
 {
     private const string UnexpectedError = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.";
 
@@ -27,7 +27,10 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         };
 
         if (statusCode >= StatusCodes.Status500InternalServerError)
+        {
+            errors.Increment();
             logger.LogError(exception, "Lỗi chưa được xử lý tại {Method} {Path}", context.Request.Method, context.Request.Path);
+        }
 
         await context.Response.WriteFailureAsync(statusCode, message, ct);
         return true;

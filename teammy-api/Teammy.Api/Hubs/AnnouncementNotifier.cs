@@ -11,11 +11,9 @@ public sealed class AnnouncementNotifier(IHubContext<NotificationHub> hubContext
         if (recipients.Count == 0)
             return Task.CompletedTask;
 
-        var tasks = recipients
-            .Select(recipient => hubContext.Clients.User(recipient.UserId.ToString())
-                .SendAsync("AnnouncementCreated", announcement, cancellationToken: ct))
-            .ToArray();
-
-        return Task.WhenAll(tasks);
+        // Một lần gửi cho cả danh sách thay vì mỗi người một lần.
+        var userIds = recipients.Select(recipient => recipient.UserId.ToString()).Distinct().ToList();
+        return hubContext.Clients.Users(userIds)
+            .SendAsync("AnnouncementCreated", announcement, cancellationToken: ct);
     }
 }

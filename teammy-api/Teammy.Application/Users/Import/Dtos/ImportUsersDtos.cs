@@ -1,4 +1,8 @@
-﻿namespace Teammy.Application.Users.Import.Dtos;
+﻿using Teammy.Application.Auth.Dtos;
+
+namespace Teammy.Application.Users.Import.Dtos;
+
+public sealed record ImportUsersOperation(ImportUsersResult Result, CredentialDownload? Passwords);
 
 public sealed record ImportUsersResult(
     int TotalRows,

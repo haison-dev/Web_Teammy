@@ -1,8 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { milestoneApi } from "@/features/workspace/api/milestoneApi";
-import { backlogApi } from "@/features/workspace/api/backlogApi";
-import { toList } from "@/shared/utils/collection";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { workspaceQueries } from "@/features/workspace/api/workspaceQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 
 const TIMELINE_PAGE_SIZE = 4;
@@ -25,9 +24,7 @@ const belongsToMilestone = (item, milestoneId, milestoneName) => {
  * filterFrom/filterTo dạng "YYYY-MM-DD" hoặc null.
  */
 export const useTimeline = ({ groupId }) => {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
   const [sortOrder, setSortOrder] = useState("newest");
   const [filterFrom, setFilterFrom] = useState(null);
   const [filterTo, setFilterTo] = useState(null);
@@ -47,23 +44,13 @@ export const useTimeline = ({ groupId }) => {
   };
   const hasRange = Boolean(filterFrom || filterTo);
 
-  useEffect(() => {
-    if (!groupId) return;
-    setLoading(true);
-    setError("");
-    milestoneApi
-      .getTimeline(
-        groupId,
-        (filterFrom ? dayjs(filterFrom) : dayjs().subtract(365, "day")).format("YYYY-MM-DD"),
-        (filterTo ? dayjs(filterTo) : dayjs().add(365, "day")).format("YYYY-MM-DD"),
-      )
-      .then((res) => setItems(res.data?.milestones ?? toList(res.data)))
-      .catch((err) => {
-        setItems([]);
-        setError(getErrorMessage(err) || "Hành động thất bại");
-      })
-      .finally(() => setLoading(false));
-  }, [groupId, filterFrom, filterTo]);
+  // Khoảng ngày tải từ máy chủ (mặc định ±365 ngày); đổi khoảng thì giữ dữ liệu cũ trong lúc tải.
+  const startDate = (filterFrom ? dayjs(filterFrom) : dayjs().subtract(365, "day")).format("YYYY-MM-DD");
+  const endDate = (filterTo ? dayjs(filterTo) : dayjs().add(365, "day")).format("YYYY-MM-DD");
+  const timelineQuery = useQuery({ ...workspaceQueries.timeline(groupId, startDate, endDate), placeholderData: keepPreviousData });
+  const items = useMemo(() => (timelineQuery.error ? [] : (timelineQuery.data ?? [])), [timelineQuery.data, timelineQuery.error]);
+  const loading = timelineQuery.isFetching;
+  const error = timelineQuery.error ? getErrorMessage(timelineQuery.error) || "Hành động thất bại" : "";
 
   const sortedItems = useMemo(() => {
     const filtered = items.filter(
@@ -94,9 +81,12 @@ export const useTimeline = ({ groupId }) => {
     setTaskPage(1);
     setTasksModal({ open: true, title: name || "Cột mốc", tasks: [], loading: true });
     let tasks = getMilestoneTasks(item);
+    // Lấy qua bộ đệm cột mốc/backlog của nhóm (dùng chung với các tab khác).
     if (!tasks.length && groupId) {
       try {
-        const match = toList((await milestoneApi.list(groupId)).data).find((m) => String(m.milestoneId || m.id) === String(milestoneId));
+        const match = (await queryClient.fetchQuery(workspaceQueries.milestones(groupId))).find(
+          (m) => String(m.milestoneId || m.id) === String(milestoneId),
+        );
         tasks = getMilestoneTasks(match);
       } catch {
         tasks = [];
@@ -104,7 +94,7 @@ export const useTimeline = ({ groupId }) => {
     }
     if (!tasks.length && groupId) {
       try {
-        tasks = toList((await backlogApi.list(groupId)).data).filter((b) => belongsToMilestone(b, milestoneId, name));
+        tasks = (await queryClient.fetchQuery(workspaceQueries.backlog(groupId))).filter((b) => belongsToMilestone(b, milestoneId, name));
       } catch {
         tasks = [];
       }

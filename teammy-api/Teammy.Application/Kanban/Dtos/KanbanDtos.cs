@@ -19,7 +19,9 @@ public sealed record TaskVm(
     DateTime? DueDate,
     Guid? BacklogItemId,
     decimal SortOrder,
-    IReadOnlyList<AssigneeVm> Assignees
+    IReadOnlyList<AssigneeVm> Assignees,
+    // Số bình luận, để thẻ trên bảng hiện số lượng mà không phải tải bình luận của từng task.
+    int CommentCount
 );
 
 public sealed record AssigneeVm(
@@ -53,6 +55,6 @@ public sealed record MoveTaskResponse(Guid TaskId, Guid ColumnId, decimal SortOr
 
 
 // Thông tin tối thiểu để kiểm tra quyền và quan hệ với nhóm.
-public sealed record KanbanTaskRef(Guid GroupId, Guid? BacklogItemId);
+public sealed record KanbanTaskRef(Guid GroupId, Guid? BacklogItemId, string Title, Guid ColumnId, IReadOnlyList<Guid> AssigneeIds);
 public sealed record KanbanCommentRef(Guid GroupId, Guid AuthorId);
 public sealed record KanbanBacklogRef(string Status, bool LinkedToOtherTask);

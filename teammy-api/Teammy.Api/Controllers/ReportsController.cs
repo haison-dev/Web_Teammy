@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Reports.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Reports.Services;
 
 namespace Teammy.Api.Controllers;
@@ -10,12 +11,12 @@ namespace Teammy.Api.Controllers;
 public sealed class ReportsController(IReportService service) : BaseApiController
 {
     [HttpGet("options")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Reports.Export)]
     public async Task<ActionResult<ResponseData<ReportSummaryResponse>>> GetSummary([FromQuery] Guid? semesterId, [FromQuery] Guid? majorId, CancellationToken ct)
         => Success(await service.GetSummaryAsync(semesterId, majorId, ct));
 
     [HttpPost("export")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Reports.Export)]
     public async Task<IActionResult> Export([FromBody] ReportExportRequest request, CancellationToken ct)
     {
         var report = await service.ExportAsync(request, ct);

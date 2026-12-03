@@ -1,24 +1,26 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
-
 import { normalizeGroup, mapPendingRequest } from "@/features/groups/utils/groupUtils";
 import { groupApi } from "@/features/groups/api/groupApi";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
-import { toList } from "@/shared/utils/collection";
 import { useInvitationStore } from "@/features/invitations/store/invitationStore";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { useRealtimeEvent, useRealtimeStatus } from "@/shared/realtime/useRealtime";
 
-export const useMyGroups = (navigate) => {
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("groups");
+const EMPTY = [];
+const isApplication = (item) => item.type === "application" || !item.type;
+const isInvitation = (item) => item.type === "invitation" || item.type === "mentor_invitation";
 
-  const [pendingByGroup, setPendingByGroup] = useState({});
-  const [pendingLoading, setPendingLoading] = useState(false);
-  const [invitations, setInvitations] = useState([]);
-  const [invitationsLoading, setInvitationsLoading] = useState(false);
+/**
+ * Trang "Nhóm của tôi": nhóm của mình kèm % tiến độ, đơn ứng tuyển chờ duyệt và lời mời mentor của các nhóm mình làm trưởng.
+ * Dữ liệu qua TanStack Query: mỗi nhóm một query tiến độ / đơn chờ, dùng chung bộ đệm với trang chi tiết nhóm.
+ * Đơn mới qua realtime (store) được gộp vào; sự kiện PendingUpdated làm mới đơn chờ của nhóm đó.
+ */
+export const useMyGroups = (navigate) => {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("groups");
   const [acceptingInvitationId, setAcceptingInvitationId] = useState(null);
   const [rejectingInvitationId, setRejectingInvitationId] = useState(null);
 
@@ -26,74 +28,86 @@ export const useMyGroups = (navigate) => {
   const removeApplication = useInvitationStore((state) => state.removeApplication);
   const isConnected = useRealtimeStatus();
 
-  // Có đơn mới hoặc đơn đổi trạng thái: tải lại danh sách chờ của nhóm (thông báo do useInvitationSync hiển thị).
+  const groupsQuery = useQuery(groupQueries.mine());
+  const baseGroups = useMemo(() => (groupsQuery.data ?? EMPTY).map((g, idx) => normalizeGroup(g, idx)), [groupsQuery.data]);
+  const leaderGroups = useMemo(() => baseGroups.filter((g) => g.isLeader), [baseGroups]);
+
+  // % hoàn thành của từng nhóm (lỗi thì giữ progress gốc).
+  const progressQueries = useQueries({
+    queries: baseGroups.map((g) => ({
+      ...groupQueries.project(g.id),
+      select: (report) => report?.project?.completionPercent,
+    })),
+  });
+  const groups = useMemo(
+    () => baseGroups.map((g, i) => (progressQueries[i]?.data != null ? { ...g, progress: progressQueries[i].data } : g)),
+    // progressQueries là mảng mới mỗi lần render: so theo dữ liệu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseGroups, progressQueries.map((q) => q.data).join("|")],
+  );
+
+  // Đơn chờ của các nhóm mình làm trưởng.
+  const pendingQueries = useQueries({ queries: leaderGroups.map((g) => groupQueries.pendingRequests(g.id)) });
+  const pendingLoading = pendingQueries.some((q) => q.isLoading);
+  const pendingDataKey = pendingQueries.map((q) => q.dataUpdatedAt).join("|");
+
+  const { pendingByGroup, invitations } = useMemo(() => {
+    const byGroup = {};
+    let allInvitations = [];
+    leaderGroups.forEach((group, i) => {
+      const list = pendingQueries[i]?.data ?? EMPTY;
+      const apps = list.filter(isApplication);
+      if (apps.length > 0) byGroup[group.id] = apps.map(mapPendingRequest);
+      allInvitations = allInvitations.concat(list.filter(isInvitation).map((inv) => ({ ...inv, groupId: group.id })));
+    });
+    // Gộp đơn nhận qua realtime (store) mà API chưa trả về.
+    applications
+      .filter((app) => app.status === "pending")
+      .forEach((app) => {
+        const list = byGroup[app.groupId] || [];
+        if (!list.some((item) => item.id === app.id)) byGroup[app.groupId] = [mapPendingRequest(app), ...list];
+      });
+    return { pendingByGroup: byGroup, invitations: allInvitations };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaderGroups, pendingDataKey, applications]);
+
+  // Có đơn mới hoặc đơn đổi trạng thái: làm mới đơn chờ của nhóm (thông báo do useInvitationSync hiển thị).
   useRealtimeEvent("PendingUpdated", (payload) => {
-    if (payload.groupId) refreshPendingForGroup(payload.groupId);
+    if (payload.groupId) queryClient.invalidateQueries({ queryKey: groupKeys.pendingRequests(payload.groupId) });
   });
 
+  // Mở tab đơn ứng tuyển thì vào phòng realtime của các nhóm mình làm trưởng.
   useEffect(() => {
-    if (activeTab === "applications" && isConnected) {
-      const leaderGroups = groups.filter((g) => g.isLeader);
+    if (activeTab !== "applications" || !isConnected) return undefined;
+    leaderGroups.forEach((group) => realtimeClient.joinGroup(group.id));
+    return () => leaderGroups.forEach((group) => realtimeClient.leaveGroup(group.id));
+  }, [activeTab, leaderGroups, isConnected]);
 
-      // Join all leader groups
-      leaderGroups.forEach((group) => {
-        realtimeClient.joinGroup(group.id);
-      });
-
-      // Cleanup: leave all groups when switching tab or unmounting
-      return () => {
-        leaderGroups.forEach((group) => {
-          realtimeClient.leaveGroup(group.id);
-        });
-      };
-    }
-  }, [activeTab, groups, isConnected]);
-
-  // Gộp đơn nhận qua realtime (store) vào danh sách chờ theo id, không ghi đè các đơn đã tải từ API.
-  useEffect(() => {
-    if (applications.length === 0) return;
-    setPendingByGroup((prev) => {
-      const next = { ...prev };
-      applications
-        .filter((app) => app.status === "pending")
-        .forEach((app) => {
-          const list = next[app.groupId] || [];
-          if (!list.some((item) => item.id === app.id)) next[app.groupId] = [mapPendingRequest(app), ...list];
-        });
-      return next;
-    });
-  }, [applications]);
-
-  const hasFetchedGroupsRef = useRef(false);
-
-  const groupsById = useMemo(() => {
-    const map = new Map();
-    groups.forEach((g) => map.set(g.id, g));
-    return map;
-  }, [groups]);
+  const groupsById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
 
   const pendingTotal = useMemo(
-    () =>
-      Object.values(pendingByGroup).reduce(
-        (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
-        0
-      ),
-    [pendingByGroup]
+    () => Object.values(pendingByGroup).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0),
+    [pendingByGroup],
   );
 
   const heroStats = useMemo(
     () => [
-      {
-        label: "Nhóm đang hoạt động",
-        value: groups.filter((g) => g.status !== "closed").length,
-      },
-      {
-        label: "Đơn chờ duyệt",
-        value: pendingTotal,
-      },
+      { label: "Nhóm đang hoạt động", value: groups.filter((g) => g.status !== "closed").length },
+      { label: "Đơn chờ duyệt", value: pendingTotal },
     ],
-    [groups, pendingTotal]
+    [groups, pendingTotal],
   );
+
+  /** Tải lại nhóm của mình cùng tiến độ, đơn chờ (vd. sau khi tạo nhóm). */
+  const reload = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
+      ...baseGroups.map((g) => queryClient.invalidateQueries({ queryKey: groupKeys.all(g.id) })),
+    ]);
+
+  // Bỏ một mục khỏi danh sách chờ trong bộ đệm (sau khi duyệt/từ chối), không cần tải lại.
+  const dropPending = (groupId, requestId) =>
+    queryClient.setQueryData(groupKeys.pendingRequests(groupId), (prev) => (prev || []).filter((item) => item.id !== requestId));
 
   const handleViewGroup = (groupId) => navigate(`/my-group/${groupId}`);
 
@@ -103,9 +117,7 @@ export const useMyGroups = (navigate) => {
 
     const ok = await confirm({
       title: "Rời Nhóm",
-      content: isActiveGroup
-        ? "Nhóm đang hoạt động. Bạn sẽ bị loại khỏi toàn bộ tiến trình."
-        : "Bạn có chắc chắn muốn rời nhóm?",
+      content: isActiveGroup ? "Nhóm đang hoạt động. Bạn sẽ bị loại khỏi toàn bộ tiến trình." : "Bạn có chắc chắn muốn rời nhóm?",
       okText: "Rời khỏi",
       cancelText: "Hủy",
       danger: true,
@@ -114,18 +126,15 @@ export const useMyGroups = (navigate) => {
 
     // Nhóm đang hoạt động thì không được rời.
     if (isActiveGroup) {
-      notify.info(
-        "Không thể rời khi nhóm đang hoạt động",
-        "Vui lòng liên hệ mentor hoặc đợi nhóm đổi trạng thái.",
-        { duration: 5000 },
-      );
+      notify.info("Không thể rời khi nhóm đang hoạt động", "Vui lòng liên hệ mentor hoặc đợi nhóm đổi trạng thái.", { duration: 5000 });
       return;
     }
 
     try {
       await groupApi.leave(groupId);
       notify.success("Đã rời nhóm thành công");
-      await fetchMyGroups();
+      queryClient.removeQueries({ queryKey: groupKeys.all(groupId) });
+      await queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
     } catch (error) {
       // 409: trưởng nhóm phải chuyển quyền trước khi rời nhóm.
       if (error?.status === 409) {
@@ -140,213 +149,56 @@ export const useMyGroups = (navigate) => {
     }
   };
 
-  const handleApprove = async (groupId, request) => {
+  const respondApplication = async (groupId, request, accept) => {
     try {
-      const payload = {
-        type: request.type || "application",
-        postId: request.postId || "",
-      };
-      await groupApi.acceptJoinRequest(groupId, request.id, payload);
+      const payload = { type: request.type || "application", postId: request.postId || "" };
+      if (accept) await groupApi.acceptJoinRequest(groupId, request.id, payload);
+      else await groupApi.rejectJoinRequest(groupId, request.id, payload);
       removeApplication(request.id);
-      setPendingByGroup((prev) => {
-        const clone = { ...prev };
-        clone[groupId] = (clone[groupId] || []).filter(
-          (item) => item.id !== request.id
-        );
-        return clone;
-      });
-      notify.success(`Đã nhận ${request.name} vào nhóm`);
+      dropPending(groupId, request.id);
+      if (accept) {
+        notify.success(`Đã nhận ${request.name} vào nhóm`);
+        // Nhóm có thêm thành viên.
+        queryClient.invalidateQueries({ queryKey: groupKeys.members(groupId) });
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
+      } else {
+        notify.info("Đã từ chối đơn ứng tuyển");
+      }
     } catch {
-          notify.error("Chấp nhận thất bại");
+      notify.error(accept ? "Chấp nhận thất bại" : "Từ chối thất bại");
     }
   };
 
-  const handleReject = async (groupId, request) => {
-    try {
-      const payload = {
-        type: request.type || "application",
-        postId: request.postId || "",
-      };
-      await groupApi.rejectJoinRequest(groupId, request.id, payload);
-      removeApplication(request.id);
-      setPendingByGroup((prev) => {
-        const clone = { ...prev };
-        clone[groupId] = (clone[groupId] || []).filter(
-          (item) => item.id !== request.id
-        );
-        return clone;
-      });
-      notify.info("Đã từ chối đơn ứng tuyển");
-    } catch {
-      notify.error("Từ chối thất bại");
-    }
-  };
-
-  // Accept / reject mentor invitations (type: mentor_invitation)
-  const handleAcceptInvitation = async (invitation) => {
+  // Chấp nhận / từ chối lời mời mentor (type: mentor_invitation).
+  const respondInvitation = async (invitation, accept) => {
     if (!invitation?.groupId || !invitation?.id) return;
-    if (acceptingInvitationId === invitation.id) return; // Prevent double click
-    
+    const busyId = accept ? acceptingInvitationId : rejectingInvitationId;
+    if (busyId === invitation.id) return; // Chặn bấm hai lần.
+    const setBusy = accept ? setAcceptingInvitationId : setRejectingInvitationId;
     try {
-      setAcceptingInvitationId(invitation.id);
-      await groupApi.acceptJoinRequest(invitation.groupId, invitation.id, {
-        type: "mentor_invitation",
-      });
-      setInvitations((prev) =>
-        prev.filter((item) => item.id !== invitation.id)
-      );
-      notify.success("Chấp Nhận");
+      setBusy(invitation.id);
+      if (accept) await groupApi.acceptJoinRequest(invitation.groupId, invitation.id, { type: "mentor_invitation" });
+      else await groupApi.rejectJoinRequest(invitation.groupId, invitation.id, { type: "mentor_invitation" });
+      dropPending(invitation.groupId, invitation.id);
+      if (accept) {
+        notify.success("Chấp Nhận");
+        queryClient.invalidateQueries({ queryKey: groupKeys.detail(invitation.groupId) });
+      } else {
+        notify.info("Từ chối");
+      }
     } catch {
-      notify.info("Chấp nhận thất bại");
+      notify.info(accept ? "Chấp nhận thất bại" : "Từ chối thất bại");
     } finally {
-      setAcceptingInvitationId(null);
+      setBusy(null);
     }
   };
 
-  const handleDeclineInvitation = async (invitation) => {
-    if (!invitation?.groupId || !invitation?.id) return;
-    if (rejectingInvitationId === invitation.id) return; // Prevent double click
-    
-    try {
-      setRejectingInvitationId(invitation.id);
-      await groupApi.rejectJoinRequest(invitation.groupId, invitation.id, {
-        type: "mentor_invitation",
-      });
-      setInvitations((prev) =>
-        prev.filter((item) => item.id !== invitation.id)
-      );
-      notify.info("Từ chối");
-    } catch {
-      notify.info("Từ chối thất bại");
-    } finally {
-      setRejectingInvitationId(null);
-    }
-  };
-
-  const loadPendingApplications = async (dataset) => {
-    const leaderGroups = dataset.filter((g) => g.isLeader);
-    setPendingLoading(true);
-    setInvitationsLoading(true);
-    try {
-      const entries = await Promise.all(
-        leaderGroups.map(async (group) => {
-          try {
-            const res = await groupApi.listPendingRequests(group.id);
-            const payload = res?.data;
-            const list = toList(payload);
-            return [group.id, list];
-          } catch {
-            return [group.id, []];
-          }
-        })
-      );
-
-      // Separate applications and invitations
-      const applicationsByGroup = {};
-      let allInvitations = [];
-
-      entries.forEach(([groupId, list]) => {
-        const applications = list.filter(
-          (item) => item.type === "application" || !item.type
-        );
-        const invitations = list
-          .filter(
-            (item) =>
-              item.type === "invitation" || item.type === "mentor_invitation"
-          )
-          .map((inv) => ({
-            ...inv,
-            groupId,
-          }));
-
-        // Group applications by groupId
-        if (applications.length > 0) {
-          applicationsByGroup[groupId] = applications.map(mapPendingRequest);
-        }
-
-        // Collect all invitations (keep original structure + groupId)
-        allInvitations = allInvitations.concat(invitations);
-      });
-
-      setPendingByGroup(applicationsByGroup);
-      setInvitations(allInvitations);
-    } catch {
-      setPendingByGroup({});
-      setInvitations([]);
-    } finally {
-      setPendingLoading(false);
-      setInvitationsLoading(false);
-    }
-  };
-
-  // Refresh pending applications for a specific group
-  const refreshPendingForGroup = async (groupId) => {
-    try {
-      const res = await groupApi.listPendingRequests(groupId);
-      const list = Array.isArray(res?.data) ? res.data : [];
-
-      const applications = list.filter(
-        (item) => item.type === "application" || !item.type
-      );
-
-      setPendingByGroup((prev) => ({
-        ...prev,
-        [groupId]: applications.map(mapPendingRequest),
-      }));
-    } catch (error) {
-      console.error("Failed to refresh pending for group:", groupId, error);
-    }
-  };
-
-  const fetchMyGroups = async () => {
-    try {
-      setLoading(true);
-      const res = await groupApi.listMine();
-      const arr = Array.isArray(res?.data) ? res.data : [];
-      const normalized = arr.map((g, idx) => normalizeGroup(g, idx));
-
-      // Load completion percent from tracking reports API for each group
-      const groupsWithProgress = await Promise.all(
-        normalized.map(async (group) => {
-          try {
-            const reportRes = await projectReportApi.getProject(group.id);
-            const completionPercent =
-              reportRes?.data?.project?.completionPercent ?? 0;
-            return {
-              ...group,
-              progress: completionPercent,
-            };
-          } catch {
-            return group; // Return group with original progress if report fetch fails
-          }
-        })
-      );
-
-      setGroups(groupsWithProgress);
-      await loadPendingApplications(groupsWithProgress);
-    } catch {
-      setGroups([]);
-      setPendingByGroup({});
-      setInvitations([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (hasFetchedGroupsRef.current) return;
-    hasFetchedGroupsRef.current = true;
-    fetchMyGroups();
-  }, []);
-
-  const activeApplications = Object.entries(pendingByGroup).filter(
-    ([, list]) => Array.isArray(list) && list.length > 0
-  );
+  const activeApplications = Object.entries(pendingByGroup).filter(([, list]) => Array.isArray(list) && list.length > 0);
 
   return {
     // state
     groups,
-    loading,
+    loading: groupsQuery.isLoading,
     heroStats,
     activeTab,
     setActiveTab,
@@ -356,20 +208,17 @@ export const useMyGroups = (navigate) => {
     groupsById,
     activeApplications,
     invitations,
-    invitationsLoading,
+    invitationsLoading: pendingLoading,
 
     // handlers
-    /** Tải lại danh sách nhóm (vd. sau khi tạo nhóm). */
-    reload: fetchMyGroups,
+    reload,
     handleViewGroup,
     handleLeaveGroup,
-    handleApprove,
-    handleReject,
-
-    handleAcceptInvitation,
-    handleDeclineInvitation,
+    handleApprove: (groupId, request) => respondApplication(groupId, request, true),
+    handleReject: (groupId, request) => respondApplication(groupId, request, false),
+    handleAcceptInvitation: (invitation) => respondInvitation(invitation, true),
+    handleDeclineInvitation: (invitation) => respondInvitation(invitation, false),
     acceptingInvitationId,
     rejectingInvitationId,
   };
 };
-

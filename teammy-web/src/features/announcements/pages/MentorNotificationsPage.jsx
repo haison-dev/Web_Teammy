@@ -5,8 +5,8 @@ import { AdminPage, Panel } from "@/shared/components/admin/AdminUi";
 // Cài đặt thông báo của mentor: chưa nối API (route đang ẩn khỏi menu), thay đổi chỉ lưu trên trang này.
 const SECTIONS = [
   { key: "application", icon: <ClipboardList size={18} />, tone: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300", title: "Yêu cầu hướng dẫn", text: "Khi nhóm gửi lời mời hoặc yêu cầu bạn làm mentor." },
-  { key: "tasks", icon: <FileText size={18} />, tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300", title: "Công việcủa nhóm", text: "Khi nhóm tạo hoặc hoàn thành công việc quan trọng." },
-  { key: "deadlines", icon: <CalendarClock size={18} />, tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", title: "Hạn chót", text: "Nhắc khi cột mốcủa nhóm sắp đến hạn hoặc quá hạn." },
+  { key: "tasks", icon: <FileText size={18} />, tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300", title: "Công việc của nhóm", text: "Khi nhóm tạo hoặc hoàn thành công việc quan trọng." },
+  { key: "deadlines", icon: <CalendarClock size={18} />, tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", title: "Hạn chót", text: "Nhắc khi cột mốc của nhóm sắp đến hạn hoặc quá hạn." },
   { key: "digest", icon: <Bell size={18} />, tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300", title: "Tổng hợp hằng tuần", text: "Bản tóm tắt tiến độ các nhóm bạn hướng dẫn." },
 ];
 

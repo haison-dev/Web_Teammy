@@ -100,6 +100,9 @@ public sealed class TopicWriteRepository : ITopicWriteRepository
         await tx.CommitAsync(ct);
     }
 
+    public Task<bool> LockAsync(Guid topicId, CancellationToken ct)
+        => _db.Database.SqlQuery<Guid>($"SELECT topic_id AS [Value] FROM teammy.topics WITH (UPDLOCK, HOLDLOCK) WHERE topic_id = {topicId}").AnyAsync(ct);
+
     public async Task SetStatusAsync(Guid topicId, string status, CancellationToken ct)
     {
         var normalized = NormalizeStatus(status);

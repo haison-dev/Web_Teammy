@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Teammy.Application.Moderation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Teammy.Application.Common.Interfaces;
@@ -36,6 +37,7 @@ public static class DependencyInjection
 
         // Nhóm
         services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IGroupInterventionRepository, GroupInterventionRepository>();
         services.AddScoped<IGroupReadOnlyQueries, GroupReadOnlyQueries>();
         services.AddScoped<IGroupFeedbackRepository, GroupFeedbackRepository>();
         services.AddScoped<IGroupFeedbackReadOnlyQueries, GroupFeedbackReadOnlyQueries>();
@@ -63,6 +65,8 @@ public static class DependencyInjection
 
         // Vai trò
         services.AddScoped<IRoleReadOnlyQueries, RoleReadOnlyQueries>();
+        services.AddScoped<IPermissionRepository, PermissionRepository>();
+        services.AddHostedService<PermissionCatalogSynchronizer>();
 
         // Chuyên ngành
         services.AddScoped<IMajorReadOnlyQueries, MajorReadOnlyQueries>();
@@ -79,6 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IKanbanReadOnlyQueries, KanbanReadOnlyQueries>();
         services.AddScoped<IKanbanRepository, KanbanRepository>();
         services.AddScoped<IGroupAccessQueries, GroupAccessQueries>();
+        services.AddScoped<IGroupMonitoringQueries, GroupMonitoringQueries>();
+        services.AddScoped<IMentorQueries, MentorQueries>();
 
         // Theo dõi tiến độ dự án
         services.AddScoped<IProjectTrackingReadOnlyQueries, ProjectTrackingReadOnlyQueries>();
@@ -102,6 +108,9 @@ public static class DependencyInjection
         // Báo cáo
         services.AddScoped<IReportExportService, ExcelReportExportService>();
 
+        services.AddScoped<Teammy.Application.Activity.Services.IActivityInbox, ActivityInbox>();
+        services.AddScoped<IForumModerationRepository, ForumModerationRepository>();
+        services.AddScoped<IContentModerationService, ContentModerationService>();
         services.AddHostedService<CloseTopicsOnSemesterEndJob>();
         return services;
     }

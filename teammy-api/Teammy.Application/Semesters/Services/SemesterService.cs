@@ -5,7 +5,8 @@ namespace Teammy.Application.Semesters.Services;
 
 public sealed class SemesterService(
     ISemesterRepository repo,
-    ISemesterReadOnlyQueries queries) : ISemesterService
+    ISemesterReadOnlyQueries queries,
+    IUnitOfWork unitOfWork) : ISemesterService
 {
     public async Task<Guid> CreateAsync(SemesterUpsertRequest req, CancellationToken ct)
     {
@@ -44,8 +45,21 @@ public sealed class SemesterService(
         var season = NormalizeSeason(req.Season);
         await EnsureSemesterConstraintsAsync(season, req.Year, id, ct);
 
-        var ok = await repo.UpdateAsync(id, season, req.Year, req.StartDate, req.EndDate, ct);
-        if (!ok) throw new NotFoundException("Không tìm thấy học kỳ.");
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            var current = await GetLockedSemesterAsync(id, ct);
+            if ((current.StartDate != req.StartDate || current.Year != req.Year) && current.Policy is { } policy)
+                EnsurePolicyDatesInRange(req.Year, req.StartDate,
+                    (policy.TeamSelfSelectStart, nameof(policy.TeamSelfSelectStart)),
+                    (policy.TeamSelfSelectEnd, nameof(policy.TeamSelfSelectEnd)),
+                    (policy.TeamSuggestStart, nameof(policy.TeamSuggestStart)),
+                    (policy.TopicSelfSelectStart, nameof(policy.TopicSelfSelectStart)),
+                    (policy.TopicSelfSelectEnd, nameof(policy.TopicSelfSelectEnd)),
+                    (policy.TopicSuggestStart, nameof(policy.TopicSuggestStart)));
+
+            if (!await repo.UpdateAsync(id, season, req.Year, req.StartDate, req.EndDate, ct))
+                throw new NotFoundException("Không tìm thấy học kỳ.");
+        }, ct);
     }
 
     public Task<IReadOnlyList<SemesterSummaryDto>> GetSemestersAsync(CancellationToken ct)
@@ -62,21 +76,48 @@ public sealed class SemesterService(
 
     public async Task UpsertPolicyAsync(Guid id, SemesterPolicyUpsertRequest req, CancellationToken ct)
     {
+        if (req.MaxGroupsPerMentor.HasValue)
+            EnsureMentorLimit(req.MaxGroupsPerMentor.Value);
         if (req.TeamSelfSelectStart > req.TeamSelfSelectEnd)
-            throw new BadRequestException("Khoảng thời gian team self-select (lập nhóm) không hợp lệ.");
+            throw new BadRequestException("TeamSelfSelectEnd phải bằng hoặc sau ngày bắt đầu tự lập nhóm.");
+        if (req.TeamSelfSelectEnd >= req.TeamSuggestStart)
+            throw new BadRequestException("TeamSuggestStart phải sau ngày kết thúc tự lập nhóm.");
+        if (req.TeamSuggestStart > req.TopicSelfSelectStart)
+            throw new BadRequestException("TopicSelfSelectStart phải bằng hoặc sau ngày bắt đầu gợi ý nhóm.");
         if (req.TopicSelfSelectStart > req.TopicSelfSelectEnd)
-            throw new BadRequestException("Khoảng thời gian topic self-select (chọn đề tài) không hợp lệ.");
+            throw new BadRequestException("TopicSelfSelectEnd phải bằng hoặc sau ngày bắt đầu tự chọn đề tài.");
+        if (req.TopicSelfSelectEnd >= req.TopicSuggestStart)
+            throw new BadRequestException("TopicSuggestStart phải sau ngày kết thúc tự chọn đề tài.");
         if (req.DesiredGroupSizeMin <= 0 || req.DesiredGroupSizeMax < req.DesiredGroupSizeMin)
             throw new BadRequestException("Khoảng số lượng thành viên nhóm không hợp lệ.");
 
-        var semester = await queries.GetByIdAsync(id, ct);
-        if (semester is null)
-            throw new NotFoundException("Không tìm thấy học kỳ.");
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            var semester = await GetLockedSemesterAsync(id, ct);
+            EnsurePolicyDatesInRange(semester.Year, semester.StartDate,
+                (req.TeamSelfSelectStart, nameof(req.TeamSelfSelectStart)),
+                (req.TeamSelfSelectEnd, nameof(req.TeamSelfSelectEnd)),
+                (req.TeamSuggestStart, nameof(req.TeamSuggestStart)),
+                (req.TopicSelfSelectStart, nameof(req.TopicSelfSelectStart)),
+                (req.TopicSelfSelectEnd, nameof(req.TopicSelfSelectEnd)),
+                (req.TopicSuggestStart, nameof(req.TopicSuggestStart)));
 
-        EnsurePolicyDatesInRange(req, semester);
+            if (!await repo.UpsertPolicyAsync(id, req, ct))
+                throw new NotFoundException("Không tìm thấy học kỳ.");
+        }, ct);
+    }
 
-        var ok = await repo.UpsertPolicyAsync(id, req, ct);
-        if (!ok) throw new NotFoundException("Không tìm thấy học kỳ.");
+    public async Task SetMentorLimitAsync(Guid id, int maxGroupsPerMentor, CancellationToken ct)
+    {
+        EnsureMentorLimit(maxGroupsPerMentor);
+        if (!await repo.SetMentorLimitAsync(id, maxGroupsPerMentor, ct))
+            throw new NotFoundException("Không tìm thấy quy định của học kỳ.");
+    }
+
+    private static void EnsureMentorLimit(int maxGroupsPerMentor)
+    {
+        if (maxGroupsPerMentor <= 0)
+            throw new BadRequestException("Giới hạn số nhóm của mentor phải lớn hơn 0.");
     }
 
     public async Task ActivateAsync(Guid id, CancellationToken ct)
@@ -99,7 +140,7 @@ public sealed class SemesterService(
         {
             var existing = await queries.GetByIdAsync(excludeId.Value, ct);
             if (existing != null && existing.Year == year)
-                total--; 
+                total--;
         }
 
         if (total >= 3)
@@ -115,22 +156,22 @@ public sealed class SemesterService(
             throw new BadRequestException("StartDate và EndDate phải phù hợp với năm học kỳ.");
     }
 
-    private static void EnsurePolicyDatesInRange(SemesterPolicyUpsertRequest req, SemesterDetailDto semester)
+    private async Task<SemesterDetailDto> GetLockedSemesterAsync(Guid semesterId, CancellationToken ct)
     {
-        void Check(DateOnly date, string fieldName)
-        {
-            if (date.Year < semester.Year - 1 || date.Year > semester.Year)
-                throw new BadRequestException($"{fieldName} phải nằm trong phạm vi một năm so với năm học kỳ.");
+        if (!await repo.LockAsync(semesterId, ct))
+            throw new NotFoundException("Không tìm thấy học kỳ.");
 
-            if (date >= semester.StartDate)
+        return await GetSemesterAsync(semesterId, ct);
+    }
+
+    private static void EnsurePolicyDatesInRange(int year, DateOnly startDate, params (DateOnly Date, string Field)[] dates)
+    {
+        foreach (var (date, fieldName) in dates)
+        {
+            if (date.Year < year - 1 || date.Year > year)
+                throw new BadRequestException($"{fieldName} phải thuộc năm học kỳ hoặc năm liền trước.");
+            if (date >= startDate)
                 throw new BadRequestException($"{fieldName} phải trước ngày bắt đầu học kỳ.");
         }
-
-        Check(req.TeamSelfSelectStart, nameof(req.TeamSelfSelectStart));
-        Check(req.TeamSelfSelectEnd, nameof(req.TeamSelfSelectEnd));
-        Check(req.TeamSuggestStart, nameof(req.TeamSuggestStart));
-        Check(req.TopicSelfSelectStart, nameof(req.TopicSelfSelectStart));
-        Check(req.TopicSelfSelectEnd, nameof(req.TopicSelfSelectEnd));
-        Check(req.TopicSuggestStart, nameof(req.TopicSuggestStart));
     }
 }

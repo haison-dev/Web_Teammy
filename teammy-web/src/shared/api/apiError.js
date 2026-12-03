@@ -7,12 +7,13 @@ export const API_RESULT = Object.freeze({
 
 /** Lỗi duy nhất mà tầng API ném ra. */
 export class ApiError extends Error {
-  constructor({ message = "", status = 0, result = API_RESULT.SYSTEM_ERROR, cause } = {}) {
+  constructor({ message = "", status = 0, result = API_RESULT.SYSTEM_ERROR, reason = null, cause } = {}) {
     super(message, { cause });
     this.name = "ApiError";
     /** Mã HTTP. Bằng 0 khi không nhận được phản hồi từ máy chủ. */
     this.status = status;
     this.result = result;
+    this.reason = reason;
   }
 }
 

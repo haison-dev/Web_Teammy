@@ -146,7 +146,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                 g.Status,
                 g.CreatedAt,
                 g.UpdatedAt,
-                Mentor = g.Mentor == null ? null : new { g.Mentor.UserId, g.Mentor.DisplayName }
+                Mentor = g.Mentors.Where(m => m.IsPrimary).Select(m => new { m.UserId, m.User.DisplayName }).FirstOrDefault()
             })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
@@ -197,139 +197,33 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
         return new ProjectReportVm(summary, tasksReport, snapshot);
     }
 
-    public async Task<MemberScoreReportVm> BuildMemberScoresReportAsync(
-        Guid groupId,
-        DateTime fromUtc,
-        DateTime toUtc,
-        MemberScoreWeightsVm weights,
-        CancellationToken ct)
+    public async Task<MemberPerformanceData> GetMemberPerformanceDataAsync(Guid groupId, CancellationToken ct)
     {
         var members = await db.GroupMembers.AsNoTracking()
             .Where(m => m.GroupId == groupId && (m.Status == "leader" || m.Status == "member"))
-            .Select(m => new
-            {
-                m.UserId,
-                Name = m.User.DisplayName ?? m.User.Email ?? string.Empty
-            })
-            .Distinct()
-            .OrderBy(m => m.Name)
+            .Select(m => new PerformanceMemberRow(m.UserId, m.User.DisplayName ?? m.User.Email, m.User.AvatarUrl, m.Status == "leader"))
             .ToListAsync(ct);
 
-        if (members.Count == 0)
-        {
-            return new MemberScoreReportVm(
-                new MemberScoreRangeVm(DateOnly.FromDateTime(fromUtc), DateOnly.FromDateTime(toUtc)),
-                weights,
-                Array.Empty<MemberScoreVm>()
-            );
-        }
-
-        var memberIds = members.Select(m => m.UserId).ToArray();
-
-        var assignments = await (
-                from ta in db.TaskAssignments.AsNoTracking()
-                join t in db.Tasks.AsNoTracking() on ta.TaskId equals t.TaskId
-                join c in db.Columns.AsNoTracking() on t.ColumnId equals c.ColumnId
-                where t.GroupId == groupId && Enumerable.Contains<Guid>(memberIds, ta.UserId)
-                select new TaskAssignmentRow(
-                    ta.UserId,
-                    ta.AssignedAt,
-                    t.TaskId,
-                    t.Title,
-                    t.Priority,
-                    t.Status,
-                    t.UpdatedAt,
-                    c.IsDone
-                ))
+        var tasks = await db.Tasks.AsNoTracking()
+            .Where(t => t.GroupId == groupId)
+            .Select(t => new PerformanceTaskRow(
+                t.TaskId,
+                t.Title,
+                t.Priority,
+                t.BacklogItem != null ? t.BacklogItem.StoryPoints : null,
+                t.DueDate,
+                t.CompletedAt,
+                t.Column.ColumnName,
+                t.Column.IsDone,
+                t.TaskAssignments.Select(a => new PerformanceAssigneeRow(a.UserId, a.AssignedAt)).ToList()))
             .ToListAsync(ct);
 
-        var grouped = assignments
-            .GroupBy(a => a.UserId)
-            .ToDictionary(g => g.Key, g => g.ToList());
+        var comments = await db.Comments.AsNoTracking()
+            .Where(c => c.Task.GroupId == groupId)
+            .Select(c => new PerformanceCommentRow(c.UserId, c.CreatedAt))
+            .ToListAsync(ct);
 
-        var reportMembers = new List<MemberScoreVm>(members.Count);
-
-        foreach (var member in members)
-        {
-            grouped.TryGetValue(member.UserId, out var rows);
-            rows ??= new List<TaskAssignmentRow>();
-
-            var assignedRows = rows
-                .Where(r => r.AssignedAt >= fromUtc && r.AssignedAt <= toUtc)
-                .ToList();
-
-            var assignedIds = assignedRows
-                .Select(r => r.TaskId)
-                .Distinct()
-                .ToList();
-
-            var doneRows = assignedRows
-                .Where(r => r.IsDone && r.UpdatedAt >= fromUtc && r.UpdatedAt <= toUtc)
-                .GroupBy(r => r.TaskId)
-                .Select(g => g.First())
-                .ToList();
-
-            var byPriority = new Dictionary<string, MemberPriorityScoreVm>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["high"] = new MemberPriorityScoreVm(0, 0),
-                ["medium"] = new MemberPriorityScoreVm(0, 0),
-                ["low"] = new MemberPriorityScoreVm(0, 0)
-            };
-
-            var taskDetails = new List<MemberTaskDetailVm>();
-            var totalScore = 0;
-
-            foreach (var row in doneRows)
-            {
-                var priority = NormalizePriority(row.Priority);
-                var weight = WeightForPriority(priority, weights);
-                totalScore += weight;
-
-                if (byPriority.TryGetValue(priority, out var bucket))
-                    byPriority[priority] = new MemberPriorityScoreVm(bucket.Done + 1, bucket.Score + weight);
-            }
-
-            var detailRows = assignedRows
-                .GroupBy(r => r.TaskId)
-                .Select(g => g.OrderByDescending(x => x.UpdatedAt).First())
-                .ToList();
-
-            foreach (var row in detailRows)
-            {
-                var priority = NormalizePriority(row.Priority);
-                var weight = WeightForPriority(priority, weights);
-                var isDone = row.IsDone && row.UpdatedAt >= fromUtc && row.UpdatedAt <= toUtc;
-                var contributed = isDone ? weight : 0;
-
-                taskDetails.Add(new MemberTaskDetailVm(
-                    row.TaskId,
-                    row.Title,
-                    priority,
-                    weight,
-                    isDone ? "DONE" : (row.Status ?? "TODO"),
-                    isDone ? row.UpdatedAt : null,
-                    contributed
-                ));
-            }
-
-            reportMembers.Add(new MemberScoreVm(
-                member.UserId,
-                member.Name,
-                totalScore,
-                totalScore,
-                0,
-                0,
-                new MemberTaskCountsVm(assignedIds.Count, doneRows.Count),
-                byPriority,
-                taskDetails
-            ));
-        }
-
-        return new MemberScoreReportVm(
-            new MemberScoreRangeVm(DateOnly.FromDateTime(fromUtc), DateOnly.FromDateTime(toUtc)),
-            weights,
-            reportMembers
-        );
+        return new MemberPerformanceData(members, tasks, comments);
     }
 
     private async Task<TaskReportVm> BuildTaskReportInternalAsync(Guid groupId, Guid? milestoneId, CancellationToken ct)
@@ -475,40 +369,6 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         return new TaskReportVm(backlogSummary, columnProgress, milestoneVms);
     }
-
-    private static string NormalizePriority(string? priority)
-    {
-        if (string.IsNullOrWhiteSpace(priority))
-            return "low";
-
-        var p = priority.Trim().ToLowerInvariant();
-        if (p.Contains("high") || p.Contains("urgent") || p.Contains("p0") || p.Contains("p1"))
-            return "high";
-        if (p.Contains("medium") || p.Contains("p2"))
-            return "medium";
-        if (p.Contains("low") || p.Contains("p3"))
-            return "low";
-        return "low";
-    }
-
-    private static int WeightForPriority(string priority, MemberScoreWeightsVm weights)
-        => priority switch
-        {
-            "high" => weights.High,
-            "medium" => weights.Medium,
-            _ => weights.Low
-        };
-
-    private sealed record TaskAssignmentRow(
-        Guid UserId,
-        DateTime AssignedAt,
-        Guid TaskId,
-        string Title,
-        string? Priority,
-        string? Status,
-        DateTime UpdatedAt,
-        bool IsDone
-    );
 
     private IQueryable<BacklogProjection> BuildBacklogQuery(Guid groupId, Guid? backlogItemId = null)
     {
@@ -708,7 +568,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         if (filterByDate)
         {
-            milestonesQuery = milestonesQuery.Where(m => 
+            milestonesQuery = milestonesQuery.Where(m =>
                 m.TargetDate == null || (m.TargetDate >= actualStartDate && m.TargetDate <= actualEndDate));
         }
 
@@ -742,7 +602,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         // Lấy tasks với due_date trong range
         var nowUtc = DateTime.UtcNow;
-        DateTime? startUtc = filterByDate 
+        DateTime? startUtc = filterByDate
             ? DateTime.SpecifyKind(actualStartDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
             : null;
         DateTime? endUtc = filterByDate
@@ -852,12 +712,12 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             .Concat(backlogItemVms.Where(b => b.DueDate.HasValue).Select(b => DateOnly.FromDateTime(b.DueDate!.Value)))
             .ToList();
 
-        var finalStartDate = filterByDate 
-            ? actualStartDate 
+        var finalStartDate = filterByDate
+            ? actualStartDate
             : (allDates.Any() ? allDates.Min() : today);
-        
-        var finalEndDate = filterByDate 
-            ? actualEndDate 
+
+        var finalEndDate = filterByDate
+            ? actualEndDate
             : (allDates.Any() ? allDates.Max() : today);
 
         return new TimelineVm(

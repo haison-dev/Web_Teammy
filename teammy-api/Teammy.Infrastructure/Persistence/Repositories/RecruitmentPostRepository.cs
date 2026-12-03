@@ -90,21 +90,25 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
 
     public async Task UpdateApplicationStatusAsync(Guid applicationId, string newStatus, CancellationToken ct)
     {
-        var c = await db.Candidates.FirstOrDefaultAsync(x => x.CandidateId == applicationId, ct)
-            ?? throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
-        c.Status = newStatus;
-        c.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        var updatedAt = DateTime.UtcNow;
+        var affected = await db.Candidates.Where(c => c.CandidateId == applicationId && c.Status == "pending")
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(c => c.Status, newStatus)
+                .SetProperty(c => c.UpdatedAt, updatedAt), ct);
+        if (affected == 0)
+            throw new ConflictException("Đơn ứng tuyển hoặc lời mời đã được xử lý.");
     }
 
-    public async Task ReactivateApplicationAsync(Guid applicationId, string? message, CancellationToken ct)
+    public async Task ReactivateApplicationAsync(Guid applicationId, string expectedStatus, string? message, CancellationToken ct)
     {
-        var c = await db.Candidates.FirstOrDefaultAsync(x => x.CandidateId == applicationId, ct)
-            ?? throw new NotFoundException("Không tìm thấy đơn ứng tuyển.");
-        c.Status = "pending";
-        if (message is not null) c.Message = message;
-        c.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        var updatedAt = DateTime.UtcNow;
+        var affected = await db.Candidates.Where(c => c.CandidateId == applicationId && c.Status == expectedStatus)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(c => c.Status, "pending")
+                .SetProperty(c => c.Message, c => message ?? c.Message)
+                .SetProperty(c => c.UpdatedAt, updatedAt), ct);
+        if (affected == 0)
+            throw new ConflictException("Trạng thái đơn hoặc lời mời đã thay đổi. Vui lòng tải lại và thử lại.");
     }
 
     public async Task<int> CloseAllOpenPostsForGroupAsync(Guid groupId, CancellationToken ct)
@@ -121,10 +125,10 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
                 join p in db.RecruitmentPosts on c.PostId equals p.PostId
                 where p.GroupId == groupId && c.ApplicantUserId == userId && c.Status == "pending"
                 select c;
-        var items = await q.ToListAsync(ct);
-        if (items.Count == 0) return 0;
-        foreach (var c in items) { c.Status = "rejected"; c.UpdatedAt = DateTime.UtcNow; }
-        return await db.SaveChangesAsync(ct);
+        var updatedAt = DateTime.UtcNow;
+        return await q.ExecuteUpdateAsync(update => update
+            .SetProperty(c => c.Status, "rejected")
+            .SetProperty(c => c.UpdatedAt, updatedAt), ct);
     }
 
     public async Task<int> WithdrawPendingApplicationsForUserInSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct)
@@ -136,16 +140,10 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
                       && c.Status == "pending"
                 select c;
 
-        var items = await q.ToListAsync(ct);
-        if (items.Count == 0) return 0;
-
-        foreach (var c in items)
-        {
-            c.Status = "withdrawn";
-            c.UpdatedAt = DateTime.UtcNow;
-        }
-
-        return await db.SaveChangesAsync(ct);
+        var updatedAt = DateTime.UtcNow;
+        return await q.ExecuteUpdateAsync(update => update
+            .SetProperty(c => c.Status, "withdrawn")
+            .SetProperty(c => c.UpdatedAt, updatedAt), ct);
     }
 
     public async Task<int> RejectPendingProfileInvitationsAsync(Guid ownerUserId, Guid semesterId, Guid keepCandidateId, CancellationToken ct)
@@ -158,15 +156,10 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
                       && c.Status == "pending"
                       && c.CandidateId != keepCandidateId
                 select c;
-        var items = await q.ToListAsync(ct);
-        if (items.Count == 0) return 0;
-        foreach (var c in items)
-        {
-            c.Status = "rejected";
-            c.UpdatedAt = DateTime.UtcNow;
-        }
-
-        return await db.SaveChangesAsync(ct);
+        var updatedAt = DateTime.UtcNow;
+        return await q.ExecuteUpdateAsync(update => update
+            .SetProperty(c => c.Status, "rejected")
+            .SetProperty(c => c.UpdatedAt, updatedAt), ct);
     }
 
     public async Task<int> DeleteProfilePostsForUserAsync(Guid userId, Guid semesterId, CancellationToken ct)

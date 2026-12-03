@@ -1,9 +1,8 @@
 ﻿import { useState } from "react";
 import { ArrowRightCircle, Bug, Layers, Pencil, Plus, Sparkles, Trash2, Wrench } from "lucide-react";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/components/Modal";
-import { BACKLOG_CATEGORIES, BACKLOG_PRIORITIES, BACKLOG_STATUSES, getBacklogItemId, useBacklog } from "@/features/workspace/hooks/useBacklog";
+import { BACKLOG_CATEGORIES, BACKLOG_PRIORITIES, BACKLOG_STATUSES, BACKLOG_STATUS_LABELS, getBacklogItemId, toBacklogStatus, useBacklog } from "@/features/workspace/hooks/useBacklog";
 import { Avatar, DueChip, EmptyState, PriorityBadge } from "@/features/workspace/components/WorkspaceBits";
-import { formatStatusLabel } from "@/features/workspace/utils/taskListUtils";
 
 // Backlog của nhóm (như Jira Backlog): danh sách mục, điểm story, đưa mục vào bảng. Logic: useBacklog.
 
@@ -20,7 +19,7 @@ function BacklogModal({ b, members }) {
     <Modal
       open={b.modalOpen}
       onClose={b.closeModal}
-      title={b.editingId ? "Sửa mục backlog" : "Thêmục backlog"}
+      title={b.editingId ? "Sửa mục backlog" : "Thêm mục backlog"}
       footer={
         <>
           <button type="button" onClick={b.closeModal} className={BUTTON_SECONDARY}>
@@ -86,7 +85,7 @@ function BacklogModal({ b, members }) {
             <select className={INPUT_CLASS} value={b.form.status} onChange={(e) => b.setField("status", e.target.value)}>
               {BACKLOG_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {formatStatusLabel(s)}
+                  {BACKLOG_STATUS_LABELS[s]}
                 </option>
               ))}
             </select>
@@ -106,6 +105,7 @@ export default function BacklogTab({ page, readOnly = false }) {
     onPromoteSuccess: () => board.refetchBoard?.({ showLoading: false }),
     readOnly,
     groupStatus: page.groupStatus,
+    includeClosed: page.includeClosed,
   });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [typed, setTyped] = useState("");
@@ -126,7 +126,7 @@ export default function BacklogTab({ page, readOnly = false }) {
         </div>
         {!readOnly && !b.isGroupClosed && (
           <button type="button" onClick={b.openCreate} className="btn-primary px-4 py-2 text-sm">
-            <Plus size={16} /> Thêmục
+            <Plus size={16} /> Thêm mục
           </button>
         )}
       </div>
@@ -159,13 +159,25 @@ export default function BacklogTab({ page, readOnly = false }) {
                 </span>
                 <PriorityBadge priority={item.priority} showLabel />
                 <DueChip dueDate={item.dueDate} isDone={done} />
-                <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-bold uppercase text-violet-800 dark:bg-violet-950 dark:text-violet-300">
-                  {formatStatusLabel(item.status || "todo")}
+                <span
+                  className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                    done
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                      : "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+                  }`}
+                >
+                  {done ? BACKLOG_STATUS_LABELS.completed : BACKLOG_STATUS_LABELS[toBacklogStatus(item.status)]}
                 </span>
                 {owner ? <Avatar name={owner.name} url={owner.avatarUrl} /> : <span className="h-7 w-7 rounded-full border-2 border-dashed border-line-strong" title="Chưa gán" />}
                 {!readOnly && !b.isGroupClosed && (
                   <span className="flex items-center gap-1">
-                    {!done && (
+                    {/* Hạng mục đã có công việc trên bảng thì không đưa lần nữa (backend cũng chặn). */}
+                    {!done && item.linkedTaskId && (
+                      <span className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-ink-faint" title="Hạng mục đã có công việc trên bảng">
+                        <ArrowRightCircle size={15} /> Đã trên bảng
+                      </span>
+                    )}
+                    {!done && !item.linkedTaskId && (
                       <button type="button" onClick={() => b.promote(item)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-brand-700 hover:bg-brand-100 dark:text-brand-300 dark:hover:bg-brand-600" title="Đưa vào bảng công việc">
                         <ArrowRightCircle size={15} /> Đưa vào bảng
                       </button>

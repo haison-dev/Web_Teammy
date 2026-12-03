@@ -1,34 +1,15 @@
-﻿import { useEffect, useRef, useState } from "react";
-import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
+﻿import { useQuery } from "@tanstack/react-query";
+import { postQueries } from "@/features/posts/api/postQueries";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 
 /**
- * Chi tiết bài tuyển (modal): tải bài theo id khi mở, mỗi id chỉ tải một lần cho tới khi đóng.
+ * Chi tiết bài tuyển (modal): tải bài theo id khi mở (lưu đệm theo id; mở lại không tải lại).
  * memberList gồm trưởng nhóm (isLeader) và thành viên.
  */
 export const useRecruitmentPostDetail = ({ open, postId }) => {
-  const [loading, setLoading] = useState(false);
-  const [post, setPost] = useState(null);
-  const lastFetchedRef = useRef(null);
-
-  useEffect(() => {
-    if (!open || !postId) {
-      if (!open) lastFetchedRef.current = null;
-      return undefined;
-    }
-    if (lastFetchedRef.current === postId) return undefined;
-    lastFetchedRef.current = postId;
-    let mounted = true;
-    setLoading(true);
-    recruitmentPostApi
-      .getById(postId)
-      .then((res) => mounted && setPost(res.data))
-      .catch(() => setPost(null))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-  }, [open, postId]);
+  const query = useQuery({ ...postQueries.recruitmentDetail(postId), enabled: Boolean(open && postId) });
+  const loading = query.isLoading && Boolean(open && postId);
+  const post = query.error ? null : (query.data ?? null);
 
   const group = post?.group;
   const description = post?.description || group?.description || "";

@@ -2,6 +2,7 @@
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { getHomePath } from "@/features/auth/utils/roleUtils";
+import { ROUTER_URL } from "@/shared/constants/routes";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useFormState } from "@/shared/hooks/useFormState";
@@ -30,7 +31,7 @@ export const useLoginForm = ({ onSuccess } = {}) => {
 
   useEffect(() => {
     if (isAuthenticated && (role || userInfo)) {
-      navigate(getHomePath(role || userInfo?.role), { replace: true });
+      navigate(userInfo?.mustChangePassword ? ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE : getHomePath(role || userInfo?.role), { replace: true });
     }
   }, [isAuthenticated, userInfo, role, navigate]);
 
@@ -48,7 +49,7 @@ export const useLoginForm = ({ onSuccess } = {}) => {
       const userData = await login(values.email.trim(), values.password);
       notify.success("Đăng nhập thành công!");
       onSuccess?.(userData);
-      navigate(getHomePath(userData?.role));
+      navigate(userData?.mustChangePassword ? ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE : getHomePath(userData?.role), { replace: true });
     } catch (error) {
       notify.error("Đăng nhập thất bại", getErrorMessage(error, "Vui lòng thử lại."));
     } finally {

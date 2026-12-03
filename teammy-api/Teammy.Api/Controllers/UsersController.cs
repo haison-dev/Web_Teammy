@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Positions.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Positions.Services;
 using Teammy.Application.Users.Dtos;
 using Teammy.Application.Users.Services;
@@ -24,6 +26,11 @@ public sealed class UsersController(
     [Authorize]
     public async Task<ActionResult<ResponseData<UserProfileDto>>> GetProfileById(Guid userId, CancellationToken ct)
         => Success(await profiles.GetProfileAsync(userId, ct));
+
+    [HttpPut("me/staff-profile")]
+    [Authorize(Roles = "mentor,moderator,admin")]
+    public async Task<ActionResult<ResponseData<UserProfileDto>>> UpdateStaffProfile([FromBody] UpdateStaffProfileRequest request, CancellationToken ct)
+        => Success(await profiles.UpdateStaffProfileAsync(CurrentUserId, request, ct));
 
     [HttpPut("me/profile")]
     [Authorize]
@@ -50,43 +57,47 @@ public sealed class UsersController(
 
     // Quản trị
     [HttpGet("admin")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Users.View)]
     public async Task<ActionResult<ResponseData<IReadOnlyList<AdminUserListItemDto>>>> GetAll(CancellationToken ct)
         => Success(await admin.ListAsync(ct));
 
     [HttpGet("admin/{userId:guid}")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Users.View)]
     public async Task<ActionResult<ResponseData<AdminUserDetailDto>>> GetById(Guid userId, CancellationToken ct)
         => Success(await admin.GetAsync(userId, ct));
 
     [HttpPost("admin")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.Manage)]
     public async Task<ActionResult<ResponseData<AdminUserDetailDto>>> Create([FromBody] AdminCreateUserRequest request, CancellationToken ct)
-        => Success(await admin.CreateAsync(request, ct));
+    {
+        var result = await admin.CreateAsync(request, CurrentUserId, ct);
+        Response.Headers.CacheControl = "no-store";
+        return Success(result.User, result.Password);
+    }
 
     [HttpPut("admin/{userId:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Update(Guid userId, [FromBody] AdminUpdateUserRequest request, CancellationToken ct)
     {
-        await admin.UpdateAsync(userId, request, ct);
+        await admin.UpdateAsync(userId, request, CurrentUserId, ct);
         return Success();
     }
 
     [HttpDelete("admin/{userId:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Delete(Guid userId, CancellationToken ct)
     {
-        await admin.DeleteAsync(userId, ct);
+        await admin.DeleteAsync(userId, CurrentUserId, ct);
         return Success();
     }
 
     [HttpGet("admin/roles")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Users.View)]
     public async Task<ActionResult<ResponseData<IReadOnlyList<string>>>> GetRoles(CancellationToken ct)
         => Success(await admin.ListRolesAsync(ct));
 
     [HttpGet("admin/major-stats")]
-    [Authorize(Roles = "admin,moderator")]
+    [HasPermission(Permissions.Reports.Export)]
     public async Task<ActionResult<ResponseData<IReadOnlyList<AdminMajorStatsDto>>>> GetMajorStats([FromQuery] Guid? semesterId, CancellationToken ct)
         => Success(await admin.GetMajorStatsAsync(semesterId, ct));
 }

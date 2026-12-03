@@ -3,6 +3,7 @@
 export const projectReportApi = {
   getProject: (groupId, params) =>
     httpClient.get(`/groups/${groupId}/tracking/reports/project`, { params }),
-  getContributionScores: (groupId, params) =>
-    httpClient.get(`/groups/${groupId}/tracking/scores`, { params }),
+  // Đánh giá thành viên; params: from, to (YYYY-MM-DD), bỏ trống thì tính toàn bộ.
+  getMemberPerformance: (groupId, params) =>
+    httpClient.get(`/groups/${groupId}/tracking/performance`, { params }),
 };

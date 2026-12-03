@@ -1,17 +1,19 @@
 ﻿import { useState } from "react";
 import { AlertTriangle, CalendarClock, ChevronDown, Flag, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/components/Modal";
-import { MILESTONE_STATUSES, getMilestoneId, getMilestoneOverdueInfo, getMilestoneProgress, isMilestoneItemDone, useMilestones } from "@/features/workspace/hooks/useMilestones";
+import { MILESTONE_STATUSES, getMilestoneDisplayStatus, getMilestoneId, getMilestoneOverdueInfo, getMilestoneProgress, isMilestoneItemDone, useMilestones } from "@/features/workspace/hooks/useMilestones";
 import { EmptyState } from "@/features/workspace/components/WorkspaceBits";
 import { formatDate } from "@/features/workspace/utils/workspaceUi";
 
-// Quản lý cột mốcủa nhóm. Chỉ trưởng nhóm được thêm, sửa, xóa, gán mục backlog và gia hạn (backend trả 403 với người khác).
+// Quản lý cột mốc của nhóm. Chỉ trưởng nhóm được thêm, sửa, xóa, gán mục backlog và gia hạn (backend trả 403 với người khác).
 // Logic: useMilestones.
 
 const STATUS = {
   planned: { label: "Dự kiến", chip: "bg-sunken text-ink-soft" },
   in_progress: { label: "Đang thực hiện", chip: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" },
-  done: { label: "Hoàn thành", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
+  completed: { label: "Hoàn thành", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
+  slipped: { label: "Trễ hạn", chip: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300" },
+  blocked: { label: "Bị chặn", chip: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300" },
 };
 
 function MilestoneFormModal({ m }) {
@@ -136,7 +138,12 @@ function ExtendModal({ m }) {
 }
 
 export default function MilestonesTab({ page }) {
-  const m = useMilestones({ groupId: page.groupId, readOnly: !page.canManageStructure, groupStatus: page.groupStatus });
+  const m = useMilestones({
+    groupId: page.groupId,
+    readOnly: !page.canManageStructure,
+    groupStatus: page.groupStatus,
+    includeClosed: page.includeClosed,
+  });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [typed, setTyped] = useState("");
   const canEdit = m.canEdit;
@@ -166,13 +173,13 @@ export default function MilestonesTab({ page }) {
         <p className="px-6 py-14 text-center text-sm text-ink-faint">Đang tải cột mốc...</p>
       ) : m.milestones.length === 0 ? (
         <EmptyState icon={<Flag size={22} />} title="Chưa có cột mốc">
-          {canEdit ? "Tạo cột mốc cho từng giai đoạn của đồ án, rồi gán các mục backlog vào." : "Trưởng nhóm sẽ tạo cácột mốc cho dự án."}
+          {canEdit ? "Tạo cột mốc cho từng giai đoạn của đồ án, rồi gán các mục backlog vào." : "Trưởng nhóm sẽ tạo các cột mốc cho dự án."}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line dark:divide-line">
           {m.milestones.map((item) => {
             const id = getMilestoneId(item);
-            const status = STATUS[String(item.status || "planned").toLowerCase()] || STATUS.planned;
+            const status = STATUS[getMilestoneDisplayStatus(item)] || STATUS.planned;
             const progress = getMilestoneProgress(item);
             const overdue = getMilestoneOverdueInfo(item);
             const expanded = m.expandedMilestoneId === id;

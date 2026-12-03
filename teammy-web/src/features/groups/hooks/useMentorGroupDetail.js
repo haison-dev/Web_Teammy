@@ -1,21 +1,20 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import dayjs from "dayjs";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { groupApi } from "@/features/groups/api/groupApi";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
 import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
 import { useKanbanColumns } from "@/features/workspace/hooks/useKanbanColumns";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
-import { isPendingCloseStatus, mergeContributionScores } from "@/features/groups/utils/groupStatusUtils";
+import { isPendingCloseStatus } from "@/features/groups/utils/groupStatusUtils";
 
 export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "feedback"];
-export const MENTOR_WORKSPACE_TABS = ["kanban", "backlog", "milestones", "reports"];
+export const MENTOR_WORKSPACE_TABS = ["overview", "kanban", "backlog", "milestones", "reports"];
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
-const SCORE_WEIGHTS = { High: 5, Medium: 3, Low: 1 };
 
 const readStorage = (key) => {
   try {
@@ -54,65 +53,27 @@ export const useMentorGroupDetail = () => {
   const navigate = useNavigate();
   const userInfo = useAuthStore((state) => state.userInfo);
   const [activeTab, setActiveTab] = useState("overview");
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("kanban");
-  const [groupDetail, setGroupDetail] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("overview");
+  const queryClient = useQueryClient();
+  const detailQuery = useQuery(groupQueries.detail(id));
+  const membersQuery = useQuery({ ...groupQueries.members(id), select: (list) => list.map(toMember) });
+  const groupDetail = detailQuery.data ?? null;
+  const members = membersQuery.data ?? [];
+  const loading = detailQuery.isLoading;
   const [closeGroupModalOpen, setCloseGroupModalOpen] = useState(false);
   const [closeGroupLoading, setCloseGroupLoading] = useState(false);
-  const [contributionScores, setContributionScores] = useState([]);
-  const [scoreRange, setScoreRange] = useState({ from: dayjs().format("YYYY-MM-DD"), to: dayjs().format("YYYY-MM-DD") });
   const lastHydratedIdRef = useRef(null);
   const lastCloseActionRef = useRef({ action: null, groupId: null, at: 0 });
 
   const groupStatus = groupDetail?.status || "";
-  const isGroupClosed = groupStatus.toLowerCase().includes("closed");
-  const board = useKanbanBoard(id, { skipApiCalls: isGroupClosed, groupStatus });
+  const board = useKanbanBoard(id, { includeClosed: true, groupStatus });
   const kanban = useKanbanColumns({ groupId: id, board, readOnly: true });
 
-  const fetchGroupDetail = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    try {
-      setGroupDetail((await groupApi.getById(id))?.data || null);
-    } catch (error) {
-      logger.error("Failed to fetch group detail:", error);
-      setGroupDetail(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  const fetchContributionScores = useCallback(
-    async (range) => {
-      if (!id) return;
-      try {
-        const payload = (await projectReportApi.getContributionScores(id, { From: range.from, To: range.to, ...SCORE_WEIGHTS })).data;
-        setContributionScores(Array.isArray(payload?.members) ? payload.members : []);
-      } catch (error) {
-        logger.error("Failed to fetch contribution scores:", error);
-        setContributionScores([]);
-      }
-    },
-    [id],
+  // Tải lại thông tin nhóm (trạng thái đóng nhóm thay đổi).
+  const fetchGroupDetail = useCallback(
+    () => (id ? queryClient.invalidateQueries({ queryKey: groupKeys.detail(id) }) : Promise.resolve()),
+    [id, queryClient],
   );
-
-  useEffect(() => {
-    fetchGroupDetail();
-    groupApi
-      .listMembers(id)
-      .then((res) => setMembers((Array.isArray(res?.data) ? res.data : []).map(toMember)))
-      .catch((error) => {
-        logger.error("Failed to fetch group members:", error);
-        setMembers([]);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  useEffect(() => {
-    fetchContributionScores(scoreRange);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchContributionScores]);
 
   // Khôi phục tab đã mở của nhóm này.
   useEffect(() => {
@@ -133,7 +94,12 @@ export const useMentorGroupDetail = () => {
   useEffect(
     () =>
       realtimeClient.on("GroupStatusChanged", (payload) => {
-        if (!payload?.groupId || String(payload.groupId) !== String(id) || !CLOSE_ACTIONS.includes(payload.action)) return;
+        if (!payload?.groupId || String(payload.groupId) !== String(id)) return;
+        if (["activated_by_moderator", "closed_by_moderator"].includes(payload.action)) {
+          fetchGroupDetail();
+          return;
+        }
+        if (!CLOSE_ACTIONS.includes(payload.action)) return;
         fetchGroupDetail();
         const last = lastCloseActionRef.current;
         if (last.action === payload.action && String(last.groupId) === String(payload.groupId) && Date.now() - last.at < 5000) return;
@@ -181,12 +147,6 @@ export const useMentorGroupDetail = () => {
     }
   };
 
-  const recentActivity = Object.values(board.filteredColumns || {})
-    .flat()
-    .filter(Boolean)
-    .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
-    .slice(0, 4);
-
   return {
     loading,
     groupId: id,
@@ -218,14 +178,6 @@ export const useMentorGroupDetail = () => {
     setActiveWorkspaceTab,
     board,
     kanban,
-    recentActivity,
-    contributionStats: mergeContributionScores(contributionScores, members),
-    scoreRange,
-    setScoreRange: (from, to) => {
-      const next = { from: from || scoreRange.from, to: to || scoreRange.to };
-      setScoreRange(next);
-      fetchContributionScores(next);
-    },
     /** Mentor chỉ duyệt đóng nhóm khi nhóm đang chờ đóng. */
     canResolveClose: isMentor && isPendingCloseStatus(groupStatus),
     closeGroupModalOpen,

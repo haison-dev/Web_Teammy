@@ -5,6 +5,7 @@ import EmptyState from "@/shared/components/ui/EmptyState";
 import Guide from "@/shared/components/ui/Guide";
 import Badge from "@/shared/components/ui/Badge";
 import { GUIDES } from "@/shared/constants/guides";
+import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 
 // Nội dung các tab của trang chi tiết nhóm. page: kết quả useGroupDetailPage.
@@ -70,26 +71,12 @@ export function OverviewTab({ page, members }) {
         <Panel
           title="Hoạt động gần đây"
           aside={
-            <Link to={page.workspacePath} className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
-              Mở bảng công việc <ArrowRight size={14} />
+            <Link to={`${page.workspacePath}?tab=activity`} className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
+              Xem tất cả <ArrowRight size={14} />
             </Link>
           }
         >
-          {page.recentActivity.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-faint">Chưa có công việc nào. Tạo công việc đầu tiên trong bảng công việc.</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line">
-              {page.recentActivity.map((task) => (
-                <li key={task.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-2.5 text-ink">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
-                    <span className="truncate">{task.title}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-ink-faint">{timeAgoFrom(task.updatedAt || task.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <RecentGroupActivity groupId={page.group?.id} emptyText="Nhóm chưa có hoạt động nào. Vào không gian làm việc để bắt đầu." />
         </Panel>
       </div>
 

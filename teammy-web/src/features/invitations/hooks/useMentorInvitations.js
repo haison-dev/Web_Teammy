@@ -1,10 +1,15 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invitationApi } from "@/features/invitations/api/invitationApi";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { topicApi } from "@/features/topics/api/topicApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { majorApi } from "@/features/catalog/api/majorApi";
+import { invitationKeys } from "@/features/invitations/api/invitationQueries";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { topicQueries } from "@/features/topics/api/topicQueries";
+import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { queryClient as sharedQueryClient } from "@/shared/api/queryClient";
+import { useQueryError } from "@/shared/hooks/useQueryError";
+import { toList } from "@/shared/utils/collection";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { formatSemesterValue, toOptionArray, uniqueOptions } from "@/features/semesters/utils/semesterUtils";
 
@@ -22,27 +27,14 @@ const getInvitationMajorId = (inv) => inv.majorId || inv.major?.id || inv.major?
 const getInvitationMajorName = (inv) => inv.majorName || inv.major?.name || inv.major?.title || "";
 export const getInvitationMembers = (inv) => ({ current: inv.currentMembers ?? inv.memberCount ?? 0, max: inv.maxMembers ?? inv.capacity ?? 0 });
 
-/** Bổ sung thông tin nhóm và đề tài cho lời mời (API lời mời chỉ có một phần). */
+// Lỗi khi lấy thêm thông tin thì bỏ qua, giữ dữ liệu sẵn có của lời mời.
+const fetchOrNull = (options) => sharedQueryClient.fetchQuery(options).catch(() => null);
+
+/** Bổ sung thông tin nhóm và đề tài cho lời mời (API lời mời chỉ có một phần). Dùng bộ đệm nhóm/đề tài. */
 const enrichInvitation = async (invitation) => {
-  let group = null;
-  if (invitation.groupId) {
-    try {
-      const res = await groupApi.getById(invitation.groupId);
-      group = res?.data || res || null;
-    } catch {
-      group = null;
-    }
-  }
-  let topic = null;
+  const group = invitation.groupId ? await fetchOrNull(groupQueries.detail(invitation.groupId)) : null;
   const topicId = invitation.topicId || group?.topic?.id || group?.topicId;
-  if (topicId) {
-    try {
-      const res = await topicApi.getById(topicId);
-      topic = res?.data || res || null;
-    } catch {
-      topic = null;
-    }
-  }
+  const topic = topicId ? await fetchOrNull(topicQueries.detail(topicId)) : null;
   return {
     ...invitation,
     groupName: invitation.groupName || group?.name || group?.title,
@@ -68,67 +60,96 @@ const enrichInvitation = async (invitation) => {
  */
 export const useMentorInvitations = () => {
   const navigate = useNavigate();
-  const [invitations, setInvitations] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("all");
   const [filters, setFilters] = useState({ semesterId: "all", majorId: "all" });
-  const [semesterOptions, setSemesterOptions] = useState([]);
-  const [majorOptions, setMajorOptions] = useState([]);
-  const [filtersLoading, setFiltersLoading] = useState(false);
   const [acceptingId, setAcceptingId] = useState(null);
   const [rejectingId, setRejectingId] = useState(null);
   const [groupDetailOpen, setGroupDetailOpen] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [groupMembers, setGroupMembers] = useState([]);
-  const [loadingGroupDetail, setLoadingGroupDetail] = useState(false);
-  const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
+  // Thông tin tạm lấy từ lời mời, hiện ngay trong lúc tải chi tiết nhóm.
+  const [selectedInvitation, setSelectedInvitation] = useState(null);
 
   const formatSemesterLabel = (value) => formatSemesterValue(value) || "Đang cập nhật";
   const getInvitationTopic = (inv) => inv.topicTitle || inv.topic?.title || "Chủ Đề Chưa Xác Định";
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        const res = await invitationApi.list();
-        setInvitations(await Promise.all((Array.isArray(res?.data) ? res.data : []).map(enrichInvitation)));
-      } catch {
-        setInvitations([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const listKey = invitationKeys.mentor();
+  const invitationsQuery = useQuery({
+    queryKey: listKey,
+    queryFn: async () => Promise.all(toList((await invitationApi.list())?.data).map(enrichInvitation)),
+  });
+  const invitations = invitationsQuery.data ?? [];
+  const loading = invitationsQuery.isLoading;
 
-    (async () => {
-      setFiltersLoading(true);
-      try {
-        const [semesterRes, majorRes] = await Promise.all([semesterApi.list(), majorApi.list()]);
-        const updating = normalizeStatus("Đang cập nhật");
-        setSemesterOptions(
-          toOptionArray(semesterRes?.data ?? semesterRes)
-            .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
-            .filter((item) => item.id && item.label && normalizeStatus(item.label) !== updating),
-        );
-        setMajorOptions(
-          toOptionArray(majorRes?.data ?? majorRes)
-            .map((item) => ({ id: item.id || item.majorId || item._id, label: item.name || item.title || item.majorName || "" }))
-            .filter((item) => item.id && item.label),
-        );
-      } catch {
-        setSemesterOptions([]);
-        setMajorOptions([]);
-      } finally {
-        setFiltersLoading(false);
-      }
-    })();
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { semesters, isLoading: semestersLoading } = useSemesters();
+  const { majors, isLoading: majorsLoading } = useMajors();
+  const filtersLoading = semestersLoading || majorsLoading;
+  const semesterOptions = useMemo(() => {
+    const updating = normalizeStatus("Đang cập nhật");
+    return toOptionArray(semesters)
+      .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterValue(item) || "Đang cập nhật" }))
+      .filter((item) => item.id && item.label && normalizeStatus(item.label) !== updating);
+  }, [semesters]);
+  const majorOptions = useMemo(
+    () =>
+      toOptionArray(majors)
+        .map((item) => ({ id: item.id || item.majorId || item._id, label: item.name || item.title || item.majorName || "" }))
+        .filter((item) => item.id && item.label),
+    [majors],
+  );
 
+  // Chi tiết và thành viên của nhóm đang xem (tải khi mở hộp thoại, lưu đệm).
+  const viewingGroupId = groupDetailOpen ? selectedInvitation?.groupId : null;
+  const groupQuery = useQuery({ ...groupQueries.detail(viewingGroupId), enabled: Boolean(viewingGroupId) });
+  const membersQuery = useQuery({ ...groupQueries.members(viewingGroupId), enabled: Boolean(viewingGroupId) });
+  useQueryError(membersQuery.error, () => notify.warning("Không tải được danh sách thành viên"));
+  const groupMembers = membersQuery.data ?? [];
+
+  const selectedGroup = useMemo(() => {
+    const invitation = selectedInvitation;
+    if (!invitation) return null;
+    const g = groupQuery.data;
+    if (!g) {
+      return {
+        id: invitation.groupId,
+        name: invitation.groupName || "Nhóm Chưa Đặt Tên",
+        topic: invitation.topicTitle || "Chủ Đề Chưa Xác Định",
+        topicDescription: invitation.topicDescription || invitation.topic?.description || "",
+        description: invitation.description || "",
+        members: invitation.currentMembers || 0,
+        maxMembers: invitation.maxMembers || 0,
+        skills: invitation.skills || [],
+        topicSkills: invitation.topicSkills || [],
+        semesterLabel: formatSemesterValue(getInvitationSemester(invitation)) || "Đang cập nhật",
+      };
+    }
+    return {
+      id: g.id || invitation.groupId,
+      name: g.name || g.title || invitation.groupName || "Nhóm Chưa Đặt Tên",
+      topic: g.topic?.title || g.topicName || invitation.topicTitle || "Chủ Đề Chưa Xác Định",
+      topicDescription: g.topic?.description || invitation.topicDescription || "",
+      description: g.description || "",
+      members: g.currentMembers || g.memberCount || 0,
+      maxMembers: g.maxMembers || g.capacity || 0,
+      skills: Array.isArray(g.skills) ? g.skills : [],
+      topicSkills: Array.isArray(g.topic?.skills) ? g.topic.skills : [],
+      semesterLabel:
+        formatSemesterValue(
+          g.semester?.name ||
+            g.semester?.semesterName ||
+            g.semester?.code ||
+            g.semester?.semesterCode ||
+            g.semesterLabel ||
+            g.semester ||
+            getInvitationSemester(invitation),
+        ) || "Đang cập nhật",
+    };
+  }, [selectedInvitation, groupQuery.data]);
+
+  // Giữ lời mời trong danh sách, chỉ đổi trạng thái trong bộ đệm.
   const setStatus = (invitation, status) => {
     const invitationId = invitation.invitationId || invitation.id;
-    setInvitations((prev) =>
-      prev.map((inv) => (inv.id === invitation.id || inv.invitationId === invitationId ? { ...inv, status } : inv)),
+    queryClient.setQueryData(listKey, (prev) =>
+      (prev || []).map((inv) => (inv.id === invitation.id || inv.invitationId === invitationId ? { ...inv, status } : inv)),
     );
   };
 
@@ -140,6 +161,8 @@ export const useMentorInvitations = () => {
       await invitationApi.accept(invitationId);
       // Giữ lời mời trong danh sách, chỉ đổi trạng thái.
       setStatus(invitation, "accepted");
+      // Mình thành mentor của nhóm: danh sách nhóm hướng dẫn đổi.
+      queryClient.invalidateQueries({ queryKey: groupQueries.mine().queryKey });
       notify.success("Đã chấp nhận");
     } catch {
       notify.warning("Chấp nhận lời mời thất bại.", "Vui lòng thử lại sau.");
@@ -180,62 +203,10 @@ export const useMentorInvitations = () => {
     invitations.map((inv) => ({ id: getInvitationMajorId(inv), label: getInvitationMajorName(inv) })).filter((item) => item.id && item.label),
   );
 
-  const openGroupDetail = async (invitation) => {
+  const openGroupDetail = (invitation) => {
     if (!invitation?.groupId) return;
-    setSelectedGroup({
-      id: invitation.groupId,
-      name: invitation.groupName || "Nhóm Chưa Đặt Tên",
-      topic: invitation.topicTitle || "Chủ Đề Chưa Xác Định",
-      topicDescription: invitation.topicDescription || invitation.topic?.description || "",
-      description: invitation.description || "",
-      members: invitation.currentMembers || 0,
-      maxMembers: invitation.maxMembers || 0,
-      skills: invitation.skills || [],
-      topicSkills: invitation.topicSkills || [],
-      semesterLabel: formatSemesterLabel(getInvitationSemester(invitation)),
-    });
-    setGroupMembers([]);
+    setSelectedInvitation(invitation);
     setGroupDetailOpen(true);
-
-    setLoadingGroupDetail(true);
-    try {
-      const g = (await groupApi.getById(invitation.groupId)).data || {};
-      setSelectedGroup({
-        id: g.id || invitation.groupId,
-        name: g.name || g.title || invitation.groupName || "Nhóm Chưa Đặt Tên",
-        topic: g.topic?.title || g.topicName || invitation.topicTitle || "Chủ Đề Chưa Xác Định",
-        topicDescription: g.topic?.description || invitation.topicDescription || "",
-        description: g.description || "",
-        members: g.currentMembers || g.memberCount || 0,
-        maxMembers: g.maxMembers || g.capacity || 0,
-        skills: Array.isArray(g.skills) ? g.skills : [],
-        topicSkills: Array.isArray(g.topic?.skills) ? g.topic.skills : [],
-        semesterLabel: formatSemesterLabel(
-          g.semester?.name ||
-            g.semester?.semesterName ||
-            g.semester?.code ||
-            g.semester?.semesterCode ||
-            g.semesterLabel ||
-            g.semester ||
-            getInvitationSemester(invitation),
-        ),
-      });
-    } catch {
-      // Giữ thông tin tạm lấy từ lời mời.
-    } finally {
-      setLoadingGroupDetail(false);
-    }
-
-    setLoadingGroupMembers(true);
-    try {
-      const res = await groupApi.listMembers(invitation.groupId);
-      setGroupMembers(Array.isArray(res?.data) ? res.data : []);
-    } catch {
-      setGroupMembers([]);
-      notify.warning("Không tải được danh sách thành viên");
-    } finally {
-      setLoadingGroupMembers(false);
-    }
   };
 
   const openMemberProfile = (member) => {
@@ -272,8 +243,8 @@ export const useMentorInvitations = () => {
     groupDetailOpen,
     selectedGroup,
     groupMembers,
-    loadingGroupDetail,
-    loadingGroupMembers,
+    loadingGroupDetail: groupQuery.isLoading && Boolean(viewingGroupId),
+    loadingGroupMembers: membersQuery.isLoading && Boolean(viewingGroupId),
     openGroupDetail,
     closeGroupDetail: () => setGroupDetailOpen(false),
     openMemberProfile,

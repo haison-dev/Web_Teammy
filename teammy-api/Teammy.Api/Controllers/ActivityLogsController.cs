@@ -1,13 +1,14 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Activity.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Activity.Services;
 
 namespace Teammy.Api.Controllers;
 
 [Route("api/admin/activity-logs")]
-[Authorize(Roles = "admin")]
+[HasPermission(Permissions.System.AuditLogs)]
 public sealed class ActivityLogsController(IActivityLogService service) : BaseApiController
 {
     [HttpGet]

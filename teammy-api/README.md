@@ -78,12 +78,16 @@ These passwords are for local use only.
 
 | Endpoint                                | Purpose                                 |
 | --------------------------------------- | --------------------------------------- |
-| `POST /api/auth/login`                  | `{ "email", "password" }`; JWT in `data.accessToken` |
+| `POST /api/auth/login`                  | `{ "email", "password" }`; JWT in an HttpOnly cookie |
 | `PUT /api/auth/me/password`             | Change your own password                |
 | `PUT /api/auth/users/{userId}/password` | Admin sets a user's password            |
 
-Users created by an admin or imported from Excel have no password. They cannot sign in until an admin
-sets one.
+Moderators enroll students using the semester roster. New students and staff accounts receive a temporary password
+once in an Excel file. By default it expires after 14 days. Existing students keep their password when they are
+enrolled again. The first sign-in requires a new password before using protected features.
+
+The login response body contains the user and `mustChangePassword`. The JWT is sent only via an HttpOnly cookie.
+Changing or resetting a password invalidates existing sessions. Users and admins can also sign out all devices.
 
 ## Configuration
 
@@ -91,6 +95,7 @@ sets one.
 | --------------------------- | ---------------------------------- |
 | `ConnectionStrings:Default` | SQL Server connection string       |
 | `Auth:Jwt:Key`              | Token signing key, at least 32 bytes; never in source |
+| `Auth:TemporaryPassword:LifetimeDays` | Temporary password lifetime in days, defaults to 14 |
 | `Cors:AllowedOrigins`       | Frontend origins allowed to call the API |
 | `Seed:Accounts`             | Development sign-in accounts       |
 

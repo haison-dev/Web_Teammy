@@ -66,11 +66,8 @@ public sealed class MentorFeedbackService(
     public async Task<GroupFeedbackPageDto> ListAsync(Guid groupId, Guid currentUserId, string? status, int page, int pageSize, CancellationToken ct)
     {
         _ = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        var isMember = await groupAccess.IsMemberAsync(groupId, currentUserId, ct);
-        var isLeader = await groupAccess.IsLeaderAsync(groupId, currentUserId, ct);
-        var isMentor = await groupAccess.IsMentorAsync(groupId, currentUserId, ct);
-        if (!isLeader && !isMentor && !isMember)
-            throw new ForbiddenException("Chỉ thành viên, trưởng nhóm hoặc mentor được xem phản hồi của mentor.");
+        if (!await groupAccess.CanViewWorkspaceAsync(groupId, currentUserId, ct))
+            throw new ForbiddenException("Bạn không được xem phản hồi của mentor trong nhóm này.");
 
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToLowerInvariant();
         if (normalizedStatus is not null && !AllowedStatusUpdates.Contains(normalizedStatus) && !string.Equals(normalizedStatus, "submitted", StringComparison.OrdinalIgnoreCase))

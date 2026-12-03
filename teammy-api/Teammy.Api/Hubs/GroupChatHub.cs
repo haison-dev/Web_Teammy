@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.SignalR;
 using Teammy.Api.Common;
 using Teammy.Application.Chat.Services;
+using Teammy.Application.Authorization.Services;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Hubs;
@@ -9,17 +11,23 @@ namespace Teammy.Api.Hubs;
 [Authorize]
 public sealed class GroupChatHub(
     IChatPresenceTracker presenceTracker,
+    IPermissionService permissions,
     IGroupChatService groupChat,
     IChatSessionMessageService sessionChat,
     ILogger<GroupChatHub> logger) : Hub
 {
     public override async Task OnConnectedAsync()
     {
+        if (await permissions.HasAsync(CurrentUser.UserId, Permissions.Reports.Moderate, Context.ConnectionAborted))
+            await Groups.AddToGroupAsync(Context.ConnectionId, ModerationNotifier.GroupName);
         await base.OnConnectedAsync();
-        var user = CurrentUser;
-        logger.LogInformation("Kết nối trò chuyện mới: ConnectionId={ConnectionId}, UserId={UserId}", Context.ConnectionId, user.UserId);
-        await Clients.All.SendAsync("UserOnline", new { userId = user.UserId, displayName = user.DisplayName });
+        logger.LogInformation("Kết nối trò chuyện mới: ConnectionId={ConnectionId}, UserId={UserId}", Context.ConnectionId, CurrentUser.UserId);
     }
+
+    /// <summary>Theo dõi thay đổi của danh sách bài đăng ở diễn đàn.</summary>
+    public Task JoinForum() => Groups.AddToGroupAsync(Context.ConnectionId, ForumGroupName);
+
+    public Task LeaveForum() => Groups.RemoveFromGroupAsync(Context.ConnectionId, ForumGroupName);
 
     public async Task JoinGroup(string groupId)
     {
@@ -81,12 +89,6 @@ public sealed class GroupChatHub(
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var userId = Context.User.GetUserIdOrNull();
-        if (userId.HasValue)
-        {
-            await Clients.All.SendAsync("UserOffline", new { userId, displayName = Context.User.GetDisplayName() });
-        }
-
         foreach (var (sessionId, removedUserId, displayName) in presenceTracker.RemoveConnection(Context.ConnectionId))
         {
             await Clients.Group(GetSessionName(sessionId))
@@ -96,6 +98,7 @@ public sealed class GroupChatHub(
         await base.OnDisconnectedAsync(exception);
     }
 
+    internal const string ForumGroupName = "forum";
     internal static string GetGroupName(Guid groupId) => $"group:{groupId}";
     internal static string GetSessionName(Guid sessionId) => $"session:{sessionId}";
 

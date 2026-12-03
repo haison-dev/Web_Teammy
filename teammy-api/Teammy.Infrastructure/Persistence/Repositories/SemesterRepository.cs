@@ -34,6 +34,11 @@ public sealed class SemesterRepository : ISemesterRepository
         await _db.SaveChangesAsync(ct);
         return entity.SemesterId;
     }
+    public Task<bool> LockAsync(Guid semesterId, CancellationToken ct)
+        => _db.Database.SqlQuery<Guid>(
+            $"SELECT semester_id AS [Value] FROM teammy.semesters WITH (UPDLOCK, HOLDLOCK) WHERE semester_id = {semesterId}")
+            .AnyAsync(ct);
+
     public async Task<bool> UpdateAsync(
         Guid semesterId,
         string season,
@@ -85,29 +90,33 @@ public sealed class SemesterRepository : ISemesterRepository
         policy.TopicSuggestStart     = req.TopicSuggestStart;
         policy.DesiredGroupSizeMin  = req.DesiredGroupSizeMin;
         policy.DesiredGroupSizeMax  = req.DesiredGroupSizeMax;
+        if (req.MaxGroupsPerMentor.HasValue)
+            policy.MaxGroupsPerMentor = req.MaxGroupsPerMentor.Value;
 
         await _db.SaveChangesAsync(ct);
         return true;
     }
+    public async Task<bool> SetMentorLimitAsync(Guid semesterId, int maxGroupsPerMentor, CancellationToken ct)
+        => await _db.SemesterPolicies.Where(p => p.SemesterId == semesterId)
+            .ExecuteUpdateAsync(update => update.SetProperty(p => p.MaxGroupsPerMentor, maxGroupsPerMentor), ct) > 0;
+
     public async Task<bool> ActivateAsync(Guid semesterId, CancellationToken ct)
     {
-        var target = await _db.Semesters
-            .SingleOrDefaultAsync(s => s.SemesterId == semesterId, ct);
+        await using var transaction = await _db.BeginOwnedTransactionAsync(ct);
+        // Tuần tự hóa cả trường hợp chưa có học kỳ đang hoạt động.
+        await _db.Database.SqlQuery<int>(
+            $"SELECT COUNT(*) AS [Value] FROM teammy.semesters WITH (TABLOCKX, HOLDLOCK)")
+            .SingleAsync(ct);
 
-        if (target is null) return false;
+        var target = _db.Semesters.Where(s => s.SemesterId == semesterId);
+        if (!await target.AnyAsync(ct))
+            return false;
 
-        var actives = await _db.Semesters
-            .Where(s => s.IsActive)
-            .ToListAsync(ct);
+        await _db.Semesters.Where(s => s.IsActive && s.SemesterId != semesterId)
+            .ExecuteUpdateAsync(update => update.SetProperty(s => s.IsActive, false), ct);
+        await target.ExecuteUpdateAsync(update => update.SetProperty(s => s.IsActive, true), ct);
 
-        foreach (var s in actives)
-        {
-            s.IsActive = false;
-        }
-
-        target.IsActive = true;
-        await _db.SaveChangesAsync(ct);
-
+        await transaction.CommitAsync(ct);
         return true;
     }
 }

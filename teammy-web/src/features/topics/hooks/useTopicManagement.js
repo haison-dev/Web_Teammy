@@ -1,8 +1,10 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { topicApi } from "@/features/topics/api/topicApi";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { toList } from "@/shared/utils/collection";
+import { topicKeys, topicQueries } from "@/features/topics/api/topicQueries";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
 export const ALL_STATUS = "All Status";
@@ -32,33 +34,23 @@ const toTopicRow = (topic, idx, groupList) => {
 export const useTopicManagement = () => {
   const navigate = useNavigate();
   const [filters, setFilters] = useState({ status: ALL_STATUS, search: "" });
-  const [topics, setTopics] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [currentTopic, setCurrentTopic] = useState(null);
   const [currentTopicId, setCurrentTopicId] = useState(null);
 
-  const fetchTopics = async () => {
-    setLoading(true);
-    try {
-      const list = toList((await topicApi.list()).data);
-      const groupRes = await groupApi.list();
-      const groupList = Array.isArray(groupRes?.data) ? groupRes.data : [];
-      setTopics(list.map((topic, idx) => toTopicRow(topic, idx, groupList)));
-    } catch {
-      notify.error("Không thể tải chủ đề");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchTopics();
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Đề tài và danh sách nhóm (để biết nhóm đã nhận đề tài) tải song song, dùng chung bộ đệm với trang khác.
+  const topicsQuery = useQuery(topicQueries.list());
+  const groupsQuery = useQuery(groupQueries.list());
+  useQueryError(topicsQuery.error || groupsQuery.error, () => notify.error("Không thể tải chủ đề"));
+  const loading = topicsQuery.isLoading || groupsQuery.isLoading;
+  const topics = useMemo(
+    () => (topicsQuery.data ?? []).map((topic, idx) => toTopicRow(topic, idx, groupsQuery.data ?? [])),
+    [topicsQuery.data, groupsQuery.data],
+  );
+  const fetchTopics = () => queryClient.invalidateQueries({ queryKey: topicKeys.all() });
 
   const filteredTopics = useMemo(() => {
     const s = filters.search.toLowerCase().trim();

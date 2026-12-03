@@ -1,9 +1,17 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { invitationApi } from "@/features/invitations/api/invitationApi";
+import { invitationKeys } from "@/features/invitations/api/invitationQueries";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { todoKeys } from "@/features/todos/api/todoQueries";
 import { useInvitationStore } from "@/features/invitations/store/invitationStore";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useGroupStatusNotifications } from "./useGroupStatusNotifications";
+
+
+// Thông báo không đến từ API lời mời: phải giữ lại mỗi khi danh sách lời mời được dựng lại.
+const LOCAL_TYPES = new Set(["application", "group_status"]);
 
 /** Khóa nhận diện một lời mời, dùng để bỏ trùng giữa dữ liệu API và realtime. */
 export const getInviteKey = (inv = {}) => {
@@ -46,7 +54,7 @@ export const useInvitationNotifications = () => {
   const [notifications, setNotifications] = useState([]);
   const [processingId, setProcessingId] = useState(null);
   const processingRef = useRef(null);
-  const fetchedRef = useRef(false);
+  const queryClient = useQueryClient();
 
   const toRealtimeItem = useCallback(
     (inv) => {
@@ -62,8 +70,8 @@ export const useInvitationNotifications = () => {
         candidateId: inv.candidateId,
         title: "Lời mời tham gia nhóm",
         message: isPostInvite
-          ? `${inviter} invited you from a profile post${inv.postTitle ? `: ${inv.postTitle}` : ""}`
-          : `${inviter} invited you to ${inv.groupName || inv.projectName || "a group"}`,
+          ? `${inviter} mời bạn vào nhóm qua bài tìm nhóm${inv.postTitle ? `: ${inv.postTitle}` : " của bạn"}.`
+          : `${inviter} mời bạn tham gia ${inv.groupName || inv.projectName || "một nhóm"}.`,
         time: formatRelative(inv.createdAt),
         actions: ["reject", "accept"],
       };
@@ -82,7 +90,7 @@ export const useInvitationNotifications = () => {
       const unique = new Map();
       items.forEach((item) => item.id && unique.set(item.id, item));
       prev.forEach((item) => {
-        if (item.type === "application" || item.type === "group_status") unique.set(item.id, item);
+        if (LOCAL_TYPES.has(item.type)) unique.set(item.id, item);
       });
       return [...unique.values()];
     });
@@ -108,56 +116,9 @@ export const useInvitationNotifications = () => {
     setNotifications((prev) => [...items, ...prev.filter((n) => n.type !== "application")]);
   }, [applications, formatRelative]);
 
-  // Tải lời mời đang chờ một lần sau khi đăng nhập.
+  // Lời mời đang chờ do useInvitationSync tải vào store (effect ở trên dựng thông báo). Đăng xuất thì xóa chuông.
   useEffect(() => {
-    if (!isAuthenticated) {
-      fetchedRef.current = false;
-      setNotifications([]);
-      return;
-    }
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    (async () => {
-      const realtimeItems = pendingInvitations.map(toRealtimeItem);
-      try {
-        const [directRes, postRes] = await Promise.all([
-          invitationApi.list({ status: "pending" }),
-          invitationApi.listFromProfilePosts({ status: "pending" }),
-        ]);
-        const directItems = (Array.isArray(directRes?.data) ? directRes.data : []).map((i) => ({
-          id: getInviteKey(i) || i.invitationId || i.id,
-          type: "direct",
-          title: "Lời mời tham gia nhóm",
-          message: `${i.invitedByName || "Ai đó"} ${
-            "đã mời bạn tham gia dự án:"
-          } ${i.groupName || ""}`,
-          time: formatRelative(i.createdAt),
-          actions: ["reject", "accept"],
-        }));
-        const postItems = (Array.isArray(postRes?.data) ? postRes.data : []).map((p) => ({
-          id: getInviteKey(p) || `${p.postId}-${p.candidateId}`,
-          type: "post",
-          postId: p.postId,
-          candidateId: p.candidateId,
-          title: "Lời Mời Từ Bài Đăng",
-          message: `${p.leaderDisplayName || "Ai đó"} ${"đã mời bạn từ bài đăng cá nhân của bạn"}`,
-          time: formatRelative(p.createdAt),
-          actions: ["reject", "accept"],
-        }));
-        const unique = new Map();
-        [...realtimeItems, ...directItems, ...postItems].forEach((n) => {
-          const key = getInviteKey(n) || n.id;
-          if (key && !unique.has(key)) unique.set(key, n);
-        });
-        // Giữ lại thông báo đơn ứng tuyển và đóng nhóm đã có, chỉ thay phần lời mời.
-        setNotifications((prev) => [...prev.filter((n) => n.type === "application" || n.type === "group_status"), ...unique.values()]);
-      } catch {
-        setNotifications(realtimeItems);
-      }
-    })();
-    // Chỉ tải lại khi trạng thái đăng nhập đổi; lời mời realtime đã có effect riêng.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!isAuthenticated) setNotifications([]);
   }, [isAuthenticated]);
 
   const respond = async (n, accepted) => {
@@ -175,6 +136,12 @@ export const useInvitationNotifications = () => {
       }
       setNotifications((prev) => prev.filter((x) => x.id !== n.id));
       if (n.invitationId || n.id) removeInvitation(n.invitationId || n.id);
+      queryClient.invalidateQueries({ queryKey: invitationKeys.pending(), refetchType: "none" });
+      if (accepted) {
+        // Vào nhóm mới: nhóm của mình và việc cần làm đổi.
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
+        queryClient.invalidateQueries({ queryKey: todoKeys.all() });
+      }
       if (accepted) notify.success("Đã chấp nhận");
       else notify.info("Đã từ chối");
     } catch {

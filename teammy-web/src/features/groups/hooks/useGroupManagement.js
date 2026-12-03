@@ -1,6 +1,8 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { groupApi } from "@/features/groups/api/groupApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { notify } from "@/shared/feedback/feedbackStore";
 
@@ -59,28 +61,20 @@ export const getModeratorGroupSummary = (group) => {
  */
 export const useGroupManagement = () => {
   const [filters, setFilters] = useState({ status: "All Status", major: "All Major", search: "" });
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [current, setCurrent] = useState(null);
   const { majors } = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
 
-  useEffect(() => {
-    let mounted = true;
-    setLoading(true);
-    groupApi
-      .list()
-      .then((res) => mounted && setRows((Array.isArray(res?.data) ? res.data : []).map(toGroupRow)))
-      .catch(() => notify.error("Không thể tải danh sách nhóm"))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const groupsQuery = useQuery(groupQueries.list());
+  useQueryError(groupsQuery.error, () => notify.error("Không thể tải danh sách nhóm"));
+  const rows = useMemo(() => (groupsQuery.data ?? []).map(toGroupRow), [groupsQuery.data]);
+  const loading = groupsQuery.isLoading;
 
   const openDetail = async (record) => {
     try {
-      const res = await groupApi.getById(record.key);
-      if (res?.data) setCurrent(res.data);
+      // Dùng bộ đệm chi tiết nhóm: mở lại cùng nhóm không gọi API.
+      const data = await queryClient.fetchQuery(groupQueries.detail(record.key));
+      if (data) setCurrent(data);
     } catch {
       notify.error("Không thể tải chi tiết nhóm");
     }

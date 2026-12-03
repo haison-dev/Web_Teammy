@@ -1,4 +1,5 @@
-﻿import { Upload } from "lucide-react";
+﻿import { GUIDES } from "@/shared/constants/guides";
+import { Upload } from "lucide-react";
 import { TOPIC_IMPORT_ACCEPT, useTopicImport } from "@/features/topics/hooks/useTopicImport";
 import { AdminPage, Badge } from "@/shared/components/admin/AdminUi";
 import ImportWizard from "@/shared/components/admin/ImportWizard";
@@ -17,7 +18,7 @@ export default function ImportTopicsPage() {
   const p = useTopicImport();
   const counts = { valid: p.preview.filter((r) => r.statusLabel === "Valid").length, warning: p.preview.filter((r) => r.statusLabel === "Warning").length, error: p.errorCount };
   return (
-    <AdminPage tone="violet" icon={<Upload size={22} />} title="Import đề tài" description="Tạo hàng loạt đề tài từ tệp Excel, CSV hoặc gói .zip có tài liệu đính kèm.">
+    <AdminPage guide={GUIDES.importTopics} tone="violet" icon={<Upload size={22} />} title="Import đề tài" description="Tạo hàng loạt đề tài từ tệp Excel, CSV hoặc gói .zip có tài liệu đính kèm.">
       <ImportWizard
         step={p.step}
         title="đề tài"

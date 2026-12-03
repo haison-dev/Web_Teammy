@@ -2,6 +2,7 @@
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
 using Teammy.Application.Dashboard.Services;
 using Teammy.Application.Feedback.Services;
@@ -9,6 +10,7 @@ using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Services;
 using Teammy.Application.Kanban.Services;
 using Teammy.Application.Majors.Services;
+using Teammy.Application.Mentors.Services;
 using Teammy.Application.Positions.Services;
 using Teammy.Application.Posts.Services;
 using Teammy.Application.ProjectTracking.Services;
@@ -16,6 +18,7 @@ using Teammy.Application.Reports.Services;
 using Teammy.Application.Semesters.Services;
 using Teammy.Application.Skills.Services;
 using Teammy.Application.Todos.Services;
+using Teammy.Application.Moderation;
 using Teammy.Application.Topics.Services;
 using Teammy.Application.Users.Services;
 
@@ -26,16 +29,25 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IActivityLogService, ActivityLogService>();
+        services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<IMentorDirectoryService, MentorDirectoryService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAnnouncementPlanningOverviewService, AnnouncementPlanningOverviewService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ITemporaryPasswordService, TemporaryPasswordService>();
+        services.AddScoped<IAccountAuditService, AccountAuditService>();
         services.AddScoped<IChatConversationService, ChatConversationService>();
         services.AddScoped<IChatSessionMessageService, ChatSessionMessageService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IGroupChatService, GroupChatService>();
         services.AddScoped<IGroupPendingService, GroupPendingService>();
         services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IGroupMonitoringService, GroupMonitoringService>();
+        services.AddScoped<IGroupMembershipService, GroupMembershipService>();
+        services.AddScoped<IGroupInterventionService, GroupInterventionService>();
+        services.AddScoped<GroupTopicMentorService>();
+        services.AddScoped<IWorkspaceWriteService, WorkspaceWriteService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IKanbanService, KanbanService>();
         services.AddScoped<IMajorService, MajorService>();
@@ -46,8 +58,10 @@ public static class DependencyInjection
         services.AddScoped<IRecruitmentPostService, RecruitmentPostService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ISemesterService, SemesterService>();
+        services.AddScoped<ISemesterStudentService, SemesterStudentService>();
         services.AddScoped<ISkillDictionaryService, SkillDictionaryService>();
         services.AddScoped<ITodoService, TodoService>();
+        services.AddScoped<ForumModerationService>();
         services.AddScoped<ITopicService, TopicService>();
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<IUserProfileService, UserProfileService>();

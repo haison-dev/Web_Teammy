@@ -26,7 +26,7 @@ export const PRIORITY_STYLES = {
 
 export const priorityStyle = (value) => PRIORITY_STYLES[String(value || "").toLowerCase()] || null;
 
-/** Màu cột trên bảng: cột "xong" xanh lục, cácột còn lại xoay vòng theo thứ tự. */
+/** Màu cột trên bảng: cột "xong" xanh lục, các cột còn lại xoay vòng theo thứ tự. */
 const STAGE_TONES = [
   { top: "", dot: "bg-ink-faint", chip: "bg-sunken text-ink-soft" },
   { top: "", dot: "bg-brand-500", chip: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" },

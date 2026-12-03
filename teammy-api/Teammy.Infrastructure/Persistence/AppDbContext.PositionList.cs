@@ -32,6 +32,25 @@ public partial class AppDbContext
                 .HasConstraintName("users_desired_position_id_fkey");
         });
 
+        modelBuilder.Entity<StaffProfile>(entity =>
+        {
+            entity.HasKey(e => e.UserId).HasName("staff_profiles_pkey");
+
+            entity.ToTable("staff_profiles", "teammy");
+
+            entity.Property(e => e.AcademicTitle).HasMaxLength(50);
+            entity.Property(e => e.Department).HasMaxLength(200);
+            entity.Property(e => e.ResearchAreas).HasMaxLength(2000);
+            entity.Property(e => e.Bio).HasMaxLength(2000);
+            entity.Property(e => e.OfficeHours).HasMaxLength(300);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.User).WithOne(p => p.StaffProfile)
+                .HasForeignKey<StaffProfile>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("staff_profiles_user_id_fkey");
+        });
+
         ApplySqlServerRules(modelBuilder);
     }
 }

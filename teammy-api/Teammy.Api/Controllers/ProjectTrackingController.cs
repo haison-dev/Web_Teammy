@@ -90,10 +90,11 @@ public sealed class ProjectTrackingController(IProjectTrackingService service) :
     public async Task<ActionResult<ResponseData<ProjectReportVm>>> GetProjectReport(Guid groupId, [FromQuery] Guid? milestoneId, CancellationToken ct)
         => Success(await service.GetProjectReportAsync(groupId, CurrentUserId, milestoneId, ct));
 
-    [HttpGet("scores")]
+    /// <summary>Đánh giá thành viên trong khoảng from..to (không truyền thì tính toàn bộ thời gian của nhóm).</summary>
+    [HttpGet("performance")]
     [Authorize]
-    public async Task<ActionResult<ResponseData<MemberScoreReportVm>>> GetMemberScores(Guid groupId, [FromQuery] MemberScoreQuery req, CancellationToken ct)
-        => Success(await service.GetMemberScoresAsync(groupId, CurrentUserId, req, ct));
+    public async Task<ActionResult<ResponseData<MemberPerformanceReportVm>>> GetMemberPerformance(Guid groupId, [FromQuery] MemberPerformanceQuery query, CancellationToken ct)
+        => Success(await service.GetMemberPerformanceAsync(groupId, CurrentUserId, query, ct));
 
     // Xử lý cột mốc quá hạn
     [HttpGet("milestones/{milestoneId:guid}/overdue-actions")]

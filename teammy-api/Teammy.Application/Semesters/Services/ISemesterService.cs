@@ -11,5 +11,6 @@ public interface ISemesterService
     Task<SemesterDetailDto> GetActiveSemesterAsync(CancellationToken ct);
     Task<SemesterPolicyDto> GetPolicyAsync(Guid id, CancellationToken ct);
     Task UpsertPolicyAsync(Guid id, SemesterPolicyUpsertRequest req, CancellationToken ct);
+    Task SetMentorLimitAsync(Guid id, int maxGroupsPerMentor, CancellationToken ct);
     Task ActivateAsync(Guid id, CancellationToken ct);
 }

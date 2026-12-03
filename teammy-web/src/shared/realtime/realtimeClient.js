@@ -12,6 +12,14 @@ export const REALTIME_EVENTS = Object.freeze([
   "InvitationStatusChanged",
   "PendingUpdated",
   "GroupStatusChanged",
+  "WorkspaceChanged",
+  "GroupActivityCreated",
+  "GroupNotification",
+  "ForumChanged",
+  "ModerationReportCreated",
+  "PermissionsChanged",
+  // Sự kiện nội bộ: phát khi kết nối được khôi phục, để nơi đang xem tải lại phần đã lỡ.
+  "Reconnected",
 ]);
 
 /** Một kết nối SignalR dùng chung cho chat, lời mời và trạng thái nhóm. */
@@ -19,6 +27,9 @@ class RealtimeClient {
   connection = null;
   startPromise = null;
   currentSessionId = null;
+  // Số nơi đang dùng mỗi nhóm (chat, workspace...) để chỉ rời nhóm khi không còn ai cần.
+  groupRefs = new Map();
+  forumRefs = 0;
   retryTimer = null;
   connected = false;
   statusListeners = new Set();
@@ -27,11 +38,14 @@ class RealtimeClient {
   // Nhiều nơi gọi cùng lúc phải dùng chung một lần kết nối.
   start() {
     if (!this.startPromise) {
-      this.startPromise = this.connect().catch((error) => {
-        this.startPromise = null;
-        this.connection = null;
+      const pending = this.connect().catch((error) => {
+        if (this.startPromise === pending) {
+          this.startPromise = null;
+          this.connection = null;
+        }
         throw error;
       });
+      this.startPromise = pending;
     }
     return this.startPromise;
   }
@@ -49,13 +63,24 @@ class RealtimeClient {
     });
 
     connection.onreconnecting(() => this.setConnected(false));
-    connection.onreconnected(() => this.setConnected(true));
+    connection.onreconnected(() => this.handleReconnected());
     connection.onclose(() => this.handleClose(connection));
 
     this.connection = connection;
     await connection.start();
-    this.setConnected(true);
+    if (this.connection === connection) this.setConnected(true);
     return connection;
+  }
+
+  // Kết nối mới không còn nằm trong các nhóm SignalR cũ nên phải vào lại, rồi báo để màn hình tải lại phần đã lỡ.
+  async handleReconnected() {
+    this.setConnected(true);
+    await Promise.all([
+      ...[...this.groupRefs.keys()].map((groupId) => this.invoke("JoinGroup", groupId)),
+      this.currentSessionId ? this.invoke("JoinSession", this.currentSessionId) : null,
+      this.forumRefs > 0 ? this.invoke("JoinForum") : null,
+    ]);
+    this.emit("Reconnected", this.listeners.get("Reconnected"));
   }
 
   // Hết số lần tự kết nối lại mà vẫn đang đăng nhập thì thử kết nối mới.
@@ -100,6 +125,8 @@ class RealtimeClient {
     this.connection = null;
     this.startPromise = null;
     this.currentSessionId = null;
+    this.groupRefs.clear();
+    this.forumRefs = 0;
     if (!connection) return;
     try {
       await connection.stop();
@@ -129,14 +156,14 @@ class RealtimeClient {
     }
   }
 
-  async join(method, id) {
+  async join(method, ...args) {
     try {
       await this.start();
     } catch (error) {
       logger.warn("Không kết nối được realtime", error);
       return;
     }
-    await this.invoke(method, id);
+    await this.invoke(method, ...args);
   }
 
   async joinSession(sessionId) {
@@ -155,11 +182,33 @@ class RealtimeClient {
   }
 
   async joinGroup(groupId) {
-    if (groupId) await this.join("JoinGroup", groupId);
+    if (!groupId) return;
+    const count = this.groupRefs.get(groupId) || 0;
+    this.groupRefs.set(groupId, count + 1);
+    // Đã vào rồi thì không gọi lại (mỗi lần vào hub lại báo "joined" cho cả nhóm).
+    if (count === 0) await this.join("JoinGroup", groupId);
   }
 
   async leaveGroup(groupId) {
-    if (groupId) await this.invoke("LeaveGroup", groupId);
+    if (!groupId) return;
+    const count = this.groupRefs.get(groupId) || 0;
+    if (count > 1) {
+      this.groupRefs.set(groupId, count - 1);
+      return;
+    }
+    this.groupRefs.delete(groupId);
+    if (count === 1) await this.invoke("LeaveGroup", groupId);
+  }
+
+  async joinForum() {
+    this.forumRefs += 1;
+    if (this.forumRefs === 1) await this.join("JoinForum");
+  }
+
+  async leaveForum() {
+    if (this.forumRefs === 0) return;
+    this.forumRefs -= 1;
+    if (this.forumRefs === 0) await this.invoke("LeaveForum");
   }
 
   async typing(groupId, isTyping = false) {

@@ -1,11 +1,16 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import { profileApi } from "@/features/profile/api/profileApi";
-import { profilePostApi } from "@/features/posts/api/profilePostApi";
-import { groupApi } from "@/features/groups/api/groupApi";
+import { profileKeys, profileQueries } from "@/features/profile/api/profileQueries";
+import { mentorKeys } from "@/features/mentors/api/mentorQueries";
+import { authKeys } from "@/features/auth/api/authQueries";
+import { postQueries } from "@/features/posts/api/postQueries";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
+import { isStaffRole, normalizeRole, toStaff } from "@/features/profile/utils/staffProfile";
 
 export const PROFILE_TABS = ["overview", "groups", "posts", "settings"];
 
@@ -25,8 +30,7 @@ export const useProfilePage = () => {
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const { userId: profileUserId } = useParams();
-  const [profileData, setProfileData] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("overview");
 
   // Đã đăng nhập nhưng chưa có thông tin người dùng thì tải lại từ máy chủ.
@@ -38,27 +42,21 @@ export const useProfilePage = () => {
     });
   }, [isAuthenticated, userInfo, refreshUser, navigate]);
 
-  useEffect(() => {
-    if (!isAuthenticated) return undefined;
-    let mounted = true;
-    setProfileLoading(true);
-    setProfileData(null);
-    (profileUserId ? profileApi.getByUserId(profileUserId) : profileApi.getMine())
-      .then((response) => mounted && setProfileData(response?.data || null))
-      .catch((error) =>
-        notify.error("Không tải được hồ sơ", getErrorMessage(error) || "Vui lòng thử lại."),
-      )
-      .finally(() => mounted && setProfileLoading(false));
-    return () => {
-      mounted = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, profileUserId]);
+  // Hồ sơ đang xem (lưu đệm theo người; xem lại không tải lại).
+  const profileOptions = profileUserId ? profileQueries.byUser(profileUserId) : profileQueries.mine();
+  const profileQuery = useQuery({ ...profileOptions, enabled: isAuthenticated });
+  useQueryError(profileQuery.error, (error) => notify.error("Không tải được hồ sơ", getErrorMessage(error) || "Vui lòng thử lại."));
+  const profileData = profileQuery.data ?? null;
 
   /** Gọi sau khi lưu hồ sơ của mình: cập nhật dữ liệu trang và thông tin người dùng đang đăng nhập. */
   const applyUpdate = (updatedData) => {
     if (profileUserId) return;
-    setProfileData(updatedData);
+    queryClient.setQueryData(profileKeys.mine(), updatedData);
+    // Hồ sơ xem nhanh / xem theo id của chính mình cũng đổi.
+    if (userInfo?.userId) queryClient.invalidateQueries({ queryKey: profileKeys.byUser(userInfo.userId) });
+    // Tên, ảnh, hồ sơ giảng viên hiện ở header và danh bạ mentor.
+    queryClient.invalidateQueries({ queryKey: authKeys.me() });
+    queryClient.invalidateQueries({ queryKey: mentorKeys.all() });
     if (updatedData.displayName) {
       updateUserInfo({
         ...userInfo,
@@ -83,11 +81,14 @@ export const useProfilePage = () => {
     phone: profileData?.phone || null,
     gender: profileData?.gender || null,
     studentCode: profileData?.studentCode || null,
-    role: profileData?.role || role || baseUser?.role || "Student",
+    // Vai trò lấy từ hồ sơ đang xem; chỉ dùng vai trò của mình khi xem hồ sơ của chính mình.
+    role: normalizeRole(profileData?.role || (isOwnProfile ? role || baseUser?.role : "")),
+    isStaff: isStaffRole(profileData?.role || (isOwnProfile ? role || baseUser?.role : "")),
+    staff: toStaff(profileData?.staff),
     photoURL: profileData?.avatarUrl || baseUser?.photoURL || baseUser?.avatarUrl || "",
     skillsCompleted: profileData?.skillsCompleted ?? baseUser?.skillsCompleted ?? false,
     skills: skills.length ? skills : null,
-    major: profileData?.majorName || "Software Engineering",
+    major: profileData?.majorName || "",
     majorId: profileData?.majorId || baseUser?.majorId || null,
     desiredPositionId: profileData?.desiredPositionId || baseUser?.desiredPositionId || null,
     desiredPositionName: profileData?.desiredPositionName || profileData?.desiredPosition || baseUser?.desiredPositionName || null,
@@ -97,7 +98,7 @@ export const useProfilePage = () => {
   }, [profileData, profileUserId, userInfo, isOwnProfile, role]);
 
   return {
-    loading: profileLoading && !profileData,
+    loading: profileQuery.isLoading,
     profile,
     isOwnProfile,
     activeTab,
@@ -115,52 +116,32 @@ export const useProfilePage = () => {
  */
 export const useProfileGroups = (userId) => {
   const navigate = useNavigate();
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(false);
+  // Dùng chung bộ đệm "nhóm của tôi" với các trang nhóm.
+  const query = useQuery({
+    ...groupQueries.mine(),
+    enabled: Boolean(userId),
+    select: (list) =>
+      list.map((g, idx) => ({
+        id: g.id || g.groupId || idx,
+        name: g.name || g.groupName || "Project",
+        role: g.role || g.memberRole || "",
+        status: g.status || "Active",
+        progress: g.progress || g.projectProgress || 0,
+        workspaceId: g.workspaceId || g.workspaceID || g.workspace?.id,
+      })),
+  });
 
-  useEffect(() => {
-    if (!userId) return;
-    setLoading(true);
-    groupApi
-      .listMine()
-      .then((response) => {
-        const data = response?.data || [];
-        const list = Array.isArray(data) ? data : data?.items || [];
-        setGroups(
-          list.map((g, idx) => ({
-            id: g.id || g.groupId || idx,
-            name: g.name || g.groupName || "Project",
-            role: g.role || g.memberRole || "",
-            status: g.status || "Active",
-            progress: g.progress || g.projectProgress || 0,
-            workspaceId: g.workspaceId || g.workspaceID || g.workspace?.id,
-          })),
-        );
-      })
-      .catch(() => setGroups([]))
-      .finally(() => setLoading(false));
-  }, [userId]);
-
-  return { groups, loading, openGroup: (groupId) => navigate(`/my-group/${groupId}`) };
+  return { groups: query.data ?? [], loading: query.isLoading && Boolean(userId), openGroup: (groupId) => navigate(`/my-group/${groupId}`) };
 };
 
 /** Bài giới thiệu bản thân của một người (tab "posts"). */
 export const useProfilePosts = (userId) => {
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(false);
+  // Lọc từ bộ đệm bài đăng của diễn đàn (bài cá nhân của người này).
+  const query = useQuery({
+    ...postQueries.list(),
+    enabled: Boolean(userId),
+    select: (all) => all.filter((post) => post.type === "individual" && (post.user?.userId || post.userId) === userId),
+  });
 
-  useEffect(() => {
-    if (!userId) return;
-    setLoading(true);
-    profilePostApi
-      .list()
-      .then((response) => {
-        const all = Array.isArray(response?.data) ? response.data : [];
-        setPosts(all.filter((post) => (post.user?.userId || post.userId) === userId));
-      })
-      .catch(() => setPosts([]))
-      .finally(() => setLoading(false));
-  }, [userId]);
-
-  return { posts, loading };
+  return { posts: query.data ?? [], loading: query.isLoading && Boolean(userId) };
 };

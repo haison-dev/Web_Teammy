@@ -1,39 +1,24 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
+import { groupQueries } from "@/features/groups/api/groupQueries";
 
 /**
- * Báo cáo tiến độ dự án của nhóm (tải một lần mỗi nhóm; nhóm đã đóng thì không tải).
+ * Báo cáo tiến độ dự án của nhóm (TanStack Query, lưu đệm theo nhóm; nhóm đã đóng thì không tải).
  * metrics: completion %, completed, dueSoon, overdue, remaining. overdueItems: mục backlog chưa xong có hạn tới hôm nay.
  */
-export const useProjectReport = ({ groupId, groupStatus }) => {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const fetchedRef = useRef(null);
+export const useProjectReport = ({ groupId, groupStatus, includeClosed = false }) => {
   const isGroupClosed = String(groupStatus || "").toLowerCase().includes("closed");
-
-  useEffect(() => {
-    if (isGroupClosed) {
-      setData(null);
-      setError(null);
-      return;
-    }
-    if (!groupId || fetchedRef.current === groupId) return;
-    fetchedRef.current = groupId;
-    setLoading(true);
-    setError(null);
-    projectReportApi
-      .getProject(groupId)
-      .then((res) => setData(res.data))
-      .catch(() => setError("Không thể tải báo cáo"))
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupId, isGroupClosed]);
+  // Dùng chung bộ đệm với % tiến độ ở trang nhóm (cùng khóa ["group", id, "project"]).
+  const canRead = includeClosed || !isGroupClosed;
+  const query = useQuery({ ...groupQueries.project(groupId), enabled: Boolean(groupId) && canRead });
+  const data = canRead ? query.data : null;
+  const loading = query.isLoading;
+  const error = query.error ? "Không thể tải báo cáo" : null;
 
   const project = data?.project || {};
   const backlog = data?.tasks?.backlog || {};
-  const milestones = data?.tasks?.milestones || [];
+  const milestones = useMemo(() => data?.tasks?.milestones || [], [data]);
 
   const allBacklogItems = useMemo(
     () => milestones.flatMap((m) => (m.items || []).map((item) => ({ ...item, milestoneName: m.name, milestoneId: m.milestoneId }))),

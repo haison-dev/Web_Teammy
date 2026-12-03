@@ -20,8 +20,6 @@ public partial class RecruitmentPost
 
     public string? PositionNeeded { get; set; }
 
-    public int? CurrentMembers { get; set; }
-
     public string Status { get; set; } = null!;
 
     public DateTime? ApplicationDeadline { get; set; }

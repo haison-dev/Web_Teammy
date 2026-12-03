@@ -3,6 +3,7 @@ import MainLayout from "@/app/layouts/MainLayout";
 import PublicLayout from "@/app/layouts/PublicLayout";
 import DashboardLayout from "@/app/layouts/DashboardLayout";
 import ProtectedRoute from "./ProtectedRoute";
+import { ROUTER_URL } from "@/shared/constants/routes";
 
 // Mentor
 const MentorDashboardPage = lazy(() => import("@/features/dashboard/pages/MentorDashboardPage"));
@@ -24,16 +25,21 @@ const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
 const AdminSettingsPage = lazy(() => import("@/features/dashboard/pages/AdminSettingsPage"));
 const ImportUsersPage = lazy(() => import("@/features/users/pages/ImportUsersPage"));
 const ManageSemestersPage = lazy(() => import("@/features/semesters/pages/ManageSemestersPage"));
+const SemesterStudentsPage = lazy(() => import("@/features/semesters/pages/SemesterStudentsPage"));
+const ManageRolesPage = lazy(() => import("@/features/permissions/pages/ManageRolesPage"));
 
 // Common (Public)
 const HomePage = lazy(() => import("@/features/home/pages/HomePage"));
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"));
 const DiscoverTopicsPage = lazy(() => import("@/features/topics/pages/DiscoverTopicsPage"));
+const MentorDirectoryPage = lazy(() => import("@/features/mentors/pages/MentorDirectoryPage"));
 const ForumPage = lazy(() => import("@/features/posts/pages/ForumPage"));
 const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePage"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const FirstPasswordChangePage = lazy(() => import("@/features/auth/pages/FirstPasswordChangePage"));
 const MessagesPage = lazy(() => import("@/features/chat/pages/MessagesPage"));
 
+const ForumModerationPage = lazy(() => import("@/features/posts/pages/ForumModerationPage"));
 const TodayPage = lazy(() => import("@/features/todos/pages/TodayPage"));
 const MyGroupsPage = lazy(() => import("@/features/groups/pages/MyGroupsPage"));
 const GroupDetailPage = lazy(() => import("@/features/groups/pages/GroupDetailPage"));
@@ -43,6 +49,8 @@ const UnauthorizedPage = lazy(() => import("@/features/auth/pages/UnauthorizedPa
 const ModeratorDashboardPage = lazy(() => import("@/features/dashboard/pages/ModeratorDashboardPage"));
 const TopicManagementPage = lazy(() => import("@/features/topics/pages/TopicManagementPage"));
 const GroupManagementPage = lazy(() => import("@/features/groups/pages/GroupManagementPage"));
+const GroupMonitoringPage = lazy(() => import("@/features/groups/pages/GroupMonitoringPage"));
+const ModeratorGroupWorkspacePage = lazy(() => import("@/features/groups/pages/ModeratorGroupWorkspacePage"));
 const ModeratorAnnouncementsPage = lazy(() => import("@/features/announcements/pages/ModeratorAnnouncementsPage"));
 const ImportTopicsPage = lazy(() => import("@/features/topics/pages/ImportTopicsPage"));
 
@@ -53,6 +61,7 @@ const routes = [
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/login", element: <LoginPage /> },
+      { path: ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE, element: <FirstPasswordChangePage /> },
     ],
   },
 
@@ -76,6 +85,7 @@ const routes = [
         children: [
           { path: "/today", element: <TodayPage /> },
           { path: "/discover", element: <DiscoverTopicsPage /> },
+          { path: "/mentors", element: <MentorDirectoryPage /> },
           { path: "/forum", element: <ForumPage /> },
           { path: "/my-group", element: <MyGroupsPage /> },
           { path: "/my-group/:id", element: <GroupDetailPage /> },
@@ -100,14 +110,14 @@ const routes = [
           { index: true, element: <AdminDashboardPage /> },
           { path: "dashboard", element: <AdminDashboardPage /> },
           { path: "users", element: <ManageUsersPage /> },
-          { path: "majors", element: <ManageMajorsPage /> },
-          { path: "positions", element: <ManagePositionsPage /> },
-          { path: "skills", element: <ManageSkillsPage /> },
           { path: "logs", element: <AuditLogsPage /> },
-          { path: "reports", element: <ReportsPage /> },
+          { path: "moderation", element: <ForumModerationPage /> },
+          {
+            element: <ProtectedRoute allowedRoles={["admin"]} permission="roles.manage_permissions" />,
+            children: [{ path: "roles", element: <ManageRolesPage /> }],
+          },
           { path: "settings", element: <AdminSettingsPage /> },
           { path: "import-users", element: <ImportUsersPage /> },
-          { path: "semesters", element: <ManageSemestersPage /> },
         ],
       },
     ],
@@ -148,9 +158,18 @@ const routes = [
           { index: true, element: <ModeratorDashboardPage /> },
           { path: "dashboard", element: <ModeratorDashboardPage /> },
           { path: "group", element: <GroupManagementPage /> },
+          { path: "group/monitoring", element: <GroupMonitoringPage /> },
+          { path: "group/:id/workspace", element: <ModeratorGroupWorkspacePage /> },
           { path: "topic", element: <TopicManagementPage /> },
           { path: "notifications", element: <ModeratorAnnouncementsPage /> },
           { path: "import-topics", element: <ImportTopicsPage /> },
+          { path: "semester-students", element: <SemesterStudentsPage /> },
+          { path: "majors", element: <ManageMajorsPage /> },
+          { path: "positions", element: <ManagePositionsPage /> },
+          { path: "skills", element: <ManageSkillsPage /> },
+          { path: "semesters", element: <ManageSemestersPage /> },
+          { path: "reports", element: <ReportsPage /> },
+          { path: "reports/moderation", element: <ForumModerationPage /> },
         ],
       },
     ],

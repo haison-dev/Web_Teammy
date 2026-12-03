@@ -118,7 +118,7 @@ public partial class AppDbContext
         Check<Group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
         Check<GroupMember>(modelBuilder, "ck_group_members_status", "[status] IN ('pending','member','leader','left','removed','failed','completed')");
         Check<GroupFeedback>(modelBuilder, "ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
-        Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired')");
+        Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
             "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");
         Check<Candidate>(modelBuilder, "ck_candidates_status", "[status] IN ('pending','accepted','rejected','withdrawn','expired')");

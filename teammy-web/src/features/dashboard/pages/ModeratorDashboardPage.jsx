@@ -1,4 +1,5 @@
-﻿import { Link } from "react-router-dom";
+﻿import DashboardTodos from "@/features/todos/components/DashboardTodos";
+import { Link } from "react-router-dom";
 import { AlertCircle, BookOpen, LayoutDashboard, UserMinus, Users, UsersRound } from "lucide-react";
 import { GROUP_STATUS_TONE, TOPIC_STATUS_TONE, useModeratorDashboard } from "@/features/dashboard/hooks/useModeratorDashboard";
 import { AdminPage, Badge, EmptyBlock, Panel, SelectFilter, StatCard } from "@/shared/components/admin/AdminUi";
@@ -35,6 +36,7 @@ export default function ModeratorDashboardPage() {
         />
       }
     >
+      <DashboardTodos role="moderator" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {p.cards.map((c) => {
           const s = CARD_STYLES[c.key] || { icon: <Users size={20} />, tone: "slate" };

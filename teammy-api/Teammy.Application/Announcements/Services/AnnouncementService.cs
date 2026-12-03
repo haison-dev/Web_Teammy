@@ -1,7 +1,9 @@
 ﻿using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Announcements.Dtos;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Common.Utils;
+using Teammy.Domain.Authorization;
 
 namespace Teammy.Application.Announcements.Services;
 
@@ -12,7 +14,8 @@ public sealed class AnnouncementService(
     ISemesterReadOnlyQueries semesterQueries,
     IUserReadOnlyQueries userQueries,
     IGroupAccessQueries groupAccess,
-    IAnnouncementNotifier notifier
+    IAnnouncementNotifier notifier,
+    IPermissionService permissions
 ) : IAnnouncementService
 {
     private const int MaxPreviewPageSize = 200;
@@ -116,21 +119,27 @@ public sealed class AnnouncementService(
         return new AnnouncementRecipientPreviewDto(scope, request.SemesterId, normalizedRole, request.TargetGroupIds, request.TargetUserIds, recipients);
     }
 
-    // Mentor chỉ được gửi thông báo cho các nhóm mình hướng dẫn; moderator và admin không bị giới hạn.
+    // Phạm vi gửi phụ thuộc quyền của vai trò. Quyền "nhóm mình hướng dẫn" vẫn phải là mentor của từng nhóm.
     private async Task EnsureSenderCanTargetAsync(Guid currentUserId, string scope, IReadOnlyList<Guid>? targetGroupIds, CancellationToken ct)
     {
         var sender = await userQueries.GetCurrentUserAsync(currentUserId, ct)
             ?? throw new UnauthenticatedException("Phiên đăng nhập không hợp lệ.");
-        if (!string.Equals(sender.Role, "mentor", StringComparison.OrdinalIgnoreCase))
+        var granted = await permissions.GetForRoleAsync(sender.Role, ct);
+
+        if (granted.Contains(Permissions.Announcements.AnyScope))
             return;
+        if (scope == AnnouncementScopes.Global && granted.Contains(Permissions.Announcements.Global))
+            return;
+        if (!granted.Contains(Permissions.Announcements.OwnGroups))
+            throw new ForbiddenException("Bạn không có quyền gửi thông báo theo phạm vi này.");
 
         if (scope != AnnouncementScopes.Group || targetGroupIds is not { Count: > 0 })
-            throw new ForbiddenException("Mentor chỉ được gửi thông báo cho nhóm mình hướng dẫn (phạm vi group).");
+            throw new ForbiddenException("Bạn chỉ được gửi thông báo cho nhóm mình hướng dẫn (phạm vi group).");
 
         foreach (var groupId in targetGroupIds.Distinct())
         {
             if (!await groupAccess.IsMentorAsync(groupId, currentUserId, ct))
-                throw new ForbiddenException("Mentor chỉ được gửi thông báo cho nhóm mình hướng dẫn.");
+                throw new ForbiddenException("Bạn chỉ được gửi thông báo cho nhóm mình hướng dẫn.");
         }
     }
 
