@@ -53,6 +53,7 @@ public static class Permissions
     public static class Groups
     {
         public const string Monitor = "groups.monitor";
+        public const string Intervene = "groups.intervene";
     }
 
     public static class Announcements
@@ -91,6 +92,7 @@ public static class Permissions
         new(Topics.Manage, "Đề tài", "Quản lý đề tài", "Tạo, sửa, xóa, nhập đề tài."),
 
         new(Groups.Monitor, "Nhóm", "Giám sát nhóm", "Xem workspace, điểm, nhận xét, nhật ký của mọi nhóm."),
+        new(Groups.Intervene, "Nhóm", "Điều phối thành viên nhóm", "Xếp, chuyển, loại thành viên của mọi nhóm; bắt buộc nhập lý do."),
 
         new(Announcements.Global, "Thông báo", "Thông báo toàn hệ thống", "Gửi thông báo phạm vi toàn hệ thống."),
         new(Announcements.AnyScope, "Thông báo", "Thông báo mọi phạm vi", "Gửi thông báo theo mọi phạm vi nghiệp vụ."),
@@ -112,7 +114,7 @@ public static class Permissions
             [RoleNames.Moderator] =
             [
                 Users.View, Semesters.Manage, Semesters.Policy, Semesters.Students, Catalog.Manage, Topics.Manage,
-                Groups.Monitor, Announcements.Global, Announcements.AnyScope, Reports.Export, Dashboard.Academic
+                Groups.Monitor, Groups.Intervene, Announcements.Global, Announcements.AnyScope, Reports.Export, Dashboard.Academic
             ],
             [RoleNames.Mentor] = [Announcements.OwnGroups],
             [RoleNames.Student] = [],

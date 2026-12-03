@@ -11,6 +11,7 @@ public interface IGroupRepository
     Task<string?> LockGroupStatusAsync(Guid groupId, CancellationToken ct);
     Task<bool> LockMembershipUserAsync(Guid userId, CancellationToken ct);
     Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
+    Task UnassignOpenTasksAsync(Guid groupId, Guid userId, CancellationToken ct);
 
     Task CloseGroupAsync(Guid groupId, CancellationToken ct);
 

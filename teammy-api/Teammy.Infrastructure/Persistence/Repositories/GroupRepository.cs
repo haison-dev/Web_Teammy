@@ -127,6 +127,11 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         await tx.CommitAsync(ct);
         return true;
     }
+    public Task UnassignOpenTasksAsync(Guid groupId, Guid userId, CancellationToken ct)
+        => db.TaskAssignments
+            .Where(a => a.UserId == userId && a.Task.GroupId == groupId && !a.Task.Column.IsDone)
+            .ExecuteDeleteAsync(ct);
+
     public async Task CloseGroupAsync(Guid groupId, CancellationToken ct)
     {
         var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct)

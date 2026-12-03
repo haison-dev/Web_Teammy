@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IGroupMonitoringService, GroupMonitoringService>();
         services.AddScoped<IGroupMembershipService, GroupMembershipService>();
+        services.AddScoped<IGroupInterventionService, GroupInterventionService>();
         services.AddScoped<IWorkspaceWriteService, WorkspaceWriteService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IKanbanService, KanbanService>();
