@@ -16,7 +16,8 @@ public interface IProjectTrackingService
     Task AssignMilestoneItemsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, AssignMilestoneItemsRequest req, CancellationToken ct);
     Task RemoveMilestoneItemAsync(Guid groupId, Guid milestoneId, Guid backlogItemId, Guid currentUserId, CancellationToken ct);
     Task<ProjectReportVm> GetProjectReportAsync(Guid groupId, Guid currentUserId, Guid? milestoneId, CancellationToken ct);
-    Task<MemberScoreReportVm> GetMemberScoresAsync(Guid groupId, Guid currentUserId, MemberScoreQuery req, CancellationToken ct);
+    /// <summary>Đánh giá hiệu suất từng thành viên theo công việc được giao, độ phức tạp và tiến độ hoàn thành.</summary>
+    Task<MemberPerformanceReportVm> GetMemberPerformanceAsync(Guid groupId, Guid currentUserId, MemberPerformanceQuery query, CancellationToken ct);
     Task<MilestoneOverdueActionsVm> GetMilestoneOverdueActionsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct);
     Task<MilestoneActionResultVm> ExtendMilestoneAsync(Guid groupId, Guid milestoneId, Guid currentUserId, ExtendMilestoneRequest req, CancellationToken ct);
     Task<MilestoneActionResultVm> MoveMilestoneTasksAsync(Guid groupId, Guid milestoneId, Guid currentUserId, MoveMilestoneTasksRequest req, CancellationToken ct);

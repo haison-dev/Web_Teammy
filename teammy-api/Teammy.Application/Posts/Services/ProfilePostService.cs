@@ -1,6 +1,8 @@
 ﻿using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Dtos;
+using Microsoft.Extensions.Logging;
 using Teammy.Application.Posts.Dtos;
 
 namespace Teammy.Application.Posts.Services;
@@ -9,10 +11,12 @@ public sealed class ProfilePostService(
     IRecruitmentPostRepository repo,
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
-    IGroupRepository groupRepo,
+    IGroupMembershipService membership,
     IUserReadOnlyQueries userQueries,
     IInvitationRepository invitationRepo,
     IInvitationNotifier invitationNotifier,
+    IForumNotifier forumNotifier,
+    ILogger<ProfilePostService> logger,
     IStudentSemesterReadOnlyQueries studentSemesterQueries,
     ISemesterReadOnlyQueries semesterQueries,
     IUnitOfWork unitOfWork) : IProfilePostService
@@ -33,7 +37,7 @@ public sealed class ProfilePostService(
             ?? throw new ConflictException("Không tìm thấy người dùng.");
         var targetMajor = req.MajorId ?? userDetail.MajorId;
 
-        return await repo.CreateRecruitmentPostAsync(
+        var postId = await repo.CreateRecruitmentPostAsync(
             semesterId,
             postType: "individual",
             groupId: null,
@@ -45,6 +49,8 @@ public sealed class ProfilePostService(
             requiredSkillsJson: null,
             applicationDeadline: null,
             ct);
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", postId, "created", currentUserId), logger, ct);
+        return postId;
     }
 
     // Giao diện luôn hiển thị học kỳ, chuyên ngành và tác giả của bài đăng.
@@ -114,6 +120,7 @@ public sealed class ProfilePostService(
             requiredSkillsJson: null,
             applicationDeadline: null,
             ct);
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", profilePostId, "updated", currentUserId), logger, ct);
     }
 
     public async Task DeleteAsync(Guid profilePostId, Guid currentUserId, CancellationToken ct)
@@ -124,6 +131,7 @@ public sealed class ProfilePostService(
         if (owner.OwnerUserId is null || owner.OwnerUserId.Value != currentUserId)
             throw new ForbiddenException("Đây không phải bài hồ sơ của bạn.");
         await repo.DeletePostAsync(profilePostId, ct);
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", profilePostId, "deleted", currentUserId), logger, ct);
     }
 
    public async Task InviteAsync(Guid profilePostId, Guid currentUserId, CancellationToken ct)
@@ -149,22 +157,7 @@ public sealed class ProfilePostService(
         if (activeCount >= maxMembers)
             throw new ConflictException("Nhóm đã đủ thành viên.");
 
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(
-            owner.OwnerUserId.Value,
-            owner.SemesterId,
-            ct);
-
-        if (hasActive)
-            throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
-
-        var ownerDetail = await userQueries.GetAdminDetailAsync(owner.OwnerUserId.Value, ct)
-            ?? throw new ConflictException("Không tìm thấy hồ sơ người dùng.");
-        var studentMajorId = ownerDetail.MajorId;
-        if (groupDetail.MajorId.HasValue)
-        {
-            if (!studentMajorId.HasValue || studentMajorId.Value != groupDetail.MajorId.Value)
-                throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
-        }
+        await membership.EnsureEligibleAsync(groupId, owner.OwnerUserId.Value, ct);
 
         var existing = await queries.FindApplicationByPostAndGroupAsync(profilePostId, groupId, ct);
         if (existing.HasValue)
@@ -173,7 +166,7 @@ public sealed class ProfilePostService(
             if (string.Equals(status, "pending", StringComparison.OrdinalIgnoreCase))
                 throw new ConflictException($"Nhóm đã gửi lời mời cho bài đăng này.");
 
-            await repo.ReactivateApplicationAsync(applicationId, null, ct);
+            await repo.ReactivateApplicationAsync(applicationId, status, null, ct);
             await BroadcastProfileInvitationAsync(owner.OwnerUserId.Value, groupId, groupDetail.Name, currentUserId, applicationId, ct);
             return;
         }
@@ -199,26 +192,11 @@ public sealed class ProfilePostService(
         if (!string.Equals(invitation.Status, "pending", StringComparison.OrdinalIgnoreCase))
             throw new ConflictException("Lời mời đã được xử lý.");
 
-        var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(invitation.GroupId, ct);
-        if (activeCount >= maxMembers)
-            throw new ConflictException("Nhóm đã đủ thành viên.");
-
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(currentUserId, invitation.SemesterId, ct);
-        if (hasActive)
-            throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
-
-        var userDetail = await userQueries.GetAdminDetailAsync(currentUserId, ct)
-            ?? throw new ConflictException("Không tìm thấy hồ sơ người dùng.");
-        var userMajor = userDetail.MajorId;
-        if (invitation.GroupMajorId.HasValue)
-        {
-            if (!userMajor.HasValue || userMajor.Value != invitation.GroupMajorId.Value)
-                throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
-        }
         var revoked = await unitOfWork.ExecuteAsync(async () =>
         {
-            await groupRepo.AddMembershipAsync(invitation.GroupId, currentUserId, invitation.SemesterId, "member", ct);
-            await repo.UpdateApplicationStatusAsync(candidateId, "accepted", ct);
+            await membership.AddMemberAsync(invitation.GroupId, currentUserId,
+                () => repo.UpdateApplicationStatusAsync(candidateId, "accepted", ct), ct);
+            await repo.RejectPendingApplicationsForUserInGroupAsync(invitation.GroupId, currentUserId, ct);
             await repo.RejectPendingProfileInvitationsAsync(currentUserId, invitation.SemesterId, candidateId, ct);
             await repo.DeleteProfilePostsForUserAsync(currentUserId, invitation.SemesterId, ct);
             await repo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, invitation.SemesterId, ct);
@@ -230,7 +208,9 @@ public sealed class ProfilePostService(
             await invitationNotifier.NotifyGroupPendingAsync(revokedGroupId, ct);
         }
         await invitationNotifier.NotifyInvitationStatusAsync(currentUserId, candidateId, "accepted", ct);
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", postId, "accepted", currentUserId), logger, ct);
         await invitationNotifier.NotifyGroupPendingAsync(invitation.GroupId, ct);
+        await membership.NotifyJoinedAsync(currentUserId, invitation.GroupId, "đã tham gia nhóm qua bài tìm nhóm.", ct);
     }
 
     public async Task RejectInvitationAsync(Guid postId, Guid candidateId, Guid currentUserId, CancellationToken ct)

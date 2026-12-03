@@ -1,6 +1,10 @@
-﻿using Teammy.Application.Common.Exceptions;
+﻿using Microsoft.Extensions.Logging;
+using Teammy.Application.Activity.Dtos;
+using Teammy.Application.Activity.Services;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Kanban.Dtos;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Groups.Services;
 
 namespace Teammy.Application.Kanban.Services;
 
@@ -8,16 +12,27 @@ public sealed class KanbanService(
     IKanbanReadOnlyQueries read,
     IKanbanRepository repo,
     IGroupAccessQueries access,
-    IUnitOfWork unitOfWork
+    IWorkspaceWriteService workspaceWrites,
+    IActivityLogService activityLog,
+    IWorkspaceNotifier workspace,
+    ILogger<KanbanService> logger
 ) : IKanbanService
 {
     // Bảng công việc
     public async Task<BoardVm> GetBoardAsync(Guid groupId, Guid currentUserId, string? status, int? page, int? pageSize, CancellationToken ct)
     {
-        await EnsureMemberOrMentorAsync(groupId, currentUserId, ct);
-        await repo.EnsureBoardForGroupAsync(groupId, ct);
+        await EnsureViewerAsync(groupId, currentUserId, ct);
         var vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
-        return vm ?? throw new NotFoundException("Không tìm thấy bảng công việc.");
+        if (vm is not null)
+            return vm;
+
+        if (!await access.IsModeratorAsync(currentUserId, ct))
+        {
+            await workspaceWrites.InitializeBoardAsync(groupId, ct);
+            vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
+        }
+
+        return vm ?? new BoardVm(Guid.Empty, groupId, "Bảng công việc", Array.Empty<ColumnVm>());
     }
 
     // Cột
@@ -26,8 +41,13 @@ public sealed class KanbanService(
         await EnsureLeaderAsync(groupId, currentUserId, ct);
         var name = RequireText(req.ColumnName, "Vui lòng nhập tên cột.");
 
-        var boardId = await repo.EnsureBoardForGroupAsync(groupId, ct);
-        return await repo.CreateColumnAsync(boardId, name, req.Position, ct);
+        var columnId = await workspaceWrites.ExecuteAsync(groupId, async () =>
+        {
+            var boardId = await repo.EnsureBoardForGroupAsync(groupId, ct);
+            return await repo.CreateColumnAsync(boardId, name, req.Position, ct);
+        }, ct);
+        await PublishAsync(groupId, currentUserId, "column", "COLUMN_CREATED", columnId, $"đã thêm cột '{name}'.", null, ct);
+        return columnId;
     }
 
     public async Task UpdateColumnAsync(Guid groupId, Guid columnId, Guid currentUserId, UpdateColumnRequest req, CancellationToken ct)
@@ -35,14 +55,17 @@ public sealed class KanbanService(
         await EnsureLeaderAsync(groupId, currentUserId, ct);
         var name = RequireText(req.ColumnName, "Vui lòng nhập tên cột.");
         await EnsureColumnInGroupAsync(groupId, columnId, ct);
-        await repo.UpdateColumnAsync(columnId, name, req.Position, req.IsDone, req.DueDate, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.UpdateColumnAsync(columnId, name, req.Position, req.IsDone, req.DueDate, ct), ct);
+        await PublishAsync(groupId, currentUserId, "column", "COLUMN_UPDATED", columnId, $"đã cập nhật cột '{name}'.", null, ct);
     }
 
     public async Task DeleteColumnAsync(Guid groupId, Guid columnId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureLeaderAsync(groupId, currentUserId, ct);
         await EnsureColumnInGroupAsync(groupId, columnId, ct);
-        await repo.DeleteColumnAsync(columnId, ct);
+        var name = await read.GetColumnNameAsync(columnId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteColumnAsync(columnId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "column", "COLUMN_DELETED", columnId, $"đã xóa cột '{name}'.", null, ct);
     }
 
     // Công việc
@@ -56,7 +79,7 @@ public sealed class KanbanService(
         if (req.AssigneeIds is { Count: > 0 })
             await EnsureAssigneesAreMembersAsync(groupId, req.AssigneeIds, ct);
 
-        return await unitOfWork.ExecuteAsync(async () =>
+        var taskId = await workspaceWrites.ExecuteAsync(groupId, async () =>
         {
             await repo.EnsureBoardForGroupAsync(groupId, ct);
             var taskId = await repo.CreateTaskAsync(groupId, req.ColumnId, title, req.Description, req.Priority, req.Status, req.DueDate, req.BacklogItemId, ct);
@@ -64,6 +87,10 @@ public sealed class KanbanService(
                 await repo.ReplaceAssigneesAsync(taskId, req.AssigneeIds, ct);
             return taskId;
         }, ct);
+
+        await PublishAsync(groupId, currentUserId, "task", "TASK_CREATED", taskId, $"đã tạo công việc '{title}'.", null, ct);
+        await NotifyAssignedAsync(groupId, currentUserId, taskId, title, req.AssigneeIds, ct);
+        return taskId;
     }
 
     public async Task UpdateTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, UpdateTaskRequest req, CancellationToken ct)
@@ -80,36 +107,56 @@ public sealed class KanbanService(
         if (req.AssigneeIds is not null)
             await EnsureAssigneesAreMembersAsync(groupId, req.AssigneeIds, ct);
 
-        await unitOfWork.ExecuteAsync(async () =>
+        await workspaceWrites.ExecuteAsync(groupId, async () =>
         {
             await repo.UpdateTaskAsync(taskId, req.ColumnId, title, req.Description, req.Priority, req.Status, req.DueDate, req.BacklogItemId, ct);
             if (req.AssigneeIds is not null)
                 await repo.ReplaceAssigneesAsync(taskId, req.AssigneeIds, ct);
         }, ct);
+
+        await PublishAsync(groupId, currentUserId, "task", "TASK_UPDATED", taskId, $"đã cập nhật công việc '{title}'.", null, ct);
+        if (req.AssigneeIds is not null)
+            await NotifyAssignedAsync(groupId, currentUserId, taskId, title, req.AssigneeIds.Except(task.AssigneeIds).ToList(), ct);
     }
 
     public async Task DeleteTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
-        await GetTaskInGroupAsync(groupId, taskId, ct);
-        await repo.DeleteTaskAsync(taskId, ct);
+        var task = await GetTaskInGroupAsync(groupId, taskId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteTaskAsync(taskId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "task", "TASK_DELETED", taskId, $"đã xóa công việc '{task.Title}'.", task.AssigneeIds, ct);
     }
 
     public async Task<MoveTaskResponse> MoveTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, MoveTaskRequest req, CancellationToken ct)
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
-        await GetTaskInGroupAsync(groupId, taskId, ct);
+        var task = await GetTaskInGroupAsync(groupId, taskId, ct);
         await EnsureColumnInGroupAsync(groupId, req.ColumnId, ct);
-        return await repo.MoveTaskAsync(taskId, req, ct);
+        var result = await workspaceWrites.ExecuteAsync(groupId, () => repo.MoveTaskAsync(taskId, req, ct), ct);
+
+        // Sắp xếp lại trong cùng một cột chỉ cần cập nhật bảng, không đáng ghi vào nhật ký.
+        if (task.ColumnId == req.ColumnId)
+        {
+            await PublishAsync(groupId, currentUserId, "task", "TASK_REORDERED", taskId, null, null, ct);
+            return result;
+        }
+
+        var columnName = await read.GetColumnNameAsync(req.ColumnId, ct);
+        await PublishAsync(groupId, currentUserId, "task", "TASK_MOVED", taskId,
+            $"đã chuyển công việc '{task.Title}' sang cột '{columnName}'.", task.AssigneeIds, ct);
+        return result;
     }
 
     public async Task ReplaceAssigneesAsync(Guid groupId, Guid taskId, Guid currentUserId, ReplaceAssigneesRequest req, CancellationToken ct)
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
-        await GetTaskInGroupAsync(groupId, taskId, ct);
+        var task = await GetTaskInGroupAsync(groupId, taskId, ct);
         var userIds = req.UserIds ?? [];
         await EnsureAssigneesAreMembersAsync(groupId, userIds, ct);
-        await repo.ReplaceAssigneesAsync(taskId, userIds, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.ReplaceAssigneesAsync(taskId, userIds, ct), ct);
+
+        await PublishAsync(groupId, currentUserId, "task", "TASK_ASSIGNEES_CHANGED", taskId, $"đã đổi người thực hiện công việc '{task.Title}'.", null, ct);
+        await NotifyAssignedAsync(groupId, currentUserId, taskId, task.Title, userIds.Except(task.AssigneeIds).ToList(), ct);
     }
 
     // Bình luận
@@ -117,13 +164,18 @@ public sealed class KanbanService(
     {
         await EnsureMemberOrMentorAsync(groupId, currentUserId, ct);
         var content = RequireText(req.Content, "Vui lòng nhập nội dung bình luận.");
-        await GetTaskInGroupAsync(groupId, taskId, ct);
-        return await repo.AddCommentAsync(taskId, currentUserId, content, ct);
+        var task = await GetTaskInGroupAsync(groupId, taskId, ct);
+        var commentId = await workspaceWrites.ExecuteAsync(groupId, () => repo.AddCommentAsync(taskId, currentUserId, content, ct), ct);
+
+        // Người được giao việc nhận thông báo ở chuông khi có bình luận mới.
+        await PublishAsync(groupId, currentUserId, "comment", "COMMENT_ADDED", taskId,
+            $"đã bình luận ở công việc '{task.Title}'.", task.AssigneeIds, ct);
+        return commentId;
     }
 
     public async Task<IReadOnlyList<CommentVm>> GetCommentsAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
     {
-        await EnsureMemberOrMentorAsync(groupId, currentUserId, ct);
+        await EnsureViewerAsync(groupId, currentUserId, ct);
         await GetTaskInGroupAsync(groupId, taskId, ct);
         return await read.GetCommentsAsync(taskId, ct);
     }
@@ -140,7 +192,62 @@ public sealed class KanbanService(
         if (comment.AuthorId != currentUserId && !await access.IsLeaderAsync(groupId, currentUserId, ct))
             throw new ForbiddenException("Bạn chỉ được xóa bình luận của mình.");
 
-        await repo.DeleteCommentAsync(commentId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteCommentAsync(commentId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "comment", "COMMENT_DELETED", commentId, null, null, ct);
+    }
+
+    /// <summary>
+    /// Báo cho người đang mở workspace tải lại, ghi nhật ký của nhóm (nếu có nội dung) và đưa lên chuông của người nhận.
+    /// Dữ liệu đã lưu xong nên lỗi realtime hay lỗi ghi nhật ký chỉ được ghi log, không làm hỏng thao tác của người dùng.
+    /// </summary>
+    private async Task PublishAsync(Guid groupId, Guid actorId, string entity, string action, Guid? entityId, string? message,
+        IReadOnlyCollection<Guid>? notifyUserIds, CancellationToken ct)
+    {
+        try
+        {
+            await workspace.NotifyChangedAsync(new WorkspaceChangeDto(groupId, entity, action, entityId, actorId, DateTime.UtcNow), ct);
+            if (message is null) return;
+
+            await activityLog.LogAsync(new ActivityLogCreateRequest(actorId, entity, action)
+            {
+                GroupId = groupId,
+                EntityId = entityId,
+                Message = message,
+                NotifyUserIds = notifyUserIds
+            }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không gửi được cập nhật realtime của workspace {GroupId} ({Action}).", groupId, action);
+        }
+    }
+
+    private async Task NotifyAssignedAsync(Guid groupId, Guid actorId, Guid taskId, string title,
+        IReadOnlyCollection<Guid>? assigneeIds, CancellationToken ct)
+    {
+        var targets = assigneeIds?.Where(id => id != actorId).Distinct().ToList();
+        if (targets is not { Count: > 0 }) return;
+
+        try
+        {
+            await activityLog.LogAsync(new ActivityLogCreateRequest(actorId, "task", "TASK_ASSIGNED")
+            {
+                GroupId = groupId,
+                EntityId = taskId,
+                Message = $"đã giao công việc '{title}'.",
+                NotifyUserIds = targets
+            }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không gửi được thông báo giao việc của nhóm {GroupId}.", groupId);
+        }
+    }
+
+    private async Task EnsureViewerAsync(Guid groupId, Guid userId, CancellationToken ct)
+    {
+        if (!await access.CanViewWorkspaceAsync(groupId, userId, ct))
+            throw new ForbiddenException("Bạn không được xem bảng công việc của nhóm.");
     }
 
     private async Task EnsureMemberOrMentorAsync(Guid groupId, Guid userId, CancellationToken ct)

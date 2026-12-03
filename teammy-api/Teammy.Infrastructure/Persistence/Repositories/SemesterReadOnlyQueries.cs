@@ -154,26 +154,9 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
     {
         var p = s.SemesterPolicy;
         if (p is null) return SemesterPhase.Unknown;
-        var today = DateOnly.FromDateTime(nowUtc);
-        var teamSelfStart = p.TeamSelfSelectStart;
-        var teamSelfEnd = p.TeamSelfSelectEnd;
-        var topicSelfStart = p.TopicSelfSelectStart;
-        var topicSelfEnd = p.TopicSelfSelectEnd;
-        var semesterEnd = s.EndDate ?? topicSelfEnd;
-        if (teamSelfStart == default ||
-            teamSelfEnd == default ||
-            topicSelfStart == default ||
-            topicSelfEnd == default)
-        {
-            return SemesterPhase.Unknown;
-        }
-
-        if (today < teamSelfStart) return SemesterPhase.BeforeTeamSelection;
-        if (today <= teamSelfEnd) return SemesterPhase.TeamSelfSelection;
-        if (today < topicSelfStart) return SemesterPhase.TeamSuggesting;
-        if (today <= topicSelfEnd) return SemesterPhase.TopicSelfSelection;
-        if (today <= semesterEnd) return SemesterPhase.TopicSuggesting;
-        return SemesterPhase.Finished;
+        return Semester.GetPhase(DateOnly.FromDateTime(nowUtc), s.EndDate ?? p.TopicSelfSelectEnd,
+            p.TeamSelfSelectStart, p.TeamSelfSelectEnd, p.TeamSuggestStart,
+            p.TopicSelfSelectStart, p.TopicSelfSelectEnd, p.TopicSuggestStart);
     }
     private static string NormalizeSeason(string? season)
         => string.IsNullOrWhiteSpace(season) ? string.Empty : season.Trim().ToUpperInvariant();

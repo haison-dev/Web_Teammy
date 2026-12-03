@@ -8,13 +8,15 @@ public interface IGroupRepository
         string name, string? description, int maxMembers, string? skillsJson, CancellationToken ct);
 
     Task AddMembershipAsync(Guid groupId, Guid userId, Guid semesterId, string status, CancellationToken ct);
+    Task<string?> LockGroupStatusAsync(Guid groupId, CancellationToken ct);
+    Task<bool> LockMembershipUserAsync(Guid userId, CancellationToken ct);
     Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
 
     Task CloseGroupAsync(Guid groupId, CancellationToken ct);
 
     Task TransferLeadershipAsync(Guid groupId, Guid currentLeaderUserId, Guid newLeaderUserId, CancellationToken ct);
 
-    Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? majorId, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct);
+    Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct);
 
     // Chỉ cập nhật trạng thái nhóm
     Task SetStatusAsync(Guid groupId, string newStatus, CancellationToken ct);

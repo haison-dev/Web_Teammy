@@ -51,6 +51,16 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
             await UpdateGroupSkillsFromActiveMembersAsync(groupId, ct);
     }
 
+    public Task<string?> LockGroupStatusAsync(Guid groupId, CancellationToken ct)
+        => db.Database.SqlQuery<string>(
+            $"SELECT status AS [Value] FROM teammy.groups WITH (UPDLOCK, HOLDLOCK) WHERE group_id = {groupId}")
+            .SingleOrDefaultAsync(ct);
+
+    public Task<bool> LockMembershipUserAsync(Guid userId, CancellationToken ct)
+        => db.Database.SqlQuery<Guid>(
+            $"SELECT user_id AS [Value] FROM teammy.users WITH (UPDLOCK, HOLDLOCK) WHERE user_id = {userId}")
+            .AnyAsync(ct);
+
     public async Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
         // Không lọc theo trạng thái; cho phép rời nhóm ở mọi trạng thái
@@ -144,7 +154,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         await tx.CommitAsync(ct);
     }
 
-    public async Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? majorId, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct)
+    public async Task UpdateGroupAsync(Guid groupId, string? name, string? description, int? maxMembers, Guid? topicId, Guid? mentorId, string? skillsJson, CancellationToken ct)
     {
         var g = await db.Groups.FirstOrDefaultAsync(x => x.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
@@ -152,7 +162,6 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         if (name is not null) g.Name = name;
         if (description is not null) g.Description = description;
         if (maxMembers.HasValue) g.MaxMembers = maxMembers.Value;
-        if (majorId.HasValue) g.MajorId = majorId;
         if (topicId.HasValue) g.TopicId = topicId;
         if (mentorId.HasValue)
         {

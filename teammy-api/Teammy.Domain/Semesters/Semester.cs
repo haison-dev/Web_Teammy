@@ -17,15 +17,26 @@ public sealed class Semester
     {
         if (Policy == null) return SemesterPhase.Unknown;
 
-        var p = Policy;
-        var today = nowUtc.Date;
+        return GetPhase(DateOnly.FromDateTime(nowUtc), DateOnly.FromDateTime(EndDate),
+            DateOnly.FromDateTime(Policy.TeamSelfSelectStart), DateOnly.FromDateTime(Policy.TeamSelfSelectEnd),
+            DateOnly.FromDateTime(Policy.TeamSuggestStart), DateOnly.FromDateTime(Policy.TopicSelfSelectStart),
+            DateOnly.FromDateTime(Policy.TopicSelfSelectEnd), DateOnly.FromDateTime(Policy.TopicSuggestStart));
+    }
 
-        if (today < p.TeamSelfSelectStart.Date) return SemesterPhase.BeforeTeamSelection;
-        if (today <= p.TeamSelfSelectEnd.Date) return SemesterPhase.TeamSelfSelection;
-        if (today < p.TopicSelfSelectStart.Date) return SemesterPhase.TeamSuggesting;
-        if (today <= p.TopicSelfSelectEnd.Date) return SemesterPhase.TopicSelfSelection;
-        if (today <= EndDate.Date) return SemesterPhase.TopicSuggesting;
+    public static SemesterPhase GetPhase(DateOnly today, DateOnly semesterEnd,
+        DateOnly teamSelfStart, DateOnly teamSelfEnd, DateOnly teamSuggestStart,
+        DateOnly topicSelfStart, DateOnly topicSelfEnd, DateOnly topicSuggestStart)
+    {
+        if (teamSelfStart == default || teamSelfEnd == default || topicSelfStart == default || topicSelfEnd == default)
+            return SemesterPhase.Unknown;
 
-        return SemesterPhase.Finished;
+        if (today > semesterEnd) return SemesterPhase.Finished;
+        if (today < teamSelfStart) return SemesterPhase.BeforeTeamSelection;
+        if (today <= teamSelfEnd) return SemesterPhase.TeamSelfSelection;
+        if (today < topicSelfStart)
+            return today >= teamSuggestStart ? SemesterPhase.TeamSuggesting : SemesterPhase.Unknown;
+        if (today <= topicSelfEnd) return SemesterPhase.TopicSelfSelection;
+
+        return today >= topicSuggestStart ? SemesterPhase.TopicSuggesting : SemesterPhase.Unknown;
     }
 }

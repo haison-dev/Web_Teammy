@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Common;
+using Teammy.Application.Activity.Dtos;
+using Teammy.Application.Activity.Services;
 using Teammy.Application.Chat.Dtos;
 using Teammy.Application.Chat.Services;
 using Teammy.Application.Groups.Dtos;
@@ -14,16 +16,23 @@ public sealed class GroupsController(
     IGroupService service,
     IGroupPendingService pending,
     IInvitationService invitations,
-    IGroupChatService chat) : BaseApiController
+    IGroupChatService chat,
+    IActivityLogService activityLog) : BaseApiController
 {
     public sealed record TransferLeaderRequest(Guid NewLeaderUserId);
-    public sealed record UpdateGroupRequestBody(string? Name, string? Description, int? MaxMembers, Guid? MajorId, IReadOnlyList<string>? Skills);
+    public sealed record UpdateGroupRequestBody(string? Name, string? Description, int? MaxMembers, IReadOnlyList<string>? Skills);
     public sealed record InviteUserRequest(Guid UserId);
     public sealed record InviteMentorRequest(Guid TopicId, Guid MentorUserId, string? Message);
     public sealed record MentorSelfRequest(Guid TopicId, string? Message);
     public sealed record AssignRoleRequest(string RoleName);
     public sealed record ReplaceRolesRequest(IReadOnlyList<string> Roles);
     public sealed record PendingActionBody(string Type, Guid? PostId);
+
+    // Nhật ký hoạt động của nhóm
+    [HttpGet("{id:guid}/activity")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<IReadOnlyList<ActivityLogDto>>>> GetActivity(Guid id, [FromQuery] int limit = 50, [FromQuery] DateTime? before = null, CancellationToken ct = default)
+        => Success(await activityLog.GetGroupFeedAsync(id, CurrentUserId, new ActivityLogListRequest { Limit = limit, Before = before }, ct));
 
     // Nhóm
     [HttpPost]
@@ -34,12 +43,12 @@ public sealed class GroupsController(
     [HttpGet]
     [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<GroupSummaryDto>>>> List([FromQuery] string? status, [FromQuery] Guid? majorId, [FromQuery] Guid? topicId, CancellationToken ct)
-        => Success(await service.ListGroupsAsync(status, majorId, topicId, ct));
+        => Success(await service.ListGroupsAsync(status, majorId, topicId, ct, runAutomaticTransitions: !User.IsInRole("moderator")));
 
     [HttpGet("{id:guid}")]
     [Authorize]
     public async Task<ActionResult<ResponseData<GroupDetailViewDto>>> GetById([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetDetailViewAsync(id, ct));
+        => Success(await service.GetDetailViewAsync(id, ct, runAutomaticTransitions: !User.IsInRole("moderator")));
 
     [HttpGet("my")]
     [Authorize]
@@ -64,7 +73,6 @@ public sealed class GroupsController(
             Name = body.Name,
             Description = body.Description,
             MaxMembers = body.MaxMembers,
-            MajorId = body.MajorId,
             Skills = body.Skills
         };
         await service.UpdateGroupAsync(id, CurrentUserId, req, ct);

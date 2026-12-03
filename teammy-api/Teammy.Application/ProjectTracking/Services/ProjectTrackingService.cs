@@ -1,7 +1,9 @@
+﻿using Microsoft.Extensions.Logging;
 ﻿using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Groups.Services;
 using Teammy.Application.ProjectTracking.Dtos;
 
 namespace Teammy.Application.ProjectTracking.Services;
@@ -13,7 +15,9 @@ public sealed class ProjectTrackingService(
     IKanbanReadOnlyQueries kanbanRead,
     IGroupAccessQueries access,
     IActivityLogService activityLog,
-    IUnitOfWork unitOfWork
+    IWorkspaceNotifier workspace,
+    ILogger<ProjectTrackingService> logger,
+    IWorkspaceWriteService workspaceWrites
 ) : IProjectTrackingService
 {
     public async Task<IReadOnlyList<BacklogItemVm>> ListBacklogAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
@@ -35,7 +39,9 @@ public sealed class ProjectTrackingService(
             Category = string.IsNullOrWhiteSpace(req.Category) ? null : req.Category.Trim()
         };
 
-        return await repo.CreateBacklogItemAsync(groupId, currentUserId, payload, ct);
+        var backlogItemId = await workspaceWrites.ExecuteAsync(groupId, () => repo.CreateBacklogItemAsync(groupId, currentUserId, payload, ct), ct);
+        await PublishAsync(groupId, currentUserId, "backlog", "BACKLOG_CREATED", backlogItemId, $"đã thêm hạng mục backlog '{payload.Title}'.", ct);
+        return backlogItemId;
     }
 
     public async Task UpdateBacklogItemAsync(Guid groupId, Guid backlogItemId, Guid currentUserId, UpdateBacklogItemRequest req, CancellationToken ct)
@@ -52,13 +58,15 @@ public sealed class ProjectTrackingService(
             Status = req.Status.Trim()
         };
 
-        await repo.UpdateBacklogItemAsync(backlogItemId, groupId, payload, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.UpdateBacklogItemAsync(backlogItemId, groupId, payload, ct), ct);
+        await PublishAsync(groupId, currentUserId, "backlog", "BACKLOG_UPDATED", backlogItemId, $"đã cập nhật hạng mục backlog '{payload.Title}'.", ct);
     }
 
     public async Task ArchiveBacklogItemAsync(Guid groupId, Guid backlogItemId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
-        await repo.ArchiveBacklogItemAsync(backlogItemId, groupId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.ArchiveBacklogItemAsync(backlogItemId, groupId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "backlog", "BACKLOG_ARCHIVED", backlogItemId, "đã lưu trữ một hạng mục backlog.", ct);
     }
 
     public async Task<Guid> PromoteBacklogItemAsync(Guid groupId, Guid backlogItemId, Guid currentUserId, PromoteBacklogItemRequest req, CancellationToken ct)
@@ -80,17 +88,23 @@ public sealed class ProjectTrackingService(
         var taskStatus = string.IsNullOrWhiteSpace(req.TaskStatus) ? null : req.TaskStatus.Trim();
         var taskDueDate = req.TaskDueDate ?? item.DueDate;
 
-        await kanban.EnsureBoardForGroupAsync(groupId, ct);
-        return await kanban.CreateTaskAsync(
-            groupId,
-            req.ColumnId,
-            item.Title,
-            item.Description,
-            item.Priority,
-            taskStatus,
-            taskDueDate,
-            backlogItemId,
-            ct);
+        var taskId = await workspaceWrites.ExecuteAsync(groupId, async () =>
+        {
+            await kanban.EnsureBoardForGroupAsync(groupId, ct);
+            return await kanban.CreateTaskAsync(
+                groupId,
+                req.ColumnId,
+                item.Title,
+                item.Description,
+                item.Priority,
+                taskStatus,
+                taskDueDate,
+                backlogItemId,
+                ct);
+        }, ct);
+        await PublishAsync(groupId, currentUserId, "task", "TASK_CREATED", taskId, $"đã đưa hạng mục backlog '{item.Title}' lên bảng.", ct);
+        await PublishAsync(groupId, currentUserId, "backlog", "BACKLOG_PROMOTED", backlogItemId, null, ct);
+        return taskId;
     }
 
     public async Task<IReadOnlyList<MilestoneVm>> ListMilestonesAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
@@ -105,7 +119,9 @@ public sealed class ProjectTrackingService(
         ValidateMilestoneName(req.Name);
 
         var payload = req with { Name = req.Name.Trim(), Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim() };
-        return await repo.CreateMilestoneAsync(groupId, currentUserId, payload, ct);
+        var milestoneId = await workspaceWrites.ExecuteAsync(groupId, () => repo.CreateMilestoneAsync(groupId, currentUserId, payload, ct), ct);
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_CREATED", milestoneId, $"đã tạo cột mốc '{payload.Name}'.", ct, notifyGroup: true);
+        return milestoneId;
     }
 
     public async Task UpdateMilestoneAsync(Guid groupId, Guid milestoneId, Guid currentUserId, UpdateMilestoneRequest req, CancellationToken ct)
@@ -114,13 +130,15 @@ public sealed class ProjectTrackingService(
         ValidateMilestoneName(req.Name);
 
         var payload = req with { Name = req.Name.Trim(), Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(), Status = req.Status.Trim() };
-        await repo.UpdateMilestoneAsync(milestoneId, groupId, payload, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.UpdateMilestoneAsync(milestoneId, groupId, payload, ct), ct);
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_UPDATED", milestoneId, $"đã cập nhật cột mốc '{payload.Name}'.", ct);
     }
 
     public async Task DeleteMilestoneAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureLeaderAsync(groupId, currentUserId, ct);
-        await repo.DeleteMilestoneAsync(milestoneId, groupId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteMilestoneAsync(milestoneId, groupId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_DELETED", milestoneId, "đã xóa một cột mốc.", ct);
     }
 
     public async Task AssignMilestoneItemsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, AssignMilestoneItemsRequest req, CancellationToken ct)
@@ -129,13 +147,15 @@ public sealed class ProjectTrackingService(
         if (req.BacklogItemIds is null || req.BacklogItemIds.Count == 0)
             throw new BadRequestException("Vui lòng cung cấp BacklogItemIds.");
 
-        await repo.AssignMilestoneItemsAsync(milestoneId, groupId, req.BacklogItemIds, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.AssignMilestoneItemsAsync(milestoneId, groupId, req.BacklogItemIds, ct), ct);
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_ITEMS_CHANGED", milestoneId, "đã đưa hạng mục backlog vào cột mốc.", ct);
     }
 
     public async Task RemoveMilestoneItemAsync(Guid groupId, Guid milestoneId, Guid backlogItemId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureLeaderAsync(groupId, currentUserId, ct);
-        await repo.RemoveMilestoneItemAsync(milestoneId, backlogItemId, groupId, ct);
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.RemoveMilestoneItemAsync(milestoneId, backlogItemId, groupId, ct), ct);
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_ITEMS_CHANGED", milestoneId, "đã gỡ hạng mục backlog khỏi cột mốc.", ct);
     }
 
     public async Task<ProjectReportVm> GetProjectReportAsync(Guid groupId, Guid currentUserId, Guid? milestoneId, CancellationToken ct)
@@ -144,25 +164,14 @@ public sealed class ProjectTrackingService(
         return await read.BuildProjectReportAsync(groupId, milestoneId, ct);
     }
 
-    public async Task<MemberScoreReportVm> GetMemberScoresAsync(Guid groupId, Guid currentUserId, MemberScoreQuery req, CancellationToken ct)
+    public async Task<MemberPerformanceReportVm> GetMemberPerformanceAsync(Guid groupId, Guid currentUserId, MemberPerformanceQuery query, CancellationToken ct)
     {
         await EnsureViewerAccessAsync(groupId, currentUserId, ct);
-        if (req.From > req.To)
-            throw new BadRequestException("From phải trước To.");
+        if (query.From.HasValue && query.To.HasValue && query.From > query.To)
+            throw new BadRequestException("Ngày bắt đầu phải trước ngày kết thúc.");
 
-        static int ClampWeight(int? value, int fallback)
-            => value.HasValue ? Math.Max(0, value.Value) : fallback;
-
-        var weights = new MemberScoreWeightsVm(
-            ClampWeight(req.High, 5),
-            ClampWeight(req.Medium, 3),
-            ClampWeight(req.Low, 1)
-        );
-
-        var fromUtc = DateTime.SpecifyKind(req.From.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
-        var toUtc = DateTime.SpecifyKind(req.To.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
-
-        return await read.BuildMemberScoresReportAsync(groupId, fromUtc, toUtc, weights, ct);
+        var data = await read.GetMemberPerformanceDataAsync(groupId, ct);
+        return MemberPerformanceCalculator.Build(data, query.From, query.To, DateOnly.FromDateTime(DateTime.UtcNow));
     }
 
     public async Task<MilestoneOverdueActionsVm> GetMilestoneOverdueActionsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct)
@@ -183,12 +192,13 @@ public sealed class ProjectTrackingService(
             throw new ForbiddenException("Cột mốc không thuộc nhóm này.");
 
         var oldTargetDate = milestone.TargetDate;
-        await unitOfWork.ExecuteAsync(async () =>
+        await workspaceWrites.ExecuteAsync(groupId, async () =>
         {
             await repo.ExtendMilestoneTargetDateAsync(milestoneId, groupId, req.NewTargetDate, ct);
             await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "extend_target_date")
             {
                 GroupId = groupId,
+                NotifyGroup = true,
                 EntityId = milestoneId,
                 Message = $"Gia hạn cột mốc '{milestone.Name}' từ {FormatDate(oldTargetDate)} đến {FormatDate(req.NewTargetDate)}.",
                 Metadata = new Dictionary<string, object>
@@ -200,6 +210,7 @@ public sealed class ProjectTrackingService(
             }, ct);
         }, ct);
 
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_UPDATED", milestoneId, null, ct);
         return new MilestoneActionResultVm(
             Success: true,
             Action: "extend",
@@ -243,7 +254,7 @@ public sealed class ProjectTrackingService(
         }
 
         // Tạo cột mốc mới, chuyển công việc và ghi nhật ký phải thành công cùng nhau.
-        var (targetMilestoneId, newMilestoneId) = await unitOfWork.ExecuteAsync(async () =>
+        var (targetMilestoneId, newMilestoneId) = await workspaceWrites.ExecuteAsync(groupId, async () =>
         {
             Guid? createdId = null;
             if (req.CreateNewMilestone)
@@ -261,6 +272,7 @@ public sealed class ProjectTrackingService(
             await activityLog.LogAsync(new ActivityLogCreateRequest(currentUserId, "milestone", "move_incomplete_tasks")
             {
                 GroupId = groupId,
+                NotifyGroup = true,
                 EntityId = milestoneId,
                 Message = $"Chuyển các hạng mục chưa hoàn thành từ cột mốc '{sourceMilestone.Name}' sang '{targetMilestoneName}'.",
                 Metadata = new Dictionary<string, object>
@@ -276,12 +288,35 @@ public sealed class ProjectTrackingService(
             return (targetId, createdId);
         }, ct);
 
+        await PublishAsync(groupId, currentUserId, "milestone", "MILESTONE_UPDATED", milestoneId, null, ct);
         return new MilestoneActionResultVm(
             Success: true,
             Action: "move_tasks",
             Message: $"Đã chuyển các hạng mục chưa hoàn thành sang cột mốc '{targetMilestoneName}'.",
             NewMilestoneId: newMilestoneId
         );
+    }
+
+    /// <summary>Báo cho người đang mở workspace tải lại và ghi nhật ký nhóm; lỗi realtime chỉ ghi log vì dữ liệu đã lưu xong.</summary>
+    private async Task PublishAsync(Guid groupId, Guid actorId, string entity, string action, Guid? entityId, string? message, CancellationToken ct, bool notifyGroup = false)
+    {
+        try
+        {
+            await workspace.NotifyChangedAsync(new WorkspaceChangeDto(groupId, entity, action, entityId, actorId, DateTime.UtcNow), ct);
+            if (message is null) return;
+
+            await activityLog.LogAsync(new ActivityLogCreateRequest(actorId, entity, action)
+            {
+                GroupId = groupId,
+                EntityId = entityId,
+                Message = message,
+                NotifyGroup = notifyGroup
+            }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không gửi được cập nhật realtime của workspace {GroupId} ({Action}).", groupId, action);
+        }
     }
 
     private static string FormatDate(DateOnly? date) => date?.ToString("dd/MM/yyyy") ?? "chưa đặt";
@@ -294,9 +329,8 @@ public sealed class ProjectTrackingService(
 
     private async Task EnsureViewerAccessAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
-        if (await access.IsMemberAsync(groupId, userId, ct)) return;
-        if (await access.IsMentorAsync(groupId, userId, ct)) return;
-        throw new ForbiddenException("Bạn không được xem dữ liệu theo dõi tiến độ.");
+        if (!await access.CanViewWorkspaceAsync(groupId, userId, ct))
+            throw new ForbiddenException("Bạn không được xem dữ liệu theo dõi tiến độ.");
     }
 
     private async Task EnsureMemberAsync(Guid groupId, Guid userId, CancellationToken ct)

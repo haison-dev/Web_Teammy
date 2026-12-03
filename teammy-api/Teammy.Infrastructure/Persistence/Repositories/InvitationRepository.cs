@@ -27,90 +27,95 @@ public sealed class InvitationRepository(AppDbContext db) : IInvitationRepositor
     }
     public async Task UpdateStatusAsync(Guid invitationId, string newStatus, DateTime? respondedAt, CancellationToken ct)
     {
-        var inv = await db.Invitations.FirstOrDefaultAsync(x => x.InvitationId == invitationId, ct)
-            ?? throw new NotFoundException("Không tìm thấy lời mời.");
-        inv.Status = newStatus;
-        inv.RespondedAt = respondedAt;
-        await db.SaveChangesAsync(ct);
+        if (!await TryUpdatePendingStatusAsync(invitationId, newStatus, respondedAt, ct))
+            throw new ConflictException("Lời mời đã được xử lý hoặc đã hết hạn.");
+    }
+
+    public async Task<bool> TryUpdatePendingStatusAsync(Guid invitationId, string newStatus, DateTime? respondedAt, CancellationToken ct)
+    {
+        var pending = db.Invitations.Where(i => i.InvitationId == invitationId && i.Status == "pending");
+        if (newStatus == "accepted")
+        {
+            var now = DateTime.UtcNow;
+            pending = pending.Where(i => i.ExpiresAt == null || i.ExpiresAt > now);
+        }
+        else if (newStatus == "expired")
+        {
+            pending = pending.Where(i => i.ExpiresAt != null && i.ExpiresAt <= respondedAt);
+        }
+
+        return await pending.ExecuteUpdateAsync(update => update
+            .SetProperty(i => i.Status, newStatus)
+            .SetProperty(i => i.RespondedAt, respondedAt), ct) > 0;
     }
 
     public async Task<IReadOnlyList<(Guid InvitationId, Guid GroupId, Guid? TopicId)>> ExpirePendingAsync(DateTime utcNow, CancellationToken ct)
     {
         var expired = await db.Invitations
-            .Where(i => i.Status == "pending" && i.ExpiresAt.HasValue && i.ExpiresAt <= utcNow)
+            .Where(i => i.Status == "pending" && i.ExpiresAt != null && i.ExpiresAt <= utcNow)
+            .Select(i => new { i.InvitationId, i.GroupId, i.TopicId })
             .ToListAsync(ct);
-        if (expired.Count == 0) return Array.Empty<(Guid, Guid, Guid?)>();
 
+        var updated = new List<(Guid, Guid, Guid?)>();
         foreach (var inv in expired)
         {
-            inv.Status = "expired";
-            inv.RespondedAt = utcNow;
+            if (await TryUpdatePendingStatusAsync(inv.InvitationId, "expired", utcNow, ct))
+                updated.Add((inv.InvitationId, inv.GroupId, inv.TopicId));
         }
-
-        await db.SaveChangesAsync(ct);
-        return expired.Select(i => (i.InvitationId, i.GroupId, (Guid?)i.TopicId)).ToList();
+        return updated;
     }
 
-    public async Task ResetPendingAsync(Guid invitationId, DateTime newCreatedAt, DateTime expiresAt, CancellationToken ct)
+    public async Task ResetPendingAsync(Guid invitationId, string expectedStatus, DateTime newCreatedAt, DateTime expiresAt, CancellationToken ct)
     {
-        var inv = await db.Invitations.FirstOrDefaultAsync(x => x.InvitationId == invitationId, ct)
-            ?? throw new NotFoundException("Không tìm thấy lời mời.");
-        inv.Status = "pending";
-        inv.CreatedAt = newCreatedAt;
-        inv.RespondedAt = null;
-        inv.ExpiresAt = expiresAt;
-        await db.SaveChangesAsync(ct);
+        var affected = await db.Invitations.Where(i => i.InvitationId == invitationId && i.Status == expectedStatus)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(i => i.Status, "pending")
+                .SetProperty(i => i.CreatedAt, newCreatedAt)
+                .SetProperty(i => i.RespondedAt, (DateTime?)null)
+                .SetProperty(i => i.ExpiresAt, (DateTime?)expiresAt), ct);
+        if (affected == 0)
+            throw new ConflictException("Trạng thái lời mời đã thay đổi. Vui lòng tải lại và thử lại.");
     }
     public async Task MarkMentorAwaitingLeaderAsync(Guid invitationId, DateTime respondedAt, CancellationToken ct)
     {
-        var inv = await db.Invitations.FirstOrDefaultAsync(x => x.InvitationId == invitationId, ct)
-            ?? throw new NotFoundException("Không tìm thấy lời mời.");
-        inv.RespondedAt = respondedAt;
-        await db.SaveChangesAsync(ct);
+        var affected = await db.Invitations.Where(i => i.InvitationId == invitationId && i.Status == "pending")
+            .ExecuteUpdateAsync(update => update.SetProperty(i => i.RespondedAt, respondedAt), ct);
+        if (affected == 0)
+            throw new ConflictException("Lời mời đã được xử lý.");
     }
 
     public async Task<IReadOnlyList<(Guid InvitationId, Guid GroupId)>> RevokePendingForUserInSemesterAsync(Guid userId, Guid semesterId, Guid? exceptInvitationId, CancellationToken ct)
     {
-        var query = from i in db.Invitations
-                    join g in db.Groups on i.GroupId equals g.GroupId
-                    where i.InviteeUserId == userId
-                          && g.SemesterId == semesterId
-                          && i.Status == "pending"
-                          && (exceptInvitationId == null || i.InvitationId != exceptInvitationId.Value)
-                    select i;
+        var items = await db.Invitations
+            .Where(i => i.InviteeUserId == userId && i.Group.SemesterId == semesterId && i.Status == "pending"
+                && (exceptInvitationId == null || i.InvitationId != exceptInvitationId))
+            .Select(i => new { i.InvitationId, i.GroupId })
+            .ToListAsync(ct);
 
-        var items = await query.ToListAsync(ct);
-        if (items.Count == 0) return Array.Empty<(Guid, Guid)>();
-
+        var updated = new List<(Guid, Guid)>();
         var now = DateTime.UtcNow;
         foreach (var inv in items)
         {
-            inv.Status = "revoked";
-            inv.RespondedAt = now;
+            if (await TryUpdatePendingStatusAsync(inv.InvitationId, "revoked", now, ct))
+                updated.Add((inv.InvitationId, inv.GroupId));
         }
-        await db.SaveChangesAsync(ct);
-
-        return items.Select(i => (i.InvitationId, i.GroupId)).ToList();
+        return updated;
     }
 
     public async Task<IReadOnlyList<(Guid InvitationId, Guid InviteeUserId, Guid GroupId, Guid InvitedBy)>> RejectPendingMentorInvitesForTopicAsync(Guid topicId, Guid exceptInvitationId, Guid groupId, CancellationToken ct)
     {
         var items = await db.Invitations
-            .Where(i => i.TopicId == topicId
-                && i.InvitationId != exceptInvitationId
-                && i.GroupId != groupId
-                && i.Status == "pending")
+            .Where(i => i.TopicId == topicId && i.InvitationId != exceptInvitationId && i.GroupId != groupId && i.Status == "pending")
+            .Select(i => new { i.InvitationId, i.InviteeUserId, i.GroupId, i.InvitedBy })
             .ToListAsync(ct);
-        if (items.Count == 0) return Array.Empty<(Guid, Guid, Guid, Guid)>();
+
+        var updated = new List<(Guid, Guid, Guid, Guid)>();
         var now = DateTime.UtcNow;
         foreach (var inv in items)
         {
-            inv.Status = "rejected";
-            inv.RespondedAt = now;
+            if (await TryUpdatePendingStatusAsync(inv.InvitationId, "rejected", now, ct))
+                updated.Add((inv.InvitationId, inv.InviteeUserId, inv.GroupId, inv.InvitedBy));
         }
-        await db.SaveChangesAsync(ct);
-        return items
-            .Select(i => (i.InvitationId, i.InviteeUserId, i.GroupId, i.InvitedBy))
-            .ToList();
+        return updated;
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace Teammy.Api.Common;
+﻿using System.Text.Json.Serialization;
+
+namespace Teammy.Api.Common;
 
 /// <summary>Cấu trúc JSON duy nhất mà mọi API trả về.</summary>
 public sealed class ResponseData<T>
@@ -16,7 +18,8 @@ public sealed class ResponseData<T>
 }
 
 /// <summary>Code trùng với mã HTTP. Message để trống khi thành công.</summary>
-public sealed record ResponseError(int Code, string Message)
+public sealed record ResponseError(int Code, string Message,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null)
 {
     public static ResponseError None { get; } = new(StatusCodes.Status200OK, string.Empty);
 }
@@ -30,11 +33,11 @@ public static class ResponseData
     public static ResponseData<T> Success<T>(T? data, object? data2nd = null)
         => new() { Result = Succeeded, Data = data, Data2nd = data2nd };
 
-    public static ResponseData<object> Failure(int statusCode, string message)
+    public static ResponseData<object> Failure(int statusCode, string message, string? reason = null)
         => new()
         {
             Result = statusCode >= StatusCodes.Status500InternalServerError ? SystemError : Rejected,
-            Error = new ResponseError(statusCode, message)
+            Error = new ResponseError(statusCode, message, reason)
         };
 
     public static Task WriteFailureAsync(this HttpResponse response, int statusCode, string message, CancellationToken ct = default)

@@ -18,6 +18,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Board> Boards { get; set; }
 
+    public virtual DbSet<StaffProfile> StaffProfiles { get; set; }
+
     public virtual DbSet<Candidate> Candidates { get; set; }
 
     public virtual DbSet<ChatSession> ChatSessions { get; set; }
@@ -635,6 +637,9 @@ public partial class AppDbContext : DbContext
             entity.ToTable("semesters", "teammy");
 
             entity.HasIndex(e => new { e.Season, e.Year }, "uq_semesters_season_year").IsUnique();
+            entity.HasIndex(e => e.IsActive, "ux_semesters_single_active")
+                .IsUnique()
+                .HasFilter("[is_active] = 1");
 
             entity.Property(e => e.SemesterId).HasDefaultValueSql("NEWID()");
             entity.Property(e => e.IsActive).HasDefaultValue(false);
@@ -809,6 +814,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Email).HasMaxLength(320);
             entity.Property(e => e.PasswordHash).HasMaxLength(256);
             entity.Property(e => e.EmailVerified).HasDefaultValue(false);
+            entity.Property(e => e.SecurityStamp).HasDefaultValueSql("(NEWID())");
+            entity.Property(e => e.MustChangePassword).HasDefaultValue(false);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.SkillsCompleted).HasDefaultValue(false);
             entity.Property(e => e.StudentCode).HasMaxLength(30);

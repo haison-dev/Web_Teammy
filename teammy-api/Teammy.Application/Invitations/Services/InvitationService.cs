@@ -2,13 +2,16 @@
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Common.Utils;
 using Teammy.Application.Invitations.Dtos;
+using Teammy.Application.Groups.Services;
 
 namespace Teammy.Application.Invitations.Services;
 
 public sealed class InvitationService(
     IGroupReadOnlyQueries groupQueries,
     IGroupRepository groupRepo,
+    IGroupMembershipService membership,
     IRecruitmentPostRepository postRepo,
     IInvitationRepository repo,
     IInvitationReadOnlyQueries queries,
@@ -17,6 +20,7 @@ public sealed class InvitationService(
     ISemesterReadOnlyQueries semesterQueries,
     IInvitationNotifier invitationNotifier,
     IActivityLogService activityLogService,
+    IMentorQueries mentorQueries,
     IUnitOfWork unitOfWork
 ) : IInvitationService
 {
@@ -26,19 +30,17 @@ public sealed class InvitationService(
         if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(groupId, ct);
         if (activeCount >= maxMembers) throw new ConflictException("Nhóm đã đủ thành viên.");
-        var g = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(inviteeUserId, g.SemesterId, ct);
-        if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
+        await membership.EnsureEligibleAsync(groupId, inviteeUserId, ct);
         var now = DateTime.UtcNow;
         var expiresAt = now.AddDays(7);
         var existingAny = await queries.FindAnyAsync(groupId, inviteeUserId, ct);
         Guid invitationId;
         if (existingAny.HasValue)
         {
-            var (dupId, _, topicId) = existingAny.Value;
+            var (dupId, status, topicId) = existingAny.Value;
             if (topicId is not null)
                 throw new ConflictException("Người này đang có lời mời làm mentor của nhóm.");
-            await repo.ResetPendingAsync(dupId, now, expiresAt, ct);
+            await repo.ResetPendingAsync(dupId, status, now, expiresAt, ct);
             invitationId = dupId;
         }
         else
@@ -81,8 +83,19 @@ public sealed class InvitationService(
             return new[] { invitationId };
         }
 
-        var invitationIds = new List<Guid>();
+        // Đề tài có nhiều mentor: chỉ mời những người còn nhận thêm nhóm trong học kỳ.
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+        var availableMentorIds = new List<Guid>();
         foreach (var mid in mentorIds)
+        {
+            if (await HasCapacityAsync(mid, group.SemesterId, groupId, ct))
+                availableMentorIds.Add(mid);
+        }
+        if (availableMentorIds.Count == 0)
+            throw new ConflictException(FullMessage);
+
+        var invitationIds = new List<Guid>();
+        foreach (var mid in availableMentorIds)
         {
             var invitationId = await CreateMentorInviteInternalAsync(groupId, topicId, mid, invitedByUserId, message, invitedByIsMentor: false, ct);
             if (!invitationIds.Contains(invitationId))
@@ -118,8 +131,13 @@ public sealed class InvitationService(
             throw new ConflictException("Đề tài không còn mở.");
         if (topic.SemesterId != detail.SemesterId)
             throw new ConflictException("Đề tài phải cùng học kỳ với nhóm.");
+        EnsureTopicMajorMatchesGroup(topic.MajorId, detail.MajorId);
         if (topic.Mentors.All(m => m.MentorId != mentorUserId))
             throw new ConflictException("Mentor không được phân công cho đề tài này.");
+        if (!await HasCapacityAsync(mentorUserId, detail.SemesterId, groupId, ct))
+            throw new ConflictException(invitedByIsMentor
+                ? $"Bạn đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này."
+                : FullMessage);
 
         var now = DateTime.UtcNow;
         var expiresAt = now.AddDays(7);
@@ -140,7 +158,7 @@ public sealed class InvitationService(
                         throw new ConflictException("Trưởng nhóm đã gửi lời mời. Vui lòng chấp nhận lời mời đó.");
                     }
 
-                    await repo.ResetPendingAsync(dupId, now, expiresAt, ct);
+                    await repo.ResetPendingAsync(dupId, status, now, expiresAt, ct);
                     invitationId = dupId;
                 }
                 else
@@ -187,30 +205,17 @@ public sealed class InvitationService(
             return;
         }
 
-        var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(inv.GroupId, ct);
-        if (activeCount >= maxMembers) throw new ConflictException("Nhóm đã đủ thành viên.");
-
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(currentUserId, inv.SemesterId, ct);
-        if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
-
         var revoked = await unitOfWork.ExecuteAsync(async () =>
         {
-            await groupRepo.AddMembershipAsync(inv.GroupId, currentUserId, inv.SemesterId, "member", ct);
+            await membership.AddMemberAsync(inv.GroupId, currentUserId,
+                () => repo.UpdateStatusAsync(invitationId, "accepted", DateTime.UtcNow, ct), ct);
             await postRepo.DeleteProfilePostsForUserAsync(currentUserId, inv.SemesterId, ct);
-            await activityLogService.LogAsync(new ActivityLogCreateRequest(currentUserId, "group", "GROUP_MEMBER_JOINED")
-            {
-                GroupId = inv.GroupId,
-                EntityId = inv.GroupId,
-                TargetUserId = currentUserId,
-                Message = "Người dùng tham gia nhóm qua lời mời.",
-                Metadata = new { invitationId }
-            }, ct);
-            await repo.UpdateStatusAsync(invitationId, "accepted", DateTime.UtcNow, ct);
             await postRepo.RejectPendingApplicationsForUserInGroupAsync(inv.GroupId, currentUserId, ct);
             await postRepo.WithdrawPendingApplicationsForUserInSemesterAsync(currentUserId, inv.SemesterId, ct);
             return await repo.RevokePendingForUserInSemesterAsync(currentUserId, inv.SemesterId, invitationId, ct);
         }, ct);
 
+        await membership.NotifyJoinedAsync(currentUserId, inv.GroupId, "Người dùng tham gia nhóm qua lời mời.", ct, invitationId);
         await BroadcastStatusAsync(inv.InviteeUserId, inv.GroupId, invitationId, "accepted", ct);
         foreach (var (revokedId, revokedGroupId) in revoked)
         {
@@ -306,6 +311,7 @@ public sealed class InvitationService(
         if (string.Equals(group.Status, "active", StringComparison.OrdinalIgnoreCase))
             throw new ConflictException("Nhóm đã ở trạng thái hoạt động.");
         var topic = await topicQueries.GetByIdAsync(inv.TopicId.Value, ct) ?? throw new NotFoundException("Không tìm thấy đề tài.");
+        EnsureTopicMajorMatchesGroup(topic.MajorId, group.MajorId);
         var topicStatus = topic.Status?.ToLowerInvariant();
         var groupHasTopic = group.TopicId.HasValue && group.TopicId.Value == inv.TopicId.Value;
         if (!string.Equals(topicStatus, "open", StringComparison.OrdinalIgnoreCase) && !groupHasTopic)
@@ -314,6 +320,10 @@ public sealed class InvitationService(
             throw new ConflictException("Đề tài không cùng học kỳ với nhóm.");
         if (topic.Mentors.All(m => m.MentorId != inv.InviteeUserId))
             throw new ConflictException("Bạn không được phân công làm mentor cho đề tài này.");
+        if (!await HasCapacityAsync(inv.InviteeUserId, group.SemesterId, inv.GroupId, ct))
+            throw new ConflictException(inv.InvitedBy == inv.InviteeUserId
+                ? FullMessage
+                : $"Bạn đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này.");
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(inv.GroupId, ct);
         var topicId = inv.TopicId.Value;
 
@@ -321,21 +331,26 @@ public sealed class InvitationService(
         // lời mời của nhóm khác cho đề tài này bị từ chối.
         var (autoAccepted, rejectedSameTopic) = await unitOfWork.ExecuteAsync(async () =>
         {
-            await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, topicId, inv.InviteeUserId, null, ct);
+            await groupRepo.LockGroupStatusAsync(inv.GroupId, ct);
+            await repo.UpdateStatusAsync(inv.InvitationId, "accepted", DateTime.UtcNow, ct);
+            await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, topicId, inv.InviteeUserId, null, ct);
             await topicWrite.SetStatusAsync(topicId, "closed", ct);
             if (activeCount >= maxMembers)
                 await postRepo.CloseAllOpenPostsForGroupAsync(inv.GroupId, ct);
-            await repo.UpdateStatusAsync(inv.InvitationId, "accepted", DateTime.UtcNow, ct);
-
             var accepted = new List<(Guid InvitationId, Guid InviteeUserId)>();
             var pending = await queries.ListPendingMentorInvitesForGroupTopicAsync(inv.GroupId, topicId, inv.InvitationId, ct);
             foreach (var (otherInvitationId, inviteeUserId, invitedByUserId) in pending)
             {
                 if (invitedByUserId == inviteeUserId)
                     continue;
+                // Đồng mentor đã đủ nhóm thì không tự nhận thay; lời mời của họ vẫn chờ xử lý.
+                if (!await HasCapacityAsync(inviteeUserId, group.SemesterId, inv.GroupId, ct))
+                    continue;
 
-                await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, null, inviteeUserId, null, ct);
-                await repo.UpdateStatusAsync(otherInvitationId, "accepted", DateTime.UtcNow, ct);
+                if (!await repo.TryUpdatePendingStatusAsync(otherInvitationId, "accepted", DateTime.UtcNow, ct))
+                    continue;
+
+                await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, null, inviteeUserId, null, ct);
                 accepted.Add((otherInvitationId, inviteeUserId));
             }
 
@@ -350,6 +365,19 @@ public sealed class InvitationService(
         {
             await BroadcastStatusAsync(inviteeUserId, groupId, otherInvitationId, "rejected", ct);
         }
+    }
+
+    private static string FullMessage
+        => $"Mentor đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này, vui lòng chọn mentor khác.";
+
+    /// <summary>Mentor còn nhận thêm nhóm trong học kỳ không (không tính chính nhóm đang xét).</summary>
+    private async Task<bool> HasCapacityAsync(Guid mentorId, Guid semesterId, Guid groupId, CancellationToken ct)
+        => await mentorQueries.CountGroupsInSemesterAsync(mentorId, semesterId, groupId, ct) < MentorPolicy.MaxGroupsPerSemester;
+
+    private static void EnsureTopicMajorMatchesGroup(Guid? topicMajorId, Guid? groupMajorId)
+    {
+        if (topicMajorId.HasValue && topicMajorId != groupMajorId)
+            throw new ConflictException("Chuyên ngành của đề tài phải trùng với chuyên ngành của nhóm.");
     }
 
     private async Task EnsureInvitationActiveAsync(Guid invitationId, InvitationDetailDto inv, CancellationToken ct)

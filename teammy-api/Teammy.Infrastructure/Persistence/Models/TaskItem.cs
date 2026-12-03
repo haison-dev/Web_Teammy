@@ -26,6 +26,9 @@ public partial class TaskItem
 
     public decimal SortOrder { get; set; }
 
+    /// <summary>Lúc công việc vào cột hoàn thành; null khi chưa xong (rời cột hoàn thành thì xóa).</summary>
+    public DateTime? CompletedAt { get; set; }
+
     public virtual Column Column { get; set; } = null!;
 
     public virtual ICollection<Comment> Comments { get; set; } = new List<Comment>();

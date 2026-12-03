@@ -3,7 +3,11 @@ using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Common.Utils;
 using Teammy.Application.Groups.Dtos;
+using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Dtos;
+using Microsoft.Extensions.Logging;
+using Teammy.Application.Activity.Dtos;
+using Teammy.Application.Activity.Services;
 using Teammy.Application.Posts.Dtos;
 
 namespace Teammy.Application.Posts.Services;
@@ -12,10 +16,13 @@ public sealed class RecruitmentPostService(
     IRecruitmentPostRepository repo,
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
-    IGroupRepository groupRepo,
+    IGroupMembershipService membership,
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
     IInvitationNotifier invitationNotifier,
+    IForumNotifier forumNotifier,
+    IActivityLogService activityLog,
+    ILogger<RecruitmentPostService> logger,
     IUserReadOnlyQueries userQueries,
     IUnitOfWork unitOfWork) : IRecruitmentPostService
 {
@@ -36,7 +43,10 @@ public sealed class RecruitmentPostService(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (policy is null || today < policy.TeamSelfSelectStart || today > policy.TeamSelfSelectEnd)
             throw new ConflictException("Đã hết thời gian đăng bài tuyển thành viên.");
-        var targetMajorId = req.MajorId ?? detail.MajorId;
+        if (req.MajorId.HasValue && req.MajorId != detail.MajorId)
+            throw new BadRequestException("Chuyên ngành của bài tuyển phải trùng với chuyên ngành của nhóm.");
+
+        var targetMajorId = detail.MajorId;
         if (req.ExpiresAt is not DateTime rawExpiresAt)
             throw new BadRequestException("Vui lòng nhập thời hạn nhận đơn (ExpiresAt).");
         var expiresAt = UtcTime.ToUtc(rawExpiresAt);
@@ -45,7 +55,7 @@ public sealed class RecruitmentPostService(
         var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
 
         // Mỗi nhóm chỉ có một bài đang mở: đóng bài cũ và tạo bài mới cùng lúc.
-        return await unitOfWork.ExecuteAsync(async () =>
+        var postId = await unitOfWork.ExecuteAsync(async () =>
         {
             await repo.CloseAllOpenPostsForGroupAsync(req.GroupId, ct);
             return await repo.CreateRecruitmentPostAsync(
@@ -61,6 +71,10 @@ public sealed class RecruitmentPostService(
                 expiresAt,
                 ct);
         }, ct);
+
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "created", currentUserId), logger, ct);
+        await LogGroupActivityAsync(currentUserId, req.GroupId, "RECRUITMENT_POST_CREATED", postId, $"đã đăng bài tuyển thành viên '{req.Title.Trim()}'.", ct);
+        return postId;
     }
 
     // Giao diện luôn hiển thị học kỳ, nhóm và chuyên ngành của bài đăng.
@@ -195,8 +209,7 @@ public sealed class RecruitmentPostService(
         await EnsurePostIsOpenAsync(owner, postId, ct);
         var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(owner.GroupId!.Value, ct);
         if (activeCount >= maxMembers) throw new ConflictException("Nhóm đã đủ thành viên.");
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(userId, owner.SemesterId, ct);
-        if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
+        await membership.EnsureEligibleAsync(owner.GroupId.Value, userId, ct);
         var existingApp = await queries.FindApplicationByPostAndUserAsync(postId, userId, ct);
         if (existingApp.HasValue)
         {
@@ -205,7 +218,7 @@ public sealed class RecruitmentPostService(
                 throw new ConflictException($"Bạn đã ứng tuyển bài đăng này.");
             if (string.Equals(status, "accepted", StringComparison.OrdinalIgnoreCase))
                 throw new ConflictException($"Đơn ứng tuyển của bạn đã được chấp nhận.");
-            await repo.ReactivateApplicationAsync(appId, message, ct);
+            await repo.ReactivateApplicationAsync(appId, status, message, ct);
             await BroadcastRecruitmentApplicationAsync(owner.GroupId.Value, userId, appId, message, ct);
             await invitationNotifier.NotifyGroupPendingAsync(owner.GroupId.Value, ct);
             return;
@@ -218,8 +231,9 @@ public sealed class RecruitmentPostService(
     public Task<IReadOnlyList<ApplicationDto>> ListApplicationsAsync(Guid postId, Guid currentUserId, CancellationToken ct)
         => EnsureOwner(postId, currentUserId, ct, () => queries.ListApplicationsAsync(postId, ct));
 
-    public Task UpdateAsync(Guid postId, Guid currentUserId, UpdateRecruitmentPostRequest req, CancellationToken ct)
-        => EnsureOwner(postId, currentUserId, ct, () =>
+    public async Task UpdateAsync(Guid postId, Guid currentUserId, UpdateRecruitmentPostRequest req, CancellationToken ct)
+    {
+        await EnsureOwner(postId, currentUserId, ct, () =>
         {
             var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
             DateTime? expiresAt = null;
@@ -232,26 +246,27 @@ public sealed class RecruitmentPostService(
             }
             return repo.UpdatePostAsync(postId, req.Title, req.Description, req.PositionNeeded, req.Status, requiredSkillsJson, expiresAt, ct);
         });
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "updated", currentUserId), logger, ct);
+    }
 
-    public Task DeleteAsync(Guid postId, Guid currentUserId, CancellationToken ct)
-        => EnsureOwner(postId, currentUserId, ct, () => repo.DeletePostAsync(postId, ct));
+    public async Task DeleteAsync(Guid postId, Guid currentUserId, CancellationToken ct)
+    {
+        await EnsureOwner(postId, currentUserId, ct, () => repo.DeletePostAsync(postId, ct));
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "deleted", currentUserId), logger, ct);
+    }
 
     public async Task AcceptAsync(Guid postId, Guid appId, Guid currentUserId, CancellationToken ct)
     {
         var owner = await EnsureOwnerAndGet(postId, currentUserId, ct);
-        var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(owner.GroupId!.Value, ct);
-        if (activeCount >= maxMembers) throw new ConflictException("Nhóm đã đủ thành viên.");
         var app = await GetPendingApplicationAsync(postId, appId, ct);
         var applicantId = app.ApplicantUserId!.Value;
-        var groupId = owner.GroupId.Value;
-        var hasActive = await groupQueries.HasActiveMembershipInSemesterAsync(applicantId, owner.SemesterId, ct);
-        if (hasActive) throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");
+        var groupId = owner.GroupId!.Value;
 
         var revoked = await unitOfWork.ExecuteAsync(async () =>
         {
-            await groupRepo.AddMembershipAsync(groupId, applicantId, owner.SemesterId, "member", ct);
+            await membership.AddMemberAsync(groupId, applicantId,
+                () => repo.UpdateApplicationStatusAsync(appId, "accepted", ct), ct);
             await repo.DeleteProfilePostsForUserAsync(applicantId, owner.SemesterId, ct);
-            await repo.UpdateApplicationStatusAsync(appId, "accepted", ct);
             await repo.RejectPendingApplicationsForUserInGroupAsync(groupId, applicantId, ct);
             await repo.WithdrawPendingApplicationsForUserInSemesterAsync(applicantId, owner.SemesterId, ct);
             return await invitationRepo.RevokePendingForUserInSemesterAsync(applicantId, owner.SemesterId, null, ct);
@@ -263,6 +278,8 @@ public sealed class RecruitmentPostService(
             await invitationNotifier.NotifyGroupPendingAsync(revokedGroupId, ct);
         }
         await invitationNotifier.NotifyGroupPendingAsync(groupId, ct);
+        await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "accepted", currentUserId), logger, ct);
+        await membership.NotifyJoinedAsync(applicantId, groupId, "đã tham gia nhóm qua bài tuyển thành viên.", ct);
     }
 
     public async Task RejectAsync(Guid postId, Guid appId, Guid currentUserId, CancellationToken ct)
@@ -297,6 +314,26 @@ public sealed class RecruitmentPostService(
         var isLeader = await groupQueries.IsLeaderAsync(owner.GroupId!.Value, currentUserId, ct);
         if (!isLeader) throw new ForbiddenException("Chỉ trưởng nhóm mới được thực hiện.");
         return await action();
+    }
+
+    /// <summary>Ghi nhật ký của nhóm và đưa lên chuông thành viên; lỗi ghi nhật ký không làm hỏng thao tác đã lưu.</summary>
+    private async Task LogGroupActivityAsync(Guid actorId, Guid groupId, string action, Guid entityId, string message, CancellationToken ct, Guid? targetUserId = null)
+    {
+        try
+        {
+            await activityLog.LogAsync(new ActivityLogCreateRequest(actorId, "group", action)
+            {
+                GroupId = groupId,
+                EntityId = entityId,
+                TargetUserId = targetUserId,
+                Message = message,
+                NotifyGroup = true
+            }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không ghi được nhật ký {Action} của nhóm {GroupId}.", action, groupId);
+        }
     }
 
     private async Task EnsureOwner(Guid postId, Guid currentUserId, CancellationToken ct, Func<Task> action)

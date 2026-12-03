@@ -9,6 +9,7 @@ using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Services;
 using Teammy.Application.Kanban.Services;
 using Teammy.Application.Majors.Services;
+using Teammy.Application.Mentors.Services;
 using Teammy.Application.Positions.Services;
 using Teammy.Application.Posts.Services;
 using Teammy.Application.ProjectTracking.Services;
@@ -26,16 +27,22 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IActivityLogService, ActivityLogService>();
+        services.AddScoped<IMentorDirectoryService, MentorDirectoryService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAnnouncementPlanningOverviewService, AnnouncementPlanningOverviewService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ITemporaryPasswordService, TemporaryPasswordService>();
+        services.AddScoped<IAccountAuditService, AccountAuditService>();
         services.AddScoped<IChatConversationService, ChatConversationService>();
         services.AddScoped<IChatSessionMessageService, ChatSessionMessageService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IGroupChatService, GroupChatService>();
         services.AddScoped<IGroupPendingService, GroupPendingService>();
         services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IGroupMonitoringService, GroupMonitoringService>();
+        services.AddScoped<IGroupMembershipService, GroupMembershipService>();
+        services.AddScoped<IWorkspaceWriteService, WorkspaceWriteService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IKanbanService, KanbanService>();
         services.AddScoped<IMajorService, MajorService>();
@@ -46,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IRecruitmentPostService, RecruitmentPostService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ISemesterService, SemesterService>();
+        services.AddScoped<ISemesterStudentService, SemesterStudentService>();
         services.AddScoped<ISkillDictionaryService, SkillDictionaryService>();
         services.AddScoped<ITodoService, TodoService>();
         services.AddScoped<ITopicService, TopicService>();

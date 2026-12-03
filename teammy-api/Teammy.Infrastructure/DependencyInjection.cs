@@ -79,6 +79,8 @@ public static class DependencyInjection
         services.AddScoped<IKanbanReadOnlyQueries, KanbanReadOnlyQueries>();
         services.AddScoped<IKanbanRepository, KanbanRepository>();
         services.AddScoped<IGroupAccessQueries, GroupAccessQueries>();
+        services.AddScoped<IGroupMonitoringQueries, GroupMonitoringQueries>();
+        services.AddScoped<IMentorQueries, MentorQueries>();
 
         // Theo dõi tiến độ dự án
         services.AddScoped<IProjectTrackingReadOnlyQueries, ProjectTrackingReadOnlyQueries>();

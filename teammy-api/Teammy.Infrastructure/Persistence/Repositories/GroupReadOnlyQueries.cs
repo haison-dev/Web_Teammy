@@ -446,7 +446,7 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             .ToList();
     }
 
-    private static IReadOnlyList<string>? ParseSkills(string? json)
+    internal static IReadOnlyList<string>? ParseSkills(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         try

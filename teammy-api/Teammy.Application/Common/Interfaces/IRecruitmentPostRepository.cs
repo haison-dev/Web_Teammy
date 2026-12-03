@@ -27,7 +27,7 @@ public interface IRecruitmentPostRepository
     Task<int> RejectPendingApplicationsForUserInGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
     Task<int> WithdrawPendingApplicationsForUserInSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct);
 
-    Task ReactivateApplicationAsync(Guid applicationId, string? message, CancellationToken ct);
+    Task ReactivateApplicationAsync(Guid applicationId, string expectedStatus, string? message, CancellationToken ct);
 
     Task<int> RejectPendingProfileInvitationsAsync(Guid ownerUserId, Guid semesterId, Guid keepCandidateId, CancellationToken ct);
 

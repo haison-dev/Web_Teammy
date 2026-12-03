@@ -54,7 +54,8 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
             t.Status,
             t.DueDate,
             t.BacklogItemId,
-            t.SortOrder
+            t.SortOrder,
+            CommentCount = t.Comments.Count()
         })
         .ToListAsync(ct);
 
@@ -103,7 +104,8 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
                  t.SortOrder,
                  mapAss.TryGetValue(t.TaskId, out var u)
                      ? u
-                     : Array.Empty<AssigneeVm>()
+                     : Array.Empty<AssigneeVm>(),
+                 t.CommentCount
              ))
              .ToList()
     )).ToList();
@@ -139,10 +141,13 @@ public Task<Guid?> GetColumnGroupIdAsync(Guid columnId, CancellationToken ct)
         .Select(c => (Guid?)c.Board.GroupId)
         .FirstOrDefaultAsync(ct);
 
+public Task<string?> GetColumnNameAsync(Guid columnId, CancellationToken ct)
+    => db.Columns.AsNoTracking().Where(c => c.ColumnId == columnId).Select(c => c.ColumnName).FirstOrDefaultAsync(ct);
+
 public Task<KanbanTaskRef?> GetTaskRefAsync(Guid taskId, CancellationToken ct)
     => db.Tasks.AsNoTracking()
         .Where(t => t.TaskId == taskId)
-        .Select(t => new KanbanTaskRef(t.GroupId, t.BacklogItemId))
+        .Select(t => new KanbanTaskRef(t.GroupId, t.BacklogItemId, t.Title, t.ColumnId, t.TaskAssignments.Select(a => a.UserId).ToList()))
         .FirstOrDefaultAsync(ct);
 
 public Task<KanbanCommentRef?> GetCommentRefAsync(Guid commentId, CancellationToken ct)
