@@ -65,27 +65,17 @@ public sealed class MentorQueries(AppDbContext db) : IMentorQueries
             .OrderByDescending(mentor => mentor.GroupCount).ThenBy(mentor => mentor.DisplayName).ToList();
     }
 
+    public Task<bool> IsActiveMentorAsync(Guid mentorId, CancellationToken ct)
+        => db.Users.AnyAsync(user => user.UserId == mentorId && user.IsActive && user.UserRoles.Any(role => role.Role.Name == "mentor"), ct);
+
     public async Task<int> CountGroupsInSemesterAsync(Guid mentorId, Guid semesterId, Guid? excludeGroupId, CancellationToken ct)
         => (await LoadGroupCountsAsync(semesterId, excludeGroupId, ct)).GetValueOrDefault(mentorId);
 
-    // Mentor chính nằm ở MentorId, đồng mentor ở MentorIds; một nhóm chỉ tính một lần cho mỗi mentor.
-    private async Task<Dictionary<Guid, int>> LoadGroupCountsAsync(Guid semesterId, Guid? excludeGroupId, CancellationToken ct)
-    {
-        var groups = await db.Groups.AsNoTracking()
-            .Where(g => g.SemesterId == semesterId && g.Status != "closed"
-                        && (g.MentorId != null || g.MentorIds != null)
-                        && (excludeGroupId == null || g.GroupId != excludeGroupId))
-            .Select(g => new { g.MentorId, g.MentorIds })
-            .ToListAsync(ct);
-
-        var counts = new Dictionary<Guid, int>();
-        foreach (var g in groups)
-        {
-            var ids = new HashSet<Guid>(g.MentorIds ?? []);
-            if (g.MentorId is Guid mentorId) ids.Add(mentorId);
-            foreach (var id in ids)
-                counts[id] = counts.GetValueOrDefault(id) + 1;
-        }
-        return counts;
-    }
+    private Task<Dictionary<Guid, int>> LoadGroupCountsAsync(Guid semesterId, Guid? excludeGroupId, CancellationToken ct)
+        => db.Set<Teammy.Infrastructure.Persistence.Models.GroupMentor>().AsNoTracking()
+            .Where(m => m.Group.SemesterId == semesterId && m.Group.Status != "closed"
+                        && (!excludeGroupId.HasValue || m.GroupId != excludeGroupId))
+            .GroupBy(m => m.UserId)
+            .Select(group => new { UserId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.UserId, item => item.Count, ct);
 }

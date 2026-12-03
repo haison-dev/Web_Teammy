@@ -358,11 +358,6 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("groups_major_id_fkey");
 
-            entity.HasOne(d => d.Mentor).WithMany(p => p.Groups)
-                .HasForeignKey(d => d.MentorId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("groups_mentor_id_fkey");
-
             entity.HasOne(d => d.Semester).WithMany(p => p.Groups)
                 .HasForeignKey(d => d.SemesterId)
                 .HasConstraintName("groups_semester_id_fkey");
@@ -374,6 +369,15 @@ public partial class AppDbContext : DbContext
 
             // Thông báo không còn liên kết với nhóm bằng khóa ngoại
             entity.Ignore(e => e.Announcements);
+        });
+
+        modelBuilder.Entity<GroupMentor>(entity =>
+        {
+            entity.ToTable("group_mentors", "teammy", t => t.HasTrigger("trg_group_mentors_legacy_projection"));
+            entity.HasKey(m => new { m.GroupId, m.UserId });
+            entity.HasIndex(m => m.GroupId).IsUnique().HasFilter("[is_primary] = 1");
+            entity.HasOne(m => m.Group).WithMany(g => g.Mentors).HasForeignKey(m => m.GroupId);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<GroupMember>(entity =>
@@ -694,6 +698,7 @@ public partial class AppDbContext : DbContext
 
             entity.Property(e => e.SemesterId).ValueGeneratedNever();
             entity.Property(e => e.DesiredGroupSizeMax).HasDefaultValue(6);
+            entity.Property(e => e.MaxGroupsPerMentor).HasDefaultValue(3);
             entity.Property(e => e.DesiredGroupSizeMin).HasDefaultValue(4);
 
             entity.HasOne(d => d.Semester).WithOne(p => p.SemesterPolicy)
@@ -868,6 +873,36 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("users_major_id_fkey");
         });
 
+        modelBuilder.Entity<ActivityRecipient>(entity =>
+        {
+            entity.ToTable("activity_notification_recipients", "teammy");
+            entity.HasKey(r => new { r.UserId, r.ActivityId });
+            entity.HasOne(r => r.Activity).WithMany().HasForeignKey(r => r.ActivityId);
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<BannedTerm>(entity =>
+        {
+            entity.ToTable("banned_terms", "teammy");
+            entity.HasKey(t => t.Id);
+            entity.HasIndex(t => new { t.Term, t.Language }).IsUnique();
+            entity.Property(t => t.Term).HasMaxLength(120);
+            entity.Property(t => t.Language).HasMaxLength(2);
+            entity.Property(t => t.Severity).HasMaxLength(5);
+        });
+
+        modelBuilder.Entity<UserSanction>(entity =>
+        {
+            entity.ToTable("user_sanctions", "teammy");
+            entity.HasKey(s => s.Id);
+            entity.HasIndex(s => new { s.UserId, s.Type, s.RevokedAt, s.EndsAt });
+            entity.Property(s => s.Type).HasMaxLength(10);
+            entity.Property(s => s.Reason).HasMaxLength(500);
+            entity.Property(s => s.RevokeReason).HasMaxLength(500);
+            entity.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<UserReport>().WithMany().HasForeignKey(s => s.ReportId).OnDelete(DeleteBehavior.NoAction);
+        });
+
         modelBuilder.Entity<UserReport>(entity =>
         {
             entity.HasKey(e => e.ReportId).HasName("user_reports_pkey");
@@ -877,6 +912,11 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.Status, e.CreatedAt }, "ix_reports_status").IsDescending(false, true);
 
             entity.HasIndex(e => new { e.TargetType, e.TargetId }, "ix_reports_target");
+            entity.HasIndex(e => new { e.ReporterId, e.TargetType, e.TargetId }).IsUnique().HasFilter("[source] = N'user'");
+            entity.HasIndex(e => new { e.TargetUserId, e.SemesterId });
+            entity.Property(e => e.Source).HasMaxLength(8).HasDefaultValue("user");
+            entity.Property(e => e.Resolution).HasMaxLength(20);
+            entity.Property(e => e.ResolutionNote).HasMaxLength(500);
 
             entity.Property(e => e.ReportId).HasDefaultValueSql("NEWID()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");

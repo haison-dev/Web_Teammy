@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Posts.Dtos;
+using Teammy.Application.Moderation;
 
 namespace Teammy.Application.Posts.Services;
 
@@ -16,6 +17,8 @@ public sealed class RecruitmentPostService(
     IRecruitmentPostRepository repo,
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
+    IGroupRepository groups,
+    ForumModerationService moderation,
     IGroupMembershipService membership,
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
@@ -54,9 +57,16 @@ public sealed class RecruitmentPostService(
             throw new BadRequestException("Thời hạn phải ở tương lai.");
         var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
 
+        var content = await moderation.CheckPostAsync(currentUserId, semesterId, null, ct,
+            req.Title, req.Description, req.PositionNeeded, requiredSkillsJson);
+
         // Mỗi nhóm chỉ có một bài đang mở: đóng bài cũ và tạo bài mới cùng lúc.
         var postId = await unitOfWork.ExecuteAsync(async () =>
         {
+            var status = await groups.LockGroupStatusAsync(req.GroupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+            if (status == "closed")
+                throw new ConflictException("Nhóm đã đóng không được tạo bài tuyển thành viên.");
+
             await repo.CloseAllOpenPostsForGroupAsync(req.GroupId, ct);
             return await repo.CreateRecruitmentPostAsync(
                 semesterId,
@@ -72,6 +82,7 @@ public sealed class RecruitmentPostService(
                 ct);
         }, ct);
 
+        await moderation.FlagPostAsync(content, currentUserId, semesterId, postId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "created", currentUserId), logger, ct);
         await LogGroupActivityAsync(currentUserId, req.GroupId, "RECRUITMENT_POST_CREATED", postId, $"đã đăng bài tuyển thành viên '{req.Title.Trim()}'.", ct);
         return postId;
@@ -100,7 +111,9 @@ public sealed class RecruitmentPostService(
     {
         await repo.ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         var d = await queries.GetAsync(id, ViewParts, currentUserId, ct);
-        if (d is null || d.GroupId is null) throw new NotFoundException("Không tìm thấy bài tuyển thành viên.");
+        if (d is null || d.GroupId is null || (d.Status == "removed" && (currentUserId is not Guid userId
+            || !await groupQueries.IsLeaderAsync(d.GroupId.Value, userId, ct))))
+            throw new NotFoundException("Không tìm thấy bài tuyển thành viên.");
 
         var (leader, members) = await GetLeaderAndMembersAsync(d.GroupId, ct);
         return new RecruitmentPostViewDto<RecruitmentPostGroupDto>(
@@ -233,6 +246,11 @@ public sealed class RecruitmentPostService(
 
     public async Task UpdateAsync(Guid postId, Guid currentUserId, UpdateRecruitmentPostRequest req, CancellationToken ct)
     {
+        var owner = await EnsureOwnerAndGet(postId, currentUserId, ct);
+        if (owner.Status == "removed" || req.Status is not (null or "open" or "closed" or "expired"))
+            throw new ConflictException("Không thể chỉnh sửa bài đăng ở trạng thái này.");
+        var content = await moderation.CheckPostAsync(currentUserId, owner.SemesterId, postId, ct,
+            req.Title, req.Description, req.PositionNeeded, SerializeSkills(req.RequiredSkills));
         await EnsureOwner(postId, currentUserId, ct, () =>
         {
             var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
@@ -246,6 +264,7 @@ public sealed class RecruitmentPostService(
             }
             return repo.UpdatePostAsync(postId, req.Title, req.Description, req.PositionNeeded, req.Status, requiredSkillsJson, expiresAt, ct);
         });
+        await moderation.FlagPostAsync(content, currentUserId, owner.SemesterId, postId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "updated", currentUserId), logger, ct);
     }
 

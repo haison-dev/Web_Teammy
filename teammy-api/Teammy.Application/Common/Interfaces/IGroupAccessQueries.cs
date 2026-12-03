@@ -2,6 +2,7 @@
 
 public interface IGroupAccessQueries
 {
+    Task<Guid?> GetChatSessionIdAsync(Guid groupId, CancellationToken ct);
     Task<bool> CanViewWorkspaceAsync(Guid groupId, Guid userId, CancellationToken ct);
     Task<bool> IsModeratorAsync(Guid userId, CancellationToken ct);
     Task<bool> IsMemberAsync(Guid groupId, Guid userId, CancellationToken ct);

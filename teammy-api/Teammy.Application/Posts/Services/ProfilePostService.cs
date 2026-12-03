@@ -4,11 +4,13 @@ using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Dtos;
 using Microsoft.Extensions.Logging;
 using Teammy.Application.Posts.Dtos;
+using Teammy.Application.Moderation;
 
 namespace Teammy.Application.Posts.Services;
 
 public sealed class ProfilePostService(
     IRecruitmentPostRepository repo,
+    ForumModerationService moderation,
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
     IGroupMembershipService membership,
@@ -37,6 +39,7 @@ public sealed class ProfilePostService(
             ?? throw new ConflictException("Không tìm thấy người dùng.");
         var targetMajor = req.MajorId ?? userDetail.MajorId;
 
+        var content = await moderation.CheckPostAsync(currentUserId, semesterId, null, ct, req.Title, req.Description, req.Skills);
         var postId = await repo.CreateRecruitmentPostAsync(
             semesterId,
             postType: "individual",
@@ -49,6 +52,7 @@ public sealed class ProfilePostService(
             requiredSkillsJson: null,
             applicationDeadline: null,
             ct);
+        await moderation.FlagPostAsync(content, currentUserId, semesterId, postId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", postId, "created", currentUserId), logger, ct);
         return postId;
     }
@@ -60,6 +64,8 @@ public sealed class ProfilePostService(
     {
         var d = await queries.GetProfilePostAsync(id, ViewParts, currentUserId, ct)
             ?? throw new NotFoundException("Không tìm thấy bài hồ sơ.");
+        if (d.Status == "removed" && (currentUserId is null || d.User?.UserId != currentUserId))
+            throw new NotFoundException("Không tìm thấy bài hồ sơ.");
 
         return new ProfilePostViewDto(
             d.Id, d.Type, d.Status, d.Title, d.Description, d.Skills, d.CreatedAt, d.HasApplied,
@@ -102,6 +108,10 @@ public sealed class ProfilePostService(
         if (owner.OwnerUserId is null || owner.OwnerUserId.Value != currentUserId)
             throw new ForbiddenException("Đây không phải bài hồ sơ của bạn.");
 
+        if (owner.Status == "removed")
+            throw new ConflictException("Bài đăng đã bị gỡ.");
+        var content = await moderation.CheckPostAsync(currentUserId, owner.SemesterId, profilePostId, ct,
+            req.Title, req.Description, req.Skills);
         string? status = null;
         if (!string.IsNullOrWhiteSpace(req.Status))
         {
@@ -120,6 +130,7 @@ public sealed class ProfilePostService(
             requiredSkillsJson: null,
             applicationDeadline: null,
             ct);
+        await moderation.FlagPostAsync(content, currentUserId, owner.SemesterId, profilePostId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("profile", profilePostId, "updated", currentUserId), logger, ct);
     }
 

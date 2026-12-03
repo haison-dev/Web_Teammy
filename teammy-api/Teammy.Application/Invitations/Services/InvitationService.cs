@@ -85,14 +85,15 @@ public sealed class InvitationService(
 
         // Đề tài có nhiều mentor: chỉ mời những người còn nhận thêm nhóm trong học kỳ.
         var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+        var maxGroups = await ReadMentorLimitAsync(group.SemesterId, ct);
         var availableMentorIds = new List<Guid>();
         foreach (var mid in mentorIds)
         {
-            if (await HasCapacityAsync(mid, group.SemesterId, groupId, ct))
+            if (await HasCapacityAsync(mid, group.SemesterId, groupId, maxGroups, ct))
                 availableMentorIds.Add(mid);
         }
         if (availableMentorIds.Count == 0)
-            throw new ConflictException(FullMessage);
+            throw new ConflictException(FullMessage(maxGroups));
 
         var invitationIds = new List<Guid>();
         foreach (var mid in availableMentorIds)
@@ -118,6 +119,8 @@ public sealed class InvitationService(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (policy is null || today < policy.TopicSelfSelectStart || today > policy.TopicSelfSelectEnd)
             throw new ConflictException("Đã hết thời gian tự chọn đề tài.");
+        if (detail.CurrentMembers < policy.DesiredGroupSizeMin)
+            throw new ConflictException($"Nhóm cần ít nhất {policy.DesiredGroupSizeMin} thành viên trước khi mời mentor.");
 
         if (detail.TopicId.HasValue && detail.TopicId.Value != topicId)
             throw new ConflictException("Nhóm đã được gán đề tài.");
@@ -134,10 +137,11 @@ public sealed class InvitationService(
         EnsureTopicMajorMatchesGroup(topic.MajorId, detail.MajorId);
         if (topic.Mentors.All(m => m.MentorId != mentorUserId))
             throw new ConflictException("Mentor không được phân công cho đề tài này.");
-        if (!await HasCapacityAsync(mentorUserId, detail.SemesterId, groupId, ct))
+        var maxGroups = policy.MaxGroupsPerMentor;
+        if (!await HasCapacityAsync(mentorUserId, detail.SemesterId, groupId, maxGroups, ct))
             throw new ConflictException(invitedByIsMentor
-                ? $"Bạn đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này."
-                : FullMessage);
+                ? $"Bạn đã hướng dẫn đủ {maxGroups} nhóm trong học kỳ này."
+                : FullMessage(maxGroups));
 
         var now = DateTime.UtcNow;
         var expiresAt = now.AddDays(7);
@@ -305,46 +309,53 @@ public sealed class InvitationService(
     {
         if (!inv.TopicId.HasValue)
             throw new ConflictException("Lời mời mentor không hợp lệ.");
-        var group = await groupQueries.GetGroupAsync(inv.GroupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        if (group.TopicId.HasValue && group.TopicId.Value != inv.TopicId.Value)
-            throw new ConflictException("Nhóm đã gắn với một đề tài khác.");
-        if (string.Equals(group.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new ConflictException("Nhóm đã ở trạng thái hoạt động.");
-        var topic = await topicQueries.GetByIdAsync(inv.TopicId.Value, ct) ?? throw new NotFoundException("Không tìm thấy đề tài.");
-        EnsureTopicMajorMatchesGroup(topic.MajorId, group.MajorId);
-        var topicStatus = topic.Status?.ToLowerInvariant();
-        var groupHasTopic = group.TopicId.HasValue && group.TopicId.Value == inv.TopicId.Value;
-        if (!string.Equals(topicStatus, "open", StringComparison.OrdinalIgnoreCase) && !groupHasTopic)
-            throw new ConflictException("Đề tài đã đóng.");
-        if (topic.SemesterId != group.SemesterId)
-            throw new ConflictException("Đề tài không cùng học kỳ với nhóm.");
-        if (topic.Mentors.All(m => m.MentorId != inv.InviteeUserId))
-            throw new ConflictException("Bạn không được phân công làm mentor cho đề tài này.");
-        if (!await HasCapacityAsync(inv.InviteeUserId, group.SemesterId, inv.GroupId, ct))
-            throw new ConflictException(inv.InvitedBy == inv.InviteeUserId
-                ? FullMessage
-                : $"Bạn đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này.");
-        var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(inv.GroupId, ct);
         var topicId = inv.TopicId.Value;
-
-        // Lời mời mentor khác của cùng đề tài do trưởng nhóm gửi được chấp nhận theo;
-        // lời mời của nhóm khác cho đề tài này bị từ chối.
         var (autoAccepted, rejectedSameTopic) = await unitOfWork.ExecuteAsync(async () =>
         {
             await groupRepo.LockGroupStatusAsync(inv.GroupId, ct);
+            var group = await groupQueries.GetGroupAsync(inv.GroupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+            if (group.TopicId.HasValue && group.TopicId.Value != inv.TopicId.Value)
+                throw new ConflictException("Nhóm đã gắn với một đề tài khác.");
+            if (group.Status != "recruiting")
+                throw new ConflictException("Nhóm không còn ở trạng thái tuyển thành viên.");
+            if (!await topicWrite.LockAsync(topicId, ct))
+                throw new NotFoundException("Không tìm thấy đề tài.");
+            var topic = await topicQueries.GetByIdAsync(topicId, ct) ?? throw new NotFoundException("Không tìm thấy đề tài.");
+            EnsureTopicMajorMatchesGroup(topic.MajorId, group.MajorId);
+            var topicStatus = topic.Status?.ToLowerInvariant();
+            var groupHasTopic = group.TopicId.HasValue && group.TopicId.Value == inv.TopicId.Value;
+            if (!string.Equals(topicStatus, "open", StringComparison.OrdinalIgnoreCase) && !groupHasTopic)
+                throw new ConflictException("Đề tài đã đóng.");
+            if (topic.SemesterId != group.SemesterId)
+                throw new ConflictException("Đề tài không cùng học kỳ với nhóm.");
+            if (topic.Mentors.All(m => m.MentorId != inv.InviteeUserId))
+                throw new ConflictException("Bạn không được phân công làm mentor cho đề tài này.");
+            var policy = await semesterQueries.GetPolicyAsync(group.SemesterId, ct);
+            if (policy is null || group.CurrentMembers < policy.DesiredGroupSizeMin)
+                throw new ConflictException("Nhóm chưa đạt sĩ số tối thiểu để mentor nhận hướng dẫn.");
+            var maxGroups = policy.MaxGroupsPerMentor;
+            var pending = await queries.ListPendingMentorInvitesForGroupTopicAsync(inv.GroupId, topicId, inv.InvitationId, ct);
+            var mentorIds = pending.Where(i => i.InvitedBy != i.InviteeUserId).Select(i => i.InviteeUserId)
+                .Append(inv.InviteeUserId).Distinct().Order();
+            foreach (var id in mentorIds)
+                await groupRepo.LockMembershipUserAsync(id, ct);
+            if (!await mentorQueries.IsActiveMentorAsync(inv.InviteeUserId, ct)
+                || !await HasCapacityAsync(inv.InviteeUserId, group.SemesterId, inv.GroupId, maxGroups, ct))
+                throw new ConflictException(FullMessage(maxGroups));
+            var (maxMembers, activeCount) = await groupQueries.GetGroupCapacityAsync(inv.GroupId, ct);
             await repo.UpdateStatusAsync(inv.InvitationId, "accepted", DateTime.UtcNow, ct);
             await groupRepo.UpdateGroupAsync(inv.GroupId, null, null, null, topicId, inv.InviteeUserId, null, ct);
             await topicWrite.SetStatusAsync(topicId, "closed", ct);
             if (activeCount >= maxMembers)
                 await postRepo.CloseAllOpenPostsForGroupAsync(inv.GroupId, ct);
             var accepted = new List<(Guid InvitationId, Guid InviteeUserId)>();
-            var pending = await queries.ListPendingMentorInvitesForGroupTopicAsync(inv.GroupId, topicId, inv.InvitationId, ct);
             foreach (var (otherInvitationId, inviteeUserId, invitedByUserId) in pending)
             {
                 if (invitedByUserId == inviteeUserId)
                     continue;
                 // Đồng mentor đã đủ nhóm thì không tự nhận thay; lời mời của họ vẫn chờ xử lý.
-                if (!await HasCapacityAsync(inviteeUserId, group.SemesterId, inv.GroupId, ct))
+                if (!await mentorQueries.IsActiveMentorAsync(inviteeUserId, ct)
+                    || !await HasCapacityAsync(inviteeUserId, group.SemesterId, inv.GroupId, maxGroups, ct))
                     continue;
 
                 if (!await repo.TryUpdatePendingStatusAsync(otherInvitationId, "accepted", DateTime.UtcNow, ct))
@@ -367,12 +378,15 @@ public sealed class InvitationService(
         }
     }
 
-    private static string FullMessage
-        => $"Mentor đã hướng dẫn đủ {MentorPolicy.MaxGroupsPerSemester} nhóm trong học kỳ này, vui lòng chọn mentor khác.";
+    private static string FullMessage(int maxGroups)
+        => $"Mentor đã hướng dẫn đủ {maxGroups} nhóm trong học kỳ này, vui lòng chọn mentor khác.";
+
+    private async Task<int> ReadMentorLimitAsync(Guid semesterId, CancellationToken ct)
+        => (await semesterQueries.GetPolicyAsync(semesterId, ct))?.MaxGroupsPerMentor ?? MentorPolicy.DefaultMaxGroupsPerSemester;
 
     /// <summary>Mentor còn nhận thêm nhóm trong học kỳ không (không tính chính nhóm đang xét).</summary>
-    private async Task<bool> HasCapacityAsync(Guid mentorId, Guid semesterId, Guid groupId, CancellationToken ct)
-        => await mentorQueries.CountGroupsInSemesterAsync(mentorId, semesterId, groupId, ct) < MentorPolicy.MaxGroupsPerSemester;
+    private async Task<bool> HasCapacityAsync(Guid mentorId, Guid semesterId, Guid groupId, int maxGroups, CancellationToken ct)
+        => await mentorQueries.CountGroupsInSemesterAsync(mentorId, semesterId, groupId, ct) < maxGroups;
 
     private static void EnsureTopicMajorMatchesGroup(Guid? topicMajorId, Guid? groupMajorId)
     {

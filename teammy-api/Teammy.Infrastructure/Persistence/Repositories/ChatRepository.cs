@@ -186,8 +186,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
 
         var mentorGroups =
             from g in db.Groups.AsNoTracking()
-            where g.MentorId == userId
-                  || (g.MentorIds != null && g.MentorIds.Contains(userId))
+            where g.Mentors.Any(mentor => mentor.UserId == userId)
             join s in db.ChatSessions.AsNoTracking() on g.GroupId equals s.GroupId
             join r in db.ChatSessionReads.AsNoTracking()
                 .Where(x => x.UserId == userId) on s.ChatSessionId equals r.ChatSessionId into rr

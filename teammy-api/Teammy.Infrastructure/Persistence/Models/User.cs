@@ -56,7 +56,7 @@ public partial class User
 
     public virtual ICollection<GroupMember> GroupMembers { get; set; } = new List<GroupMember>();
 
-    public virtual ICollection<Group> Groups { get; set; } = new List<Group>();
+
 
     public virtual ICollection<Invitation> InvitationInvitedByNavigations { get; set; } = new List<Invitation>();
 

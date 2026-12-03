@@ -54,6 +54,8 @@ public static class Permissions
     {
         public const string Monitor = "groups.monitor";
         public const string Intervene = "groups.intervene";
+        public const string LifecycleOverride = "groups.lifecycle_override";
+        public const string AssignTopicMentor = "groups.assign_topic_mentor";
     }
 
     public static class Announcements
@@ -66,6 +68,9 @@ public static class Permissions
     public static class Reports
     {
         public const string Export = "reports.export";
+        public const string Submit = "posts.report";
+        public const string Moderate = "reports.moderate";
+        public const string ManageTerms = "reports.manage_terms";
     }
 
     public static class Dashboard
@@ -92,12 +97,17 @@ public static class Permissions
         new(Topics.Manage, "Đề tài", "Quản lý đề tài", "Tạo, sửa, xóa, nhập đề tài."),
 
         new(Groups.Monitor, "Nhóm", "Giám sát nhóm", "Xem workspace, điểm, nhận xét, nhật ký của mọi nhóm."),
+        new(Groups.LifecycleOverride, "Nhóm", "Điều phối vòng đời nhóm", "Kích hoạt nhóm đặc biệt hoặc đóng nhóm thay mentor."),
+        new(Groups.AssignTopicMentor, "Nhóm", "Điều phối đề tài và mentor", "Gán, đổi hoặc nhả đề tài, điều chỉnh mentor và xử lý lời mời mentor."),
         new(Groups.Intervene, "Nhóm", "Điều phối thành viên nhóm", "Xếp, chuyển, loại thành viên của mọi nhóm; bắt buộc nhập lý do."),
 
         new(Announcements.Global, "Thông báo", "Thông báo toàn hệ thống", "Gửi thông báo phạm vi toàn hệ thống."),
         new(Announcements.AnyScope, "Thông báo", "Thông báo mọi phạm vi", "Gửi thông báo theo mọi phạm vi nghiệp vụ."),
         new(Announcements.OwnGroups, "Thông báo", "Thông báo cho nhóm mình hướng dẫn", "Gửi thông báo cho các nhóm mình làm mentor."),
 
+        new(Reports.Submit, "Diễn đàn", "Gửi báo cáo vi phạm", "Báo cáo bài đăng có nội dung vi phạm."),
+        new(Reports.Moderate, "Diễn đàn", "Xử lý báo cáo vi phạm", "Xem và xử lý báo cáo theo phạm vi vai trò."),
+        new(Reports.ManageTerms, "Diễn đàn", "Quản lý từ ngữ kiểm duyệt", "Cập nhật danh sách từ ngữ cần chặn hoặc xem lại."),
         new(Reports.Export, "Báo cáo", "Xuất báo cáo", "Xuất báo cáo Excel và xem thống kê."),
         new(Dashboard.Academic, "Báo cáo", "Dashboard đào tạo", "Xem số liệu đào tạo."),
     ];
@@ -109,15 +119,15 @@ public static class Permissions
             [RoleNames.Admin] =
             [
                 Users.View, Users.Manage, Users.AssignRole, Users.ResetPassword, Users.ForceLogout,
-                Roles.ManagePermissions, System.AuditLogs, Announcements.Global
+                Roles.ManagePermissions, System.AuditLogs, Announcements.Global, Reports.Moderate, Reports.ManageTerms
             ],
             [RoleNames.Moderator] =
             [
                 Users.View, Semesters.Manage, Semesters.Policy, Semesters.Students, Catalog.Manage, Topics.Manage,
-                Groups.Monitor, Groups.Intervene, Announcements.Global, Announcements.AnyScope, Reports.Export, Dashboard.Academic
+                Groups.Monitor, Groups.Intervene, Groups.AssignTopicMentor, Groups.LifecycleOverride, Announcements.Global, Announcements.AnyScope, Reports.Export, Reports.Moderate, Reports.ManageTerms, Dashboard.Academic
             ],
             [RoleNames.Mentor] = [Announcements.OwnGroups],
-            [RoleNames.Student] = [],
+            [RoleNames.Student] = [Reports.Submit],
         };
 }
 

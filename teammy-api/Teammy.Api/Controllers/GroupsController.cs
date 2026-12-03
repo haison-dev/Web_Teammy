@@ -43,12 +43,12 @@ public sealed class GroupsController(
     [HttpGet]
     [Authorize]
     public async Task<ActionResult<ResponseData<IReadOnlyList<GroupSummaryDto>>>> List([FromQuery] string? status, [FromQuery] Guid? majorId, [FromQuery] Guid? topicId, CancellationToken ct)
-        => Success(await service.ListGroupsAsync(status, majorId, topicId, ct, runAutomaticTransitions: !User.IsInRole("moderator")));
+        => Success(await service.ListGroupsAsync(status, majorId, topicId, ct));
 
     [HttpGet("{id:guid}")]
     [Authorize]
     public async Task<ActionResult<ResponseData<GroupDetailViewDto>>> GetById([FromRoute] Guid id, CancellationToken ct)
-        => Success(await service.GetDetailViewAsync(id, ct, runAutomaticTransitions: !User.IsInRole("moderator")));
+        => Success(await service.GetDetailViewAsync(id, ct));
 
     [HttpGet("my")]
     [Authorize]

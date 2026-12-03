@@ -20,7 +20,7 @@ public sealed class GroupMonitoringService(
     {
         var semester = await ResolveSemesterAsync(semesterId, ct);
         if (semester is null)
-            return new(null, OverdueTasksThreshold, FeedbackStaleDays, MentorInvitationStaleDays, MentorPolicy.MaxGroupsPerSemester, [], [], []);
+            return new(null, OverdueTasksThreshold, FeedbackStaleDays, MentorInvitationStaleDays, MentorPolicy.DefaultMaxGroupsPerSemester, [], [], []);
 
         var now = DateTime.UtcNow;
         var pastTopicSelection = semester.Policy is { } policy && DateOnly.FromDateTime(now) > policy.TopicSelfSelectEnd;
@@ -30,17 +30,20 @@ public sealed class GroupMonitoringService(
             group.SlippedMilestones, group.LastFeedbackAt,
             (group.Status is "active" or "pending_close") && group.HasMentor
                 && (group.LastFeedbackAt ?? group.CreatedAt) <= feedbackCutoff,
-            pastTopicSelection && group.Status == "recruiting", group.CurrentMembers, group.MaxMembers, group.HasTopic, group.HasMentor))
+            pastTopicSelection && group.Status == "recruiting", group.CurrentMembers, group.MaxMembers, group.HasTopic, group.HasMentor,
+            group.HasTopic && semester.Policy is { } sizePolicy && group.CurrentMembers < sizePolicy.DesiredGroupSizeMin,
+            group.InactiveMembers))
             .Where(group => group.OverdueTasks >= OverdueTasksThreshold || group.SlippedMilestones > 0
-                || group.FeedbackIsStale || group.AwaitingActivation)
+                || group.FeedbackIsStale || group.AwaitingActivation || group.UnderstaffedWithTopic || group.InactiveMembers > 0)
             .ToList();
 
-        var mentorsAtCapacity = await mentors.ListAtCapacityAsync(semester.SemesterId, MentorPolicy.MaxGroupsPerSemester, ct);
+        var maxGroups = semester.Policy?.MaxGroupsPerMentor ?? MentorPolicy.DefaultMaxGroupsPerSemester;
+        var mentorsAtCapacity = await mentors.ListAtCapacityAsync(semester.SemesterId, maxGroups, ct);
         var staleInvitations = await queries.ListStaleMentorInvitationsAsync(semester.SemesterId,
             now.AddDays(-MentorInvitationStaleDays), now, ct);
 
         return new(semester.SemesterId, OverdueTasksThreshold, FeedbackStaleDays, MentorInvitationStaleDays,
-            MentorPolicy.MaxGroupsPerSemester, alerts, mentorsAtCapacity, staleInvitations);
+            maxGroups, alerts, mentorsAtCapacity, staleInvitations);
     }
 
     public async Task<UnassignedStudentsPageDto> ListUnassignedStudentsAsync(Guid? semesterId, int page, CancellationToken ct)

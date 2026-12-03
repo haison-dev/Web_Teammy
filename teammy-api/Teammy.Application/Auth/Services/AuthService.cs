@@ -2,6 +2,7 @@
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Moderation;
 
 namespace Teammy.Application.Auth.Services;
 
@@ -14,7 +15,8 @@ public sealed class AuthService(
     IUserReadOnlyQueries userQueries,
     IAccountSessionNotifier sessions,
     IAccountAuditService audit,
-    IPermissionService permissions) : IAuthService
+    IPermissionService permissions,
+    IForumModerationRepository moderation) : IAuthService
 {
     private const string InvalidCredentials = "Email hoặc mật khẩu không đúng.";
     private const string ExpiredPassword = "Mật khẩu tạm đã hết hạn. Vui lòng liên hệ người cấp tài khoản để được cấp lại.";
@@ -33,6 +35,11 @@ public sealed class AuthService(
         var user = await userRepository.FindActiveByEmailAsync(request.Email.Trim(), ct);
         if (user?.Credentials.PasswordHash is not { } hash || !passwords.Verify(hash, request.Password))
             throw new UnauthenticatedException(InvalidCredentials);
+        if (await moderation.FindActiveLockAsync(user.UserId, ct) is { } sanction)
+        {
+            var duration = sanction.EndsAt is DateTime endsAt ? $"đến {endsAt:yyyy-MM-dd HH:mm} UTC" : "vô thời hạn";
+            throw new UnauthenticatedException($"Tài khoản bị khóa {duration}. Lý do: {sanction.Reason}");
+        }
         if (user.Credentials.Session.IsTemporaryPasswordExpired(DateTime.UtcNow))
             throw new UnauthenticatedException(ExpiredPassword);
 
@@ -48,6 +55,7 @@ public sealed class AuthService(
         var jwt = tokenService.CreateAccessToken(user.UserId, user.Email, user.DisplayName, user.Role,
             user.Credentials.Session.SecurityStamp, semesterInfo);
 
+        await audit.RecordAsync(user.UserId, "ACCOUNT_LOGIN", "Đăng nhập thành công.", ct, user.UserId);
         return new LoginResult(jwt, tokenService.AccessTokenLifetime,
             new LoginResponse(user.UserId, user.Email, user.DisplayName, user.Role, semesterInfo,
                 user.Credentials.Session.MustChangePassword));

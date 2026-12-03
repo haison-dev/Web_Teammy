@@ -90,10 +90,16 @@ public sealed class SemesterRepository : ISemesterRepository
         policy.TopicSuggestStart     = req.TopicSuggestStart;
         policy.DesiredGroupSizeMin  = req.DesiredGroupSizeMin;
         policy.DesiredGroupSizeMax  = req.DesiredGroupSizeMax;
+        if (req.MaxGroupsPerMentor.HasValue)
+            policy.MaxGroupsPerMentor = req.MaxGroupsPerMentor.Value;
 
         await _db.SaveChangesAsync(ct);
         return true;
     }
+    public async Task<bool> SetMentorLimitAsync(Guid semesterId, int maxGroupsPerMentor, CancellationToken ct)
+        => await _db.SemesterPolicies.Where(p => p.SemesterId == semesterId)
+            .ExecuteUpdateAsync(update => update.SetProperty(p => p.MaxGroupsPerMentor, maxGroupsPerMentor), ct) > 0;
+
     public async Task<bool> ActivateAsync(Guid semesterId, CancellationToken ct)
     {
         await using var transaction = await _db.BeginOwnedTransactionAsync(ct);

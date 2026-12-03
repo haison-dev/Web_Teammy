@@ -13,5 +13,5 @@ public sealed class TodosController(ITodoService service) : BaseApiController
 {
     [HttpGet]
     public async Task<ActionResult<ResponseData<IReadOnlyList<TodoItemDto>>>> List(CancellationToken ct)
-        => Success(await service.ListMyTodosAsync(CurrentUserId, User.IsInRole("student"), ct));
+        => Success(await service.ListMyTodosAsync(CurrentUserId, User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? string.Empty, ct));
 }

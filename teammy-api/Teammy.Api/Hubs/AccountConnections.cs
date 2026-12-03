@@ -35,6 +35,9 @@ public sealed class AccountConnections : IAccountSessionNotifier, IHubFilter
         return next(context, exception);
     }
 
+    public string[] ListConnectionIds(Guid userId)
+        => connections.Where(entry => entry.Value.UserId == userId).Select(entry => entry.Key).ToArray();
+
     public void Disconnect(Guid userId)
     {
         foreach (var (connectionId, connection) in connections)

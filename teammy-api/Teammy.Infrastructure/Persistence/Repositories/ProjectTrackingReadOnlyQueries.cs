@@ -146,7 +146,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                 g.Status,
                 g.CreatedAt,
                 g.UpdatedAt,
-                Mentor = g.Mentor == null ? null : new { g.Mentor.UserId, g.Mentor.DisplayName }
+                Mentor = g.Mentors.Where(m => m.IsPrimary).Select(m => new { m.UserId, m.User.DisplayName }).FirstOrDefault()
             })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
@@ -568,7 +568,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         if (filterByDate)
         {
-            milestonesQuery = milestonesQuery.Where(m => 
+            milestonesQuery = milestonesQuery.Where(m =>
                 m.TargetDate == null || (m.TargetDate >= actualStartDate && m.TargetDate <= actualEndDate));
         }
 
@@ -602,7 +602,7 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
         // Lấy tasks với due_date trong range
         var nowUtc = DateTime.UtcNow;
-        DateTime? startUtc = filterByDate 
+        DateTime? startUtc = filterByDate
             ? DateTime.SpecifyKind(actualStartDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
             : null;
         DateTime? endUtc = filterByDate
@@ -712,12 +712,12 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             .Concat(backlogItemVms.Where(b => b.DueDate.HasValue).Select(b => DateOnly.FromDateTime(b.DueDate!.Value)))
             .ToList();
 
-        var finalStartDate = filterByDate 
-            ? actualStartDate 
+        var finalStartDate = filterByDate
+            ? actualStartDate
             : (allDates.Any() ? allDates.Min() : today);
-        
-        var finalEndDate = filterByDate 
-            ? actualEndDate 
+
+        var finalEndDate = filterByDate
+            ? actualEndDate
             : (allDates.Any() ? allDates.Max() : today);
 
         return new TimelineVm(

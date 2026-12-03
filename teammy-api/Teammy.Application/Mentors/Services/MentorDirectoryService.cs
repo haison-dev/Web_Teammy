@@ -1,4 +1,4 @@
-using Teammy.Application.Common.Interfaces;
+﻿using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Common.Utils;
 using Teammy.Application.Mentors.Dtos;
 
@@ -22,6 +22,8 @@ public sealed class MentorDirectoryService(
         if (semesterId is null)
             return new MentorDirectoryDto(null, []);
 
+        var policy = await semesterQueries.GetPolicyAsync(semesterId.Value, ct);
+        var maxGroups = policy?.MaxGroupsPerMentor ?? MentorPolicy.DefaultMaxGroupsPerSemester;
         var rows = await mentorQueries.ListDirectoryAsync(semesterId.Value, ct);
         var keyword = query.Q?.Trim();
 
@@ -30,7 +32,7 @@ public sealed class MentorDirectoryService(
             .Where(r => string.IsNullOrEmpty(keyword) || Matches(r, keyword))
             .Select(r => new MentorDirectoryItemDto(
                 r.MentorId, r.DisplayName, r.AvatarUrl, r.AcademicTitle, r.Department, r.MajorId, r.MajorName, r.ResearchAreas, r.Topics,
-                r.GroupCount, MentorPolicy.MaxGroupsPerSemester, r.GroupCount < MentorPolicy.MaxGroupsPerSemester))
+                r.GroupCount, maxGroups, r.GroupCount < maxGroups))
             .Where(m => !query.AvailableOnly || m.IsAvailable)
             // Mentor còn nhận nhóm lên trước, rồi tới người có nhiều đề tài đang mở.
             .OrderByDescending(m => m.IsAvailable)

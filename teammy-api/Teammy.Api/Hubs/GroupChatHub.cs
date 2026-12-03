@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.SignalR;
 using Teammy.Api.Common;
 using Teammy.Application.Chat.Services;
+using Teammy.Application.Authorization.Services;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Common.Exceptions;
 
 namespace Teammy.Api.Hubs;
@@ -9,12 +11,15 @@ namespace Teammy.Api.Hubs;
 [Authorize]
 public sealed class GroupChatHub(
     IChatPresenceTracker presenceTracker,
+    IPermissionService permissions,
     IGroupChatService groupChat,
     IChatSessionMessageService sessionChat,
     ILogger<GroupChatHub> logger) : Hub
 {
     public override async Task OnConnectedAsync()
     {
+        if (await permissions.HasAsync(CurrentUser.UserId, Permissions.Reports.Moderate, Context.ConnectionAborted))
+            await Groups.AddToGroupAsync(Context.ConnectionId, ModerationNotifier.GroupName);
         await base.OnConnectedAsync();
         logger.LogInformation("Kết nối trò chuyện mới: ConnectionId={ConnectionId}, UserId={UserId}", Context.ConnectionId, CurrentUser.UserId);
     }

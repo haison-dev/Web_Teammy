@@ -102,6 +102,27 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("activity_logs", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityRecipient", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("read_at");
+
+                    b.HasKey("UserId", "ActivityId");
+
+                    b.HasIndex("ActivityId");
+
+                    b.ToTable("activity_notification_recipients", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Announcement", b =>
                 {
                     b.Property<Guid>("AnnouncementId")
@@ -254,6 +275,51 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_backlog_items_status", "[status] IN ('planned','ready','in_progress','blocked','completed','archived')");
                         });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.BannedTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("term");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Term", "Language")
+                        .IsUnique();
+
+                    b.ToTable("banned_terms", "teammy");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Board", b =>
@@ -617,14 +683,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("max_members");
 
-                    b.Property<Guid?>("MentorId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("mentor_id");
-
-                    b.Property<string>("MentorIds")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("mentor_ids");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)")
@@ -659,8 +717,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasName("groups_pkey");
 
                     b.HasIndex("MajorId");
-
-                    b.HasIndex("MentorId");
 
                     b.HasIndex(new[] { "SemesterId", "Name" }, "groups_semester_id_name_key")
                         .IsUnique();
@@ -871,6 +927,36 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("group_member_roles", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMentor", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_primary");
+
+                    b.HasKey("GroupId", "UserId");
+
+                    b.HasIndex("GroupId")
+                        .IsUnique()
+                        .HasFilter("[is_primary] = 1");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("group_mentors", "teammy", t =>
+                        {
+                            t.HasTrigger("trg_group_mentors_legacy_projection");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Invitation", b =>
@@ -1303,7 +1389,7 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_recruitment_posts_kind", "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");
 
-                            t.HasCheckConstraint("ck_recruitment_posts_status", "[status] IN ('open','closed','expired')");
+                            t.HasCheckConstraint("ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
                         });
                 });
 
@@ -1413,6 +1499,12 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(4)
                         .HasColumnName("desired_group_size_min");
+
+                    b.Property<int>("MaxGroupsPerMentor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(3)
+                        .HasColumnName("max_groups_per_mentor");
 
                     b.Property<DateOnly>("TeamSelfSelectEnd")
                         .HasColumnType("date")
@@ -1875,11 +1967,19 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("assigned_to");
 
+                    b.Property<string>("ContentSnapshot")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content_snapshot");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("MatchedTerms")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("matched_terms");
 
                     b.Property<string>("Reason")
                         .HasColumnType("nvarchar(max)")
@@ -1889,9 +1989,35 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("reporter_id");
 
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("resolution");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("resolved_by");
+
                     b.Property<Guid?>("SemesterId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("semester_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasDefaultValue("user")
+                        .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1911,6 +2037,10 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(32)")
                         .HasColumnName("target_type");
 
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("target_user_id");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -1922,9 +2052,13 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AssignedTo");
 
-                    b.HasIndex("ReporterId");
-
                     b.HasIndex("SemesterId");
+
+                    b.HasIndex("TargetUserId", "SemesterId");
+
+                    b.HasIndex("ReporterId", "TargetType", "TargetId")
+                        .IsUnique()
+                        .HasFilter("[source] = N'user'");
 
                     b.HasIndex(new[] { "Status", "CreatedAt" }, "ix_reports_status")
                         .IsDescending(false, true);
@@ -1967,6 +2101,67 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("user_roles", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserSanction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("UserId", "Type", "RevokedAt", "EndsAt");
+
+                    b.ToTable("user_sanctions", "teammy");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.VwStudentsPool", b =>
@@ -2058,6 +2253,22 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("TargetUser");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ActivityRecipient", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ActivityLog", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
+
+                    b.Navigation("Activity");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Announcement", b =>
@@ -2245,11 +2456,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MajorId")
                         .HasConstraintName("groups_major_id_fkey");
 
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
-                        .WithMany("Groups")
-                        .HasForeignKey("MentorId")
-                        .HasConstraintName("groups_mentor_id_fkey");
-
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
                         .WithMany("Groups")
                         .HasForeignKey("SemesterId")
@@ -2262,8 +2468,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasConstraintName("groups_topic_id_fkey");
 
                     b.Navigation("Major");
-
-                    b.Navigation("Mentor");
 
                     b.Navigation("Semester");
 
@@ -2346,6 +2550,24 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("group_member_roles_group_member_id_fkey");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMentor", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("Mentors")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Invitation", b =>
@@ -2710,6 +2932,20 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.UserSanction", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.UserReport", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("topics_mentor", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
@@ -2765,6 +3001,8 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("GroupMembers");
 
                     b.Navigation("Invitations");
+
+                    b.Navigation("Mentors");
 
                     b.Navigation("Milestones");
 
@@ -2870,8 +3108,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("GroupFeedbackmentorUsers");
 
                     b.Navigation("GroupMembers");
-
-                    b.Navigation("Groups");
 
                     b.Navigation("InvitationInvitedByNavigations");
 

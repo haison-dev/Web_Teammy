@@ -22,7 +22,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
             .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? t.g.Mentors.Where(m => m.IsPrimary).Select(m => (Guid?)m.UserId).FirstOrDefault() : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostDetailDto(
                 x.p.PostId,
@@ -40,7 +40,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                     ? new PostGroupDto(
                         x.g.GroupId,
                         x.g.SemesterId,
-                        x.g.MentorId,
+                        x.g.Mentors.Where(gm => gm.IsPrimary).Select(gm => (Guid?)gm.UserId).FirstOrDefault(),
                         x.g.Name,
                         x.g.Description,
                         x.g.Status,
@@ -96,7 +96,8 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListAsync(string? skills, Guid? majorId, string? status, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.RecruitmentPosts.AsNoTracking().AsQueryable();
+        var q = db.RecruitmentPosts.AsNoTracking().Where(p => p.Status != "removed"
+            || (currentUserId.HasValue && db.GroupMembers.Any(m => m.GroupId == p.GroupId && m.UserId == currentUserId && m.Status == "leader")));
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.Status == status);
         if (majorId.HasValue) q = q.Where(p => p.MajorId == majorId);
         // Lọc kỹ năng đặt ở service để tránh lỗi phân biệt hoa thường khi lưu JSON
@@ -112,7 +113,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
             .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? t.g.Mentors.Where(m => m.IsPrimary).Select(m => (Guid?)m.UserId).FirstOrDefault() : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
                 x.p.PostId,
@@ -130,7 +131,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                     ? new PostGroupDto(
                         x.g.GroupId,
                         x.g.SemesterId,
-                        x.g.MentorId,
+                        x.g.Mentors.Where(gm => gm.IsPrimary).Select(gm => (Guid?)gm.UserId).FirstOrDefault(),
                         x.g.Name,
                         x.g.Description,
                         x.g.Status,
@@ -201,7 +202,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
             .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? t.g.Mentors.Where(m => m.IsPrimary).Select(m => (Guid?)m.UserId).FirstOrDefault() : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
                 x.p.PostId,
@@ -219,7 +220,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                     ? new PostGroupDto(
                         x.g.GroupId,
                         x.g.SemesterId,
-                        x.g.MentorId,
+                        x.g.Mentors.Where(gm => gm.IsPrimary).Select(gm => (Guid?)gm.UserId).FirstOrDefault(),
                         x.g.Name,
                         x.g.Description,
                         x.g.Status,
@@ -389,7 +390,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
             .SelectMany(x => x.gms.DefaultIfEmpty(), (x, gm) => new { x.p, x.s, x.g, x.m, gm })
             .GroupJoin(db.Topics.AsNoTracking(), t => t.g != null ? (Guid?)t.g.TopicId : null, tp => (Guid?)tp.TopicId, (t, tps) => new { t.p, t.s, t.g, t.m, t.gm, tps })
             .SelectMany(x => x.tps.DefaultIfEmpty(), (x, topic) => new { x.p, x.s, x.g, x.m, x.gm, topic })
-            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? (Guid?)t.g.MentorId : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
+            .GroupJoin(db.Users.AsNoTracking(), t => t.g != null ? t.g.Mentors.Where(m => m.IsPrimary).Select(m => (Guid?)m.UserId).FirstOrDefault() : null, u => (Guid?)u.UserId, (t, mentors) => new { t.p, t.s, t.g, t.m, t.gm, t.topic, mentors })
             .SelectMany(x => x.mentors.DefaultIfEmpty(), (x, mentor) => new { x.p, x.s, x.g, x.m, x.gm, x.topic, mentor })
             .Select(x => new RecruitmentPostSummaryDto(
                 x.p.PostId,
@@ -407,7 +408,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                     ? new PostGroupDto(
                         x.g.GroupId,
                         x.g.SemesterId,
-                        x.g.MentorId,
+                        x.g.Mentors.Where(gm => gm.IsPrimary).Select(gm => (Guid?)gm.UserId).FirstOrDefault(),
                         x.g.Name,
                         x.g.Description,
                         x.g.Status,
@@ -460,6 +461,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     {
         var q = db.RecruitmentPosts.AsNoTracking()
             .Where(p => p.PostType == "individual"
+                        && (p.Status != "removed" || (currentUserId.HasValue && p.UserId == currentUserId))
                         && !db.GroupMembers.Any(m =>
                             m.UserId == p.UserId
                             && m.SemesterId == p.SemesterId

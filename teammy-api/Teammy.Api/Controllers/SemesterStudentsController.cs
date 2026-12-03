@@ -15,6 +15,14 @@ public sealed class SemesterStudentsController(ISemesterStudentService service) 
     public async Task<ActionResult<ResponseData<IReadOnlyList<SemesterStudentDto>>>> List(Guid semesterId, CancellationToken ct)
         => Success(await service.ListAsync(semesterId, ct));
 
+    [HttpGet("candidates")]
+    public async Task<ActionResult<ResponseData<IReadOnlyList<EnrollmentCandidateDto>>>> SearchCandidates(Guid semesterId, string? q, CancellationToken ct)
+        => Success(await service.SearchCandidatesAsync(semesterId, q, ct));
+
+    [HttpPost]
+    public async Task<ActionResult<ResponseData<int>>> Enroll(Guid semesterId, EnrollStudentsRequest request, CancellationToken ct)
+        => Success(await service.EnrollAsync(semesterId, request, CurrentUserId, ct));
+
     [HttpGet("template")]
     public IActionResult Template() => Excel(service.Template(), "danh-sach-sinh-vien.xlsx");
 

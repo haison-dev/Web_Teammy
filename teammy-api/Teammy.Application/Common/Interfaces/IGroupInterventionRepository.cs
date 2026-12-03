@@ -27,4 +27,9 @@ public interface IGroupInterventionRepository
 
     /// <summary>Chuyển thành viên, backlog, công việc và cột mốc của nhóm nguồn sang nhóm giữ lại rồi đóng nhóm nguồn.</summary>
     Task<GroupMergeOutcome> MergeAsync(Guid sourceGroupId, Guid keepGroupId, CancellationToken ct);
+
+    Task<Guid?> SetTopicAsync(Guid groupId, Guid? topicId, CancellationToken ct);
+    Task SetMentorsAsync(Guid groupId, IReadOnlyList<Guid> mentorIds, CancellationToken ct);
+    Task<IReadOnlyList<(Guid InvitationId, Guid InviteeUserId, Guid GroupId)>> RevokeMentorInvitationsAsync(
+        Guid groupId, Guid? assignedTopicId, CancellationToken ct);
 }

@@ -37,6 +37,47 @@ public sealed class SemesterStudentService(
         return await students.ListStudentsAsync(semesterId, ct);
     }
 
+    public async Task<IReadOnlyList<EnrollmentCandidateDto>> SearchCandidatesAsync(Guid semesterId, string? query, CancellationToken ct)
+    {
+        await EnsureSemesterExistsAsync(semesterId, ct);
+        var keyword = query?.Trim() ?? string.Empty;
+        if (keyword.Length > 150)
+            throw new BadRequestException("Từ khóa không được dài quá 150 ký tự.");
+        return await students.SearchCandidatesAsync(semesterId, keyword, ct);
+    }
+
+    public async Task<int> EnrollAsync(Guid semesterId, EnrollStudentsRequest request, Guid actorId, CancellationToken ct)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason) || reason.Length > 500)
+            throw new BadRequestException("Vui lòng nhập lý do tối đa 500 ký tự.");
+        if (request.UserIds is not { Count: > 0 and <= 100 } ids || ids.Contains(Guid.Empty))
+            throw new BadRequestException("Vui lòng chọn từ 1 đến 100 sinh viên hợp lệ.");
+        await EnsureSemesterExistsAsync(semesterId, ct);
+
+        var enrolled = await unitOfWork.ExecuteAsync(async () =>
+        {
+            var changed = new List<Guid>();
+            foreach (var id in ids.Distinct().Order())
+            {
+                if (!await groupRepository.LockMembershipUserAsync(id, ct)
+                    || await users.GetAdminDetailAsync(id, ct) is not { Role: "student", IsActive: true })
+                    throw new ConflictException("Danh sách có tài khoản không phải sinh viên đang hoạt động.");
+                if (await students.GetCurrentSemesterIdAsync(id, ct) == semesterId)
+                    continue;
+
+                await enrollment.SetCurrentSemesterAsync(id, semesterId, ct);
+                changed.Add(id);
+            }
+            return changed;
+        }, ct);
+
+        if (enrolled.Count > 0)
+            await LogAsync(actorId, semesterId, null, "SEMESTER_STUDENTS_ENROLLED",
+                $"Đã thêm {enrolled.Count} sinh viên vào học kỳ.", ct, new { reason, userIds = enrolled });
+        return enrolled.Count;
+    }
+
     public async Task<byte[]> ImportAsync(Guid semesterId, Stream content, Guid actorId, CancellationToken ct)
     {
         await EnsureSemesterExistsAsync(semesterId, ct);
@@ -140,7 +181,7 @@ public sealed class SemesterStudentService(
     private static BadRequestException RowError(SpreadsheetRow row, string message)
         => new($"Dòng {row.Number}: {message}");
 
-    private async Task LogAsync(Guid actorId, Guid semesterId, Guid? userId, string action, string message, CancellationToken ct)
+    private async Task LogAsync(Guid actorId, Guid semesterId, Guid? userId, string action, string message, CancellationToken ct, object? metadata = null)
     {
         try
         {
@@ -148,7 +189,8 @@ public sealed class SemesterStudentService(
             {
                 EntityId = semesterId,
                 TargetUserId = userId,
-                Message = message
+                Message = message,
+                Metadata = metadata
             }, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

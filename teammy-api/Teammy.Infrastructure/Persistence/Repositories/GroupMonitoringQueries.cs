@@ -15,7 +15,8 @@ public sealed class GroupMonitoringQueries(AppDbContext db) : IGroupMonitoringQu
                 group.Milestones.Count(milestone => milestone.Status == "slipped"),
                 group.GroupFeedbacks.Max(feedback => (DateTime?)feedback.CreatedAt),
                 group.GroupMembers.Count(member => member.Status == "member" || member.Status == "leader"),
-                group.MaxMembers, group.TopicId != null, group.MentorId != null || (group.MentorIds != null && group.MentorIds.Any())))
+                group.MaxMembers, group.TopicId != null, group.Mentors.Any(),
+                group.GroupMembers.Count(member => (member.Status == "member" || member.Status == "leader") && !member.User.IsActive)))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<StaleMentorInvitationDto>> ListStaleMentorInvitationsAsync(Guid semesterId,

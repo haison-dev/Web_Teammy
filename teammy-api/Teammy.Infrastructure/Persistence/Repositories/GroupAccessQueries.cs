@@ -5,12 +5,16 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
 {
+    public Task<Guid?> GetChatSessionIdAsync(Guid groupId, CancellationToken ct)
+        => db.ChatSessions.AsNoTracking().Where(session => session.GroupId == groupId)
+            .Select(session => (Guid?)session.ChatSessionId).FirstOrDefaultAsync(ct);
+
     public Task<bool> CanViewWorkspaceAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
         var moderators = Moderators();
         return db.Groups.AsNoTracking().AnyAsync(group => group.GroupId == groupId
             && (group.GroupMembers.Any(member => member.UserId == userId && (member.Status == "member" || member.Status == "leader"))
-                || group.MentorId == userId || (group.MentorIds != null && group.MentorIds.Contains(userId))
+                || group.Mentors.Any(mentor => mentor.UserId == userId)
                 || moderators.Any(user => user.UserId == userId)), ct);
     }
 
@@ -31,8 +35,7 @@ public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
     public Task<bool> IsMentorAsync(Guid groupId, Guid userId, CancellationToken ct)
         => db.Groups.AsNoTracking()
             .AnyAsync(g => g.GroupId == groupId
-                           && (g.MentorId == userId
-                               || (g.MentorIds != null && g.MentorIds.Contains(userId))), ct);
+                           && (g.Mentors.Any(mentor => mentor.UserId == userId)), ct);
 
     public async Task<IReadOnlyList<Guid>> ListParticipantUserIdsAsync(Guid groupId, CancellationToken ct)
     {
@@ -41,13 +44,8 @@ public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
             .Select(m => m.UserId)
             .ToListAsync(ct);
 
-        var group = await db.Groups.AsNoTracking()
-            .Where(g => g.GroupId == groupId)
-            .Select(g => new { g.MentorId, g.MentorIds })
-            .FirstOrDefaultAsync(ct);
-        if (group?.MentorId is Guid mentorId) ids.Add(mentorId);
-        if (group?.MentorIds is { } mentorIds) ids.AddRange(mentorIds);
-
+        ids.AddRange(await db.Set<Teammy.Infrastructure.Persistence.Models.GroupMentor>().AsNoTracking()
+            .Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync(ct));
         return ids.Distinct().ToList();
     }
 

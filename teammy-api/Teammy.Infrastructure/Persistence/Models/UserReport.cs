@@ -14,6 +14,15 @@ public partial class UserReport
 
     public string? Reason { get; set; }
 
+    public string Source { get; set; } = "user";
+    public Guid? TargetUserId { get; set; }
+    public string? ContentSnapshot { get; set; }
+    public string? MatchedTerms { get; set; }
+    public string? Resolution { get; set; }
+    public string? ResolutionNote { get; set; }
+    public Guid? ResolvedBy { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+
     public string Status { get; set; } = null!;
 
     public Guid? AssignedTo { get; set; }

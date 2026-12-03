@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Teammy.Application.Moderation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Teammy.Application.Common.Interfaces;
@@ -107,6 +108,9 @@ public static class DependencyInjection
         // Báo cáo
         services.AddScoped<IReportExportService, ExcelReportExportService>();
 
+        services.AddScoped<Teammy.Application.Activity.Services.IActivityInbox, ActivityInbox>();
+        services.AddScoped<IForumModerationRepository, ForumModerationRepository>();
+        services.AddScoped<IContentModerationService, ContentModerationService>();
         services.AddHostedService<CloseTopicsOnSemesterEndJob>();
         return services;
     }

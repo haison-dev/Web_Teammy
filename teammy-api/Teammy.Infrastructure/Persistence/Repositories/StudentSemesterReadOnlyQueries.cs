@@ -6,6 +6,19 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class StudentSemesterReadOnlyQueries(AppDbContext db) : IStudentSemesterReadOnlyQueries
 {
+    public async Task<IReadOnlyList<EnrollmentCandidateDto>> SearchCandidatesAsync(Guid semesterId, string keyword, CancellationToken ct)
+        => await (from user in db.Users.AsNoTracking()
+                  where user.IsActive && user.UserRoles.Any(role => role.Role.Name == "student")
+                      && (user.DisplayName.Contains(keyword) || user.Email.Contains(keyword)
+                          || (user.StudentCode != null && user.StudentCode.Contains(keyword)))
+                  from current in db.StudentSemesters.Where(link => link.UserId == user.UserId && link.IsCurrent).DefaultIfEmpty()
+                  where current == null || current.SemesterId != semesterId
+                  orderby user.DisplayName, user.Email, user.UserId
+                  select new EnrollmentCandidateDto(user.UserId, user.Email, user.DisplayName, user.StudentCode,
+                      current == null ? null : current.SemesterId, current == null ? null : current.Semester.Season,
+                      current == null ? null : current.Semester.Year))
+            .Take(30).ToListAsync(ct);
+
     public Task<Guid?> GetCurrentSemesterIdAsync(Guid userId, CancellationToken ct)
         => db.StudentSemesters.AsNoTracking()
             .Where(x => x.UserId == userId && x.IsCurrent)

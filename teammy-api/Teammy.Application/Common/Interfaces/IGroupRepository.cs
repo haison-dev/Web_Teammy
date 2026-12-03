@@ -10,7 +10,7 @@ public interface IGroupRepository
     Task AddMembershipAsync(Guid groupId, Guid userId, Guid semesterId, string status, CancellationToken ct);
     Task<string?> LockGroupStatusAsync(Guid groupId, CancellationToken ct);
     Task<bool> LockMembershipUserAsync(Guid userId, CancellationToken ct);
-    Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct);
+    Task<bool> LeaveGroupAsync(Guid groupId, Guid userId, CancellationToken ct, bool removed = false);
     Task UnassignOpenTasksAsync(Guid groupId, Guid userId, CancellationToken ct);
 
     Task CloseGroupAsync(Guid groupId, CancellationToken ct);

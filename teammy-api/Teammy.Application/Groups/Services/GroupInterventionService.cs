@@ -15,6 +15,7 @@ public sealed class GroupInterventionService(
     IRecruitmentPostRepository posts,
     IInvitationRepository invitations,
     IInvitationNotifier invitationNotifier,
+    IGroupStatusNotifier groupStatus,
     IActivityLogService activityLog,
     IUnitOfWork unitOfWork) : IGroupInterventionService
 {
@@ -44,11 +45,14 @@ public sealed class GroupInterventionService(
 
         var revoked = await unitOfWork.ExecuteAsync(async () =>
         {
+            if (!await groupRepository.LockMembershipUserAsync(userId, ct))
+                throw new NotFoundException("Không tìm thấy sinh viên.");
             await DetachMemberAsync(from, userId, ct);
             return await JoinGroupAsync(to, userId, ct);
         }, ct);
 
         await BroadcastRevokedAsync(userId, revoked, ct);
+        await groupStatus.RevokeGroupAccessAsync(fromGroupId, [userId], ct);
         var metadata = new { reason, fromGroupId, toGroupId = to.Id };
         await LogAsync(actorUserId, "GROUP_MEMBER_TRANSFERRED_OUT", from, userId,
             $"Điều phối viên chuyển thành viên sang nhóm {to.Name}.", metadata, ct, [userId]);
@@ -95,6 +99,7 @@ public sealed class GroupInterventionService(
         }, ct);
 
         await BroadcastRevokedAsync(outcome.RevokedInvitations, ct);
+        await groupStatus.RevokeGroupAccessAsync(groupId, outcome.MemberIds, ct);
         await LogAsync(actorUserId, "GROUP_DISSOLVED", group, null,
             $"Điều phối viên giải tán nhóm {group.Name}.",
             new { reason, previousStatus = group.Status, releasedTopicId = outcome.ReleasedTopicId, memberIds = outcome.MemberIds }, ct,
@@ -131,6 +136,7 @@ public sealed class GroupInterventionService(
         }, ct);
 
         await BroadcastRevokedAsync(outcome.RevokedInvitations, ct);
+        await groupStatus.RevokeGroupAccessAsync(sourceGroupId, outcome.MovedMemberIds, ct);
         var metadata = new
         {
             reason, sourceGroupId, keepGroupId = keep.Id, movedMemberIds = outcome.MovedMemberIds,
@@ -149,8 +155,14 @@ public sealed class GroupInterventionService(
         var reason = RequireReason(request.Reason);
         var group = await GetGroupAsync(groupId, ct);
 
-        await unitOfWork.ExecuteAsync(() => DetachMemberAsync(group, userId, ct), ct);
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            if (!await groupRepository.LockMembershipUserAsync(userId, ct))
+                throw new NotFoundException("Không tìm thấy sinh viên.");
+            await DetachMemberAsync(group, userId, ct);
+        }, ct);
 
+        await groupStatus.RevokeGroupAccessAsync(groupId, [userId], ct);
         await LogAsync(actorUserId, "GROUP_MEMBER_REMOVED_BY_MODERATOR", group, userId,
             "Điều phối viên loại thành viên khỏi nhóm.", new { reason, groupId }, ct, [userId]);
     }
@@ -158,7 +170,7 @@ public sealed class GroupInterventionService(
     // Vào nhóm có khóa sĩ số, rồi làm đủ các hiệu ứng phụ như luồng sinh viên tự vào nhóm.
     private async Task<IReadOnlyList<(Guid InvitationId, Guid GroupId)>> JoinGroupAsync(GroupDetailDto group, Guid userId, CancellationToken ct)
     {
-        await membership.AddMemberAsync(group.Id, userId, () => Task.CompletedTask, ct);
+        await membership.AddMemberAsync(group.Id, userId, () => Task.CompletedTask, ct, moderatorOverride: true);
         await posts.DeleteProfilePostsForUserAsync(userId, group.SemesterId, ct);
         await posts.RejectPendingApplicationsForUserInGroupAsync(group.Id, userId, ct);
         await posts.WithdrawPendingApplicationsForUserInSemesterAsync(userId, group.SemesterId, ct);
@@ -178,8 +190,7 @@ public sealed class GroupInterventionService(
         if (activeCount <= 1)
             throw new ConflictException("Nhóm chỉ còn một thành viên. Hãy giải tán nhóm thay vì loại thành viên.");
 
-        await groupRepository.UnassignOpenTasksAsync(group.Id, userId, ct);
-        if (!await groupRepository.LeaveGroupAsync(group.Id, userId, ct))
+        if (!await groupRepository.LeaveGroupAsync(group.Id, userId, ct, removed: true))
             throw new NotFoundException("Không tìm thấy thành viên trong nhóm.");
     }
 

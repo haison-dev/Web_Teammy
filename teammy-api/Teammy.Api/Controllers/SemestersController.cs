@@ -55,6 +55,16 @@ public sealed class SemestersController(ISemesterService service) : BaseApiContr
         return Success();
     }
 
+    public sealed record MentorLimitRequest(int MaxGroupsPerMentor);
+
+    [HttpPut("{id:guid}/policy/mentor-limit")]
+    [HasPermission(Permissions.Semesters.Policy)]
+    public async Task<ActionResult<ResponseData<object>>> SetMentorLimit(Guid id, [FromBody] MentorLimitRequest req, CancellationToken ct)
+    {
+        await service.SetMentorLimitAsync(id, req.MaxGroupsPerMentor, ct);
+        return Success();
+    }
+
     [HttpPost("{id:guid}/activate")]
     [HasPermission(Permissions.Semesters.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Activate(Guid id, CancellationToken ct)

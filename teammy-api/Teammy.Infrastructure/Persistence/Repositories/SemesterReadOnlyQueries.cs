@@ -38,7 +38,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                     p.TopicSelfSelectEnd,
                     p.TopicSuggestStart,
                     p.DesiredGroupSizeMin,
-                    p.DesiredGroupSizeMax
+                    p.DesiredGroupSizeMax,
+                    p.MaxGroupsPerMentor
                 );
             }
 
@@ -88,7 +89,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                 p.TopicSelfSelectEnd,
                 p.TopicSuggestStart,
                 p.DesiredGroupSizeMin,
-                p.DesiredGroupSizeMax))
+                p.DesiredGroupSizeMax,
+                p.MaxGroupsPerMentor))
             .FirstOrDefaultAsync(ct);
 
     public async Task<bool> ExistsAsync(string normalizedSeason, int year, Guid? excludeSemesterId, CancellationToken ct)
@@ -134,7 +136,8 @@ public sealed class SemesterReadOnlyQueries : ISemesterReadOnlyQueries
                 sp.TopicSelfSelectEnd,
                 sp.TopicSuggestStart,
                 sp.DesiredGroupSizeMin,
-                sp.DesiredGroupSizeMax
+                sp.DesiredGroupSizeMax,
+                sp.MaxGroupsPerMentor
             );
         }
 

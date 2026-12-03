@@ -63,6 +63,63 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         return new GroupMergeOutcome(members.Select(m => m.UserId).ToList(), topicMoved, released, movedTasks, revoked);
     }
 
+    public async Task<Guid?> SetTopicAsync(Guid groupId, Guid? topicId, CancellationToken ct)
+    {
+        var group = await FindGroupAsync(groupId, ct);
+        if (group.TopicId == topicId)
+            throw new ConflictException(topicId.HasValue ? "Nhóm đã giữ đề tài này." : "Nhóm chưa có đề tài để nhả.");
+
+        Topic? topic = null;
+        if (topicId is Guid id)
+        {
+            topic = await db.Topics.FromSqlInterpolated($"SELECT * FROM teammy.topics WITH (UPDLOCK, HOLDLOCK) WHERE topic_id = {id}")
+                .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy đề tài.");
+            if (topic.SemesterId != group.SemesterId)
+                throw new ConflictException("Đề tài phải cùng học kỳ với nhóm.");
+            if (topic.MajorId.HasValue && topic.MajorId != group.MajorId)
+                throw new ConflictException("Đề tài phải cùng chuyên ngành với nhóm.");
+            if (topic.Status != "open" || await db.Groups.AnyAsync(g => g.TopicId == id, ct))
+                throw new ConflictException("Đề tài không còn mở để gán.");
+        }
+
+        var released = await ReleaseTopicAsync(group, ct);
+        group.TopicId = topicId;
+        group.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        if (topic is not null)
+        {
+            topic.Status = "closed";
+            await db.SaveChangesAsync(ct);
+        }
+        return released;
+    }
+
+    public async Task SetMentorsAsync(Guid groupId, IReadOnlyList<Guid> mentorIds, CancellationToken ct)
+    {
+        var group = await FindGroupAsync(groupId, ct);
+        await db.Set<GroupMentor>().Where(m => m.GroupId == groupId).ExecuteDeleteAsync(ct);
+        db.AddRange(mentorIds.Select((id, index) => new GroupMentor { GroupId = groupId, UserId = id, IsPrimary = index == 0 }));
+        group.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<(Guid InvitationId, Guid InviteeUserId, Guid GroupId)>> RevokeMentorInvitationsAsync(
+        Guid groupId, Guid? assignedTopicId, CancellationToken ct)
+    {
+        var invitations = await db.Invitations.Where(i => i.Status == "pending" && i.TopicId != null
+            && (i.GroupId == groupId || (assignedTopicId.HasValue && i.TopicId == assignedTopicId))).ToListAsync(ct);
+        var revoked = new List<(Guid, Guid, Guid)>();
+        var now = DateTime.UtcNow;
+        foreach (var invitation in invitations)
+        {
+            var updated = await db.Invitations.Where(i => i.InvitationId == invitation.InvitationId && i.Status == "pending")
+                .ExecuteUpdateAsync(update => update.SetProperty(i => i.Status, "revoked").SetProperty(i => i.RespondedAt, now), ct);
+            if (updated > 0)
+                revoked.Add((invitation.InvitationId, invitation.InviteeUserId, invitation.GroupId));
+        }
+        return revoked;
+    }
+
     private async Task<Group> FindGroupAsync(Guid groupId, CancellationToken ct)
         => await db.Groups.FirstOrDefaultAsync(g => g.GroupId == groupId, ct)
             ?? throw new NotFoundException("Không tìm thấy nhóm.");
@@ -95,8 +152,10 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         await db.Topics.Where(t => t.TopicId == topicId && t.Status == "closed")
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, "open"), ct);
         keep.TopicId = topicId;
-        keep.MentorId = source.MentorId;
-        keep.MentorIds = source.MentorIds;
+        var mentors = await db.Set<GroupMentor>().AsNoTracking().Where(m => m.GroupId == source.GroupId)
+            .OrderByDescending(m => m.IsPrimary).ThenBy(m => m.UserId).Select(m => m.UserId).ToListAsync(ct);
+        await db.Set<GroupMentor>().Where(m => m.GroupId == keep.GroupId).ExecuteDeleteAsync(ct);
+        db.AddRange(mentors.Select((id, index) => new GroupMentor { GroupId = keep.GroupId, UserId = id, IsPrimary = index == 0 }));
         keep.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         await db.Topics.Where(t => t.TopicId == topicId && t.Status == "open")

@@ -7,7 +7,9 @@ namespace Teammy.Application.Activity.Services;
 public sealed class ActivityLogService(
     IActivityLogRepository repository,
     IActivityLogNotifier notifier,
-    IGroupAccessQueries access) : IActivityLogService
+    IGroupAccessQueries access,
+    IActivityInbox inbox,
+    IUnitOfWork unitOfWork) : IActivityLogService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -30,9 +32,17 @@ public sealed class ActivityLogService(
             request.Platform,
             string.IsNullOrWhiteSpace(request.Severity) ? "info" : request.Severity);
 
-        var dto = await repository.InsertAsync(record, ct);
+        var recipients = await FindBellRecipientsAsync(request, ct);
+        var dto = await unitOfWork.ExecuteAsync(async () =>
+        {
+            var saved = await repository.InsertAsync(record, ct);
+            if (recipients.Count > 0)
+                await inbox.AddAsync(saved.ActivityId, recipients, ct);
+            return saved;
+        }, ct);
         await notifier.NotifyAsync(dto, ct);
-        await NotifyBellAsync(request, dto, ct);
+        if (recipients.Count > 0)
+            await notifier.NotifyUsersAsync(recipients, dto, ct);
         return dto;
     }
 
@@ -54,15 +64,13 @@ public sealed class ActivityLogService(
         return items.Select(item => item with { ActorEmail = null }).ToList();
     }
 
-    private async Task NotifyBellAsync(ActivityLogCreateRequest request, ActivityLogDto dto, CancellationToken ct)
+    private async Task<IReadOnlyCollection<Guid>> FindBellRecipientsAsync(ActivityLogCreateRequest request, CancellationToken ct)
     {
-        if (request.GroupId is null || (!request.NotifyGroup && request.NotifyUserIds is null))
-            return;
-
-        var recipients = request.NotifyUserIds
-            ?? await access.ListParticipantUserIdsAsync(request.GroupId.Value, ct);
-        var targets = recipients.Where(id => id != request.ActorId).Distinct().ToArray();
-        if (targets.Length > 0)
-            await notifier.NotifyUsersAsync(targets, dto, ct);
+        if (request.NotifyUserIds is { } explicitRecipients)
+            return explicitRecipients.Where(id => id != request.ActorId).Distinct().ToArray();
+        if (!request.NotifyGroup || request.GroupId is not Guid groupId)
+            return [];
+        var participants = await access.ListParticipantUserIdsAsync(groupId, ct);
+        return participants.Where(id => id != request.ActorId).Distinct().ToArray();
     }
 }

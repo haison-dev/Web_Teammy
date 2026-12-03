@@ -8,10 +8,6 @@ public partial class Group
 
     public Guid? TopicId { get; set; }
 
-    public Guid? MentorId { get; set; }
-
-    public Guid[]? MentorIds { get; set; }
-
     public Guid? MajorId { get; set; }
 
     public string Name { get; set; } = null!;
@@ -44,7 +40,7 @@ public partial class Group
 
     public virtual Major? Major { get; set; }
 
-    public virtual User? Mentor { get; set; }
+    public ICollection<GroupMentor> Mentors { get; set; } = new List<GroupMentor>();
 
     public virtual ICollection<RecruitmentPost> RecruitmentPosts { get; set; } = new List<RecruitmentPost>();
 

@@ -82,6 +82,7 @@ builder.Services.AddScoped<IPermissionsNotifier, PermissionsNotifier>();
 builder.Services.AddScoped<IGroupStatusNotifier, GroupStatusNotifier>();
 builder.Services.AddScoped<IWorkspaceNotifier, WorkspaceNotifier>();
 builder.Services.AddScoped<IForumNotifier, ForumNotifier>();
+builder.Services.AddScoped<Teammy.Application.Moderation.IModerationNotifier, ModerationNotifier>();
 builder.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
 
 // Tầng Infrastructure (DbContext, xác thực, repository)

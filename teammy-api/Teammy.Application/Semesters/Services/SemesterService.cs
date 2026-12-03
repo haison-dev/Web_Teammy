@@ -76,6 +76,8 @@ public sealed class SemesterService(
 
     public async Task UpsertPolicyAsync(Guid id, SemesterPolicyUpsertRequest req, CancellationToken ct)
     {
+        if (req.MaxGroupsPerMentor.HasValue)
+            EnsureMentorLimit(req.MaxGroupsPerMentor.Value);
         if (req.TeamSelfSelectStart > req.TeamSelfSelectEnd)
             throw new BadRequestException("TeamSelfSelectEnd phải bằng hoặc sau ngày bắt đầu tự lập nhóm.");
         if (req.TeamSelfSelectEnd >= req.TeamSuggestStart)
@@ -105,6 +107,19 @@ public sealed class SemesterService(
         }, ct);
     }
 
+    public async Task SetMentorLimitAsync(Guid id, int maxGroupsPerMentor, CancellationToken ct)
+    {
+        EnsureMentorLimit(maxGroupsPerMentor);
+        if (!await repo.SetMentorLimitAsync(id, maxGroupsPerMentor, ct))
+            throw new NotFoundException("Không tìm thấy quy định của học kỳ.");
+    }
+
+    private static void EnsureMentorLimit(int maxGroupsPerMentor)
+    {
+        if (maxGroupsPerMentor <= 0)
+            throw new BadRequestException("Giới hạn số nhóm của mentor phải lớn hơn 0.");
+    }
+
     public async Task ActivateAsync(Guid id, CancellationToken ct)
     {
         var policy = await queries.GetPolicyAsync(id, ct);
@@ -125,7 +140,7 @@ public sealed class SemesterService(
         {
             var existing = await queries.GetByIdAsync(excludeId.Value, ct);
             if (existing != null && existing.Year == year)
-                total--; 
+                total--;
         }
 
         if (total >= 3)
