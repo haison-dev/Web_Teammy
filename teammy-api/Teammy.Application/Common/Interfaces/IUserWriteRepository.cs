@@ -1,4 +1,6 @@
-﻿namespace Teammy.Application.Common.Interfaces;
+﻿using Teammy.Application.Users.Dtos;
+
+namespace Teammy.Application.Common.Interfaces;
 
 public interface IUserWriteRepository
 {
@@ -9,9 +11,12 @@ public interface IUserWriteRepository
                                Guid? majorId,
                                double? gpa,
                                Guid? desiredPositionId,
+                               TemporaryCredentialWrite credential,
                                CancellationToken ct);
 
     Task AssignRoleAsync(Guid userId, Guid roleId, CancellationToken ct);
+    /// <summary>Ghi thông tin chung của người dùng và hồ sơ giảng viên (tạo mới nếu chưa có).</summary>
+    Task UpsertStaffProfileAsync(Guid userId, StaffProfileWrite data, CancellationToken ct);
     Task UpdateUserAsync(
         Guid userId,
         string? email,
@@ -42,3 +47,5 @@ public interface IUserWriteRepository
     Task UpdateDesiredPositionAsync(Guid userId, Guid? desiredPositionId, CancellationToken ct);
 
 }
+
+public sealed record TemporaryCredentialWrite(string PasswordHash, DateTime ExpiresAt);

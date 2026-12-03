@@ -8,7 +8,8 @@ public sealed record LoginResponse(
     string Email,
     string DisplayName,
     string Role,
-    TokenSemesterInfo? Semester
+    TokenSemesterInfo? Semester,
+    bool MustChangePassword
 );
 
 /// <summary>Kết quả đăng nhập ở tầng service: token cho controller đặt vào cookie, cùng thông tin trả về client.</summary>

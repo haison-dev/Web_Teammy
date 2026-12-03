@@ -1,20 +1,24 @@
-﻿using Teammy.Application.Common.Exceptions;
-using Teammy.Application.Auth.Dtos;
+﻿using Teammy.Application.Auth.Dtos;
+using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Application.Auth.Services;
+
 public sealed class AuthService(
     IPasswordService passwords,
     IUserRepository userRepository,
     ITokenService tokenService,
     IStudentSemesterReadOnlyQueries studentSemesters,
     ISemesterReadOnlyQueries semesterQueries,
-    IUserReadOnlyQueries userQueries) : IAuthService
+    IUserReadOnlyQueries userQueries,
+    IAccountSessionNotifier sessions,
+    IAccountAuditService audit) : IAuthService
 {
+    private const string InvalidCredentials = "Email hoặc mật khẩu không đúng.";
+    private const string ExpiredPassword = "Mật khẩu tạm đã hết hạn. Vui lòng liên hệ người cấp tài khoản để được cấp lại.";
+
     public async Task<CurrentUserDto> GetCurrentUserAsync(Guid userId, CancellationToken ct)
         => await userQueries.GetCurrentUserAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
-
-    private const string InvalidCredentials = "Email hoặc mật khẩu không đúng.";
 
     public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -22,52 +26,66 @@ public sealed class AuthService(
             throw new BadRequestException("Vui lòng nhập email và mật khẩu.");
 
         var user = await userRepository.FindActiveByEmailAsync(request.Email.Trim(), ct);
-        var hash = user is null ? null : await userRepository.GetPasswordHashAsync(user.Id, ct);
-        if (user is null || hash is null || !passwords.Verify(hash, request.Password))
+        if (user?.Credentials.PasswordHash is not { } hash || !passwords.Verify(hash, request.Password))
             throw new UnauthenticatedException(InvalidCredentials);
+        if (user.Credentials.Session.IsTemporaryPasswordExpired(DateTime.UtcNow))
+            throw new UnauthenticatedException(ExpiredPassword);
 
         TokenSemesterInfo? semesterInfo = null;
-        if (string.Equals(user.RoleName, "student", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(user.Role, "student", StringComparison.OrdinalIgnoreCase)
+            && await studentSemesters.GetCurrentSemesterIdAsync(user.UserId, ct) is Guid semesterId
+            && await semesterQueries.GetByIdAsync(semesterId, ct) is { } semester)
         {
-            var semesterId = await studentSemesters.GetCurrentSemesterIdAsync(user.Id, ct);
-            if (semesterId.HasValue)
-            {
-                var semester = await semesterQueries.GetByIdAsync(semesterId.Value, ct);
-                if (semester is not null)
-                {
-                    semesterInfo = new TokenSemesterInfo(
-                        semester.SemesterId,
-                        semester.Season,
-                        semester.Year,
-                        semester.StartDate,
-                        semester.EndDate);
-                }
-            }
+            semesterInfo = new TokenSemesterInfo(semester.SemesterId, semester.Season, semester.Year,
+                semester.StartDate, semester.EndDate);
         }
 
-        var jwt = tokenService.CreateAccessToken(
-            user.Id, user.Email, user.DisplayName, user.RoleName, semesterInfo);
+        var jwt = tokenService.CreateAccessToken(user.UserId, user.Email, user.DisplayName, user.Role,
+            user.Credentials.Session.SecurityStamp, semesterInfo);
 
-        return new LoginResult(
-            jwt,
-            tokenService.AccessTokenLifetime,
-            new LoginResponse(user.Id, user.Email, user.DisplayName, user.RoleName, semesterInfo));
+        return new LoginResult(jwt, tokenService.AccessTokenLifetime,
+            new LoginResponse(user.UserId, user.Email, user.DisplayName, user.Role, semesterInfo,
+                user.Credentials.Session.MustChangePassword));
     }
 
-    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct)
+    public async Task<LoginResult> ChangePasswordAsync(Guid userId, Guid expectedStamp, ChangePasswordRequest request, CancellationToken ct)
     {
         PasswordPolicy.EnsureValid(request.NewPassword);
-
-        var hash = await userRepository.GetPasswordHashAsync(userId, ct);
-        if (hash is null || !passwords.Verify(hash, request.CurrentPassword ?? string.Empty))
+        var user = await GetCurrentUserAsync(userId, ct);
+        var credentials = await userRepository.GetCredentialsAsync(userId, ct);
+        if (credentials is null || !credentials.Session.IsActive || credentials.Session.SecurityStamp != expectedStamp)
+            throw new UnauthenticatedException("Phiên đã hết hiệu lực. Vui lòng đăng nhập lại.");
+        if (credentials.Session.IsTemporaryPasswordExpired(DateTime.UtcNow))
+            throw new UnauthenticatedException(ExpiredPassword);
+        if (credentials.PasswordHash is not { } hash || !passwords.Verify(hash, request.CurrentPassword ?? string.Empty))
             throw new BadRequestException("Mật khẩu hiện tại không đúng.");
+        if (passwords.Verify(hash, request.NewPassword))
+            throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại.");
 
-        await userRepository.SetPasswordHashAsync(userId, passwords.Hash(request.NewPassword), ct);
+        await SavePasswordAsync(userId, expectedStamp, request.NewPassword, ct);
+        return await LoginAsync(new LoginRequest(user.Email, request.NewPassword), ct);
     }
 
-    public Task SetPasswordAsync(Guid userId, string newPassword, CancellationToken ct)
+    public async Task SetPasswordAsync(Guid userId, string newPassword, CancellationToken ct)
     {
         PasswordPolicy.EnsureValid(newPassword);
-        return userRepository.SetPasswordHashAsync(userId, passwords.Hash(newPassword), ct);
+        var account = await userRepository.GetSessionAsync(userId, ct)
+            ?? throw new NotFoundException("Không tìm thấy người dùng.");
+        await SavePasswordAsync(userId, account.SecurityStamp, newPassword, ct);
+    }
+
+    public async Task RevokeSessionsAsync(Guid userId, Guid actorId, CancellationToken ct)
+    {
+        if (!await userRepository.RevokeSessionsAsync(userId, ct))
+            throw new NotFoundException("Không tìm thấy người dùng.");
+        sessions.Disconnect(userId);
+        await audit.RecordAsync(actorId, "ACCOUNT_SESSIONS_REVOKED", "Đã đăng xuất tài khoản khỏi mọi thiết bị.", ct, userId);
+    }
+
+    private async Task SavePasswordAsync(Guid userId, Guid expectedStamp, string password, CancellationToken ct)
+    {
+        if (!await userRepository.SetPasswordAsync(userId, passwords.Hash(password), expectedStamp, null, ct))
+            throw new ConflictException("Tài khoản vừa thay đổi. Vui lòng thử lại.");
+        sessions.Disconnect(userId);
     }
 }

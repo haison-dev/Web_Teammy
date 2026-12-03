@@ -11,7 +11,7 @@ public sealed class JwtTokenService(IConfiguration cfg) : ITokenService
 {
     public TimeSpan AccessTokenLifetime => TimeSpan.FromHours(8);
 
-    public string CreateAccessToken(Guid userId, string email, string displayName, string role, TokenSemesterInfo? semester)
+    public string CreateAccessToken(Guid userId, string email, string displayName, string role, Guid securityStamp, TokenSemesterInfo? semester)
     {
         var issuer   = cfg["Auth:Jwt:Issuer"]!;
         var audience = cfg["Auth:Jwt:Audience"]!;
@@ -27,6 +27,7 @@ public sealed class JwtTokenService(IConfiguration cfg) : ITokenService
             new Claim(JwtRegisteredClaimNames.Email, email),
             new Claim(ClaimTypes.Name, displayName),
             new Claim(ClaimTypes.Role, role),
+            new Claim("security_stamp", securityStamp.ToString()),
         };
         if (semester is not null)
         {

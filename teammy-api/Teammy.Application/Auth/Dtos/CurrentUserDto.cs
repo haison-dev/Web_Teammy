@@ -21,7 +21,8 @@ public sealed record CurrentUserDto(
     JsonElement? Skills,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    string? PortfolioUrl
+    string? PortfolioUrl,
+    bool MustChangePassword
 );
 
 public sealed record UserRoleDto(Guid RoleId, string Name);

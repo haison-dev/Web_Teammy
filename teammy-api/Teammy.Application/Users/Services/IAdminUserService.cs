@@ -1,4 +1,5 @@
-﻿using Teammy.Application.Users.Dtos;
+﻿using Teammy.Application.Auth.Dtos;
+using Teammy.Application.Users.Dtos;
 
 namespace Teammy.Application.Users.Services;
 
@@ -6,7 +7,7 @@ public interface IAdminUserService
 {
     Task<IReadOnlyList<AdminUserListItemDto>> ListAsync(CancellationToken ct);
     Task<AdminUserDetailDto> GetAsync(Guid userId, CancellationToken ct);
-    Task<AdminUserDetailDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct);
+    Task<(AdminUserDetailDto User, CredentialDownload Password)> CreateAsync(AdminCreateUserRequest request, Guid actorId, CancellationToken ct);
     Task UpdateAsync(Guid userId, AdminUpdateUserRequest request, CancellationToken ct);
     Task DeleteAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<string>> ListRolesAsync(CancellationToken ct);

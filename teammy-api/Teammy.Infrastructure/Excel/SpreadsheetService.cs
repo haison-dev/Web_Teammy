@@ -7,13 +7,19 @@ namespace Teammy.Infrastructure.Excel;
 public sealed class SpreadsheetService : ISpreadsheetService
 {
     public byte[] CreateTemplate(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<string> example)
+        => CreateSheet(sheetName, headers, [example]);
+
+    public byte[] CreateSheet(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet(sheetName);
         for (var i = 0; i < headers.Count; i++)
             sheet.Cell(1, i + 1).Value = headers[i];
-        for (var i = 0; i < example.Count; i++)
-            sheet.Cell(2, i + 1).Value = example[i];
+        for (var row = 0; row < rows.Count; row++)
+        {
+            for (var column = 0; column < rows[row].Count; column++)
+                sheet.Cell(row + 2, column + 1).Value = rows[row][column];
+        }
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);

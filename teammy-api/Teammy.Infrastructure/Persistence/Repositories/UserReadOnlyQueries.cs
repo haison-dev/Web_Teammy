@@ -86,7 +86,8 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             skills,
             user.CreatedAt,
             user.UpdatedAt,
-            user.PortfolioUrl
+            user.PortfolioUrl,
+            user.MustChangePassword
         );
     }
 
@@ -118,6 +119,23 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             }
         }
 
+        var role = PickPrimaryRole(await _db.UserRoles.AsNoTracking()
+            .Where(ur => ur.UserId == userId)
+            .Select(ur => ur.Role.Name)
+            .ToListAsync(ct));
+
+        StaffProfileDto? staff = null;
+        if (role != "student")
+        {
+            var sp = await _db.StaffProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId, ct);
+            staff = new StaffProfileDto(
+                sp?.AcademicTitle,
+                sp?.Department,
+                GroupReadOnlyQueries.ParseSkills(sp?.ResearchAreas) ?? [],
+                sp?.Bio,
+                sp?.OfficeHours);
+        }
+
         return new UserProfileDto(
             row.User.UserId,
             row.User.Email!,
@@ -133,8 +151,19 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             skills,
             row.User.SkillsCompleted,
             row.User.AvatarUrl,
-            row.User.PortfolioUrl
+            row.User.PortfolioUrl,
+            role,
+            staff
         );
+    }
+
+    // Người có nhiều vai trò hiển thị theo vai trò cao nhất.
+    private static readonly string[] RolePriority = ["admin", "moderator", "mentor", "student"];
+
+    internal static string PickPrimaryRole(IReadOnlyCollection<string> roleNames)
+    {
+        var names = roleNames.Select(n => n.Trim().ToLowerInvariant()).ToHashSet();
+        return RolePriority.FirstOrDefault(names.Contains) ?? "student";
     }
 
     public async Task<IReadOnlyList<UserSearchDto>> SearchInvitableAsync(

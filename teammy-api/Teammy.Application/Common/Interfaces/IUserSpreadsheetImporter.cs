@@ -6,7 +6,7 @@ public interface IUserSpreadsheetImporter
 {
     Task<byte[]> BuildTemplateAsync(CancellationToken ct);
 
-    Task<ImportUsersResult> ImportAsync(Stream excelStream, Guid performedByUserId, CancellationToken ct);
+    Task<ImportUsersOperation> ImportAsync(Stream excelStream, Guid performedByUserId, CancellationToken ct);
 
     Task<UserImportValidationResult> ValidateRowsAsync(
         IReadOnlyList<UserImportPayloadRow> rows,

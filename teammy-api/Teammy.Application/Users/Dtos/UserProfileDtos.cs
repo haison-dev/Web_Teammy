@@ -17,8 +17,43 @@ public sealed record UserProfileDto(
     JsonElement? Skills,
     bool SkillsCompleted,
     string? AvatarUrl,
-    string? PortfolioUrl
+    string? PortfolioUrl,
+    /// <summary>Vai trò chính: student | mentor | moderator | admin.</summary>
+    string Role = "student",
+    /// <summary>Hồ sơ giảng viên / cán bộ; null với sinh viên.</summary>
+    StaffProfileDto? Staff = null
 );
+
+public sealed record StaffProfileDto(
+    string? AcademicTitle,
+    string? Department,
+    IReadOnlyList<string> ResearchAreas,
+    string? Bio,
+    string? OfficeHours);
+
+/// <summary>Cập nhật hồ sơ của mentor, điều phối viên, quản trị viên. PortfolioUrl là trang cá nhân / Google Scholar.</summary>
+public sealed record UpdateStaffProfileRequest(
+    string DisplayName,
+    string? Phone,
+    Guid? MajorId,
+    string? AcademicTitle,
+    string? Department,
+    IReadOnlyList<string>? ResearchAreas,
+    string? Bio,
+    string? OfficeHours,
+    string? PortfolioUrl);
+
+/// <summary>Dữ liệu đã chuẩn hóa để ghi hồ sơ giảng viên.</summary>
+public sealed record StaffProfileWrite(
+    string DisplayName,
+    string? Phone,
+    Guid? MajorId,
+    string? AcademicTitle,
+    string? Department,
+    string? ResearchAreasJson,
+    string? Bio,
+    string? OfficeHours,
+    string? PortfolioUrl);
 
 public sealed record UpdateUserProfileRequest(
     string DisplayName,

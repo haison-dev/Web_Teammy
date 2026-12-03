@@ -25,6 +25,11 @@ public sealed class UsersController(
     public async Task<ActionResult<ResponseData<UserProfileDto>>> GetProfileById(Guid userId, CancellationToken ct)
         => Success(await profiles.GetProfileAsync(userId, ct));
 
+    [HttpPut("me/staff-profile")]
+    [Authorize(Roles = "mentor,moderator,admin")]
+    public async Task<ActionResult<ResponseData<UserProfileDto>>> UpdateStaffProfile([FromBody] UpdateStaffProfileRequest request, CancellationToken ct)
+        => Success(await profiles.UpdateStaffProfileAsync(CurrentUserId, request, ct));
+
     [HttpPut("me/profile")]
     [Authorize]
     public async Task<ActionResult<ResponseData<UserProfileDto>>> UpdateProfile([FromBody] UpdateUserProfileRequest request, CancellationToken ct)
@@ -62,7 +67,11 @@ public sealed class UsersController(
     [HttpPost("admin")]
     [Authorize(Roles = "admin")]
     public async Task<ActionResult<ResponseData<AdminUserDetailDto>>> Create([FromBody] AdminCreateUserRequest request, CancellationToken ct)
-        => Success(await admin.CreateAsync(request, ct));
+    {
+        var result = await admin.CreateAsync(request, CurrentUserId, ct);
+        Response.Headers.CacheControl = "no-store";
+        return Success(result.User, result.Password);
+    }
 
     [HttpPut("admin/{userId:guid}")]
     [Authorize(Roles = "admin")]

@@ -1,6 +1,9 @@
 ﻿using System.Net.Mail;
 using System.Globalization;
 using ClosedXML.Excel;
+using Teammy.Application.Common.Exceptions;
+using Teammy.Application.Auth.Dtos;
+using Teammy.Application.Auth.Services;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Application.Users.Import.Dtos;
@@ -14,7 +17,7 @@ public sealed class ExcelUserImportService(
     IMajorReadOnlyQueries majorQueries,
     ISemesterReadOnlyQueries semesterQueries,
     IStudentSemesterReadOnlyQueries studentSemesterReadOnly,
-    IStudentSemesterWriteRepository studentSemesterWrite
+    ITemporaryPasswordService temporaryPasswords
 ) : IUserSpreadsheetImporter
 {
     private static readonly string[] Headers = { "Email","DisplayName","Role","MajorName","Gender","StudentCode","GPA","SemesterCode" };
@@ -27,7 +30,7 @@ public sealed class ExcelUserImportService(
 
     public async Task<byte[]> BuildTemplateAsync(CancellationToken ct)
     {
-        var roles  = await roleQueries.GetAllRoleNamesAsync(ct);
+        var roles = (await roleQueries.GetAllRoleNamesAsync(ct)).Where(role => role != "student").ToList();
         var majors = await majorQueries.GetAllMajorNamesAsync(ct);
         var genders = new[] { "male", "female", "other" };
 
@@ -45,7 +48,7 @@ public sealed class ExcelUserImportService(
         // Dòng ví dụ
         ws.Cell(2, 1).Value = "alice@example.com";
         ws.Cell(2, 2).Value = "Alice Nguyen";
-        ws.Cell(2, 3).Value = roles.FirstOrDefault() ?? "student";
+        ws.Cell(2, 3).Value = roles.FirstOrDefault() ?? "mentor";
         ws.Cell(2, 4).Value = majors.FirstOrDefault() ?? "";
         ws.Cell(2, 5).Value = "female";
         ws.Cell(2, 6).Value = "SE150001";
@@ -54,7 +57,7 @@ public sealed class ExcelUserImportService(
 
         ws.Cell(3, 1).Value = "bob@example.com";
         ws.Cell(3, 2).Value = "Bob Tran";
-        ws.Cell(3, 3).Value = roles.FirstOrDefault() ?? "student";
+        ws.Cell(3, 3).Value = roles.FirstOrDefault() ?? "mentor";
         ws.Cell(3, 4).Value = "";
         ws.Cell(3, 5).Value = "male";
         ws.Cell(3, 6).Value = "";
@@ -91,15 +94,15 @@ public sealed class ExcelUserImportService(
         return ms.ToArray();
     }
 
-    public async Task<ImportUsersResult> ImportAsync(Stream excelStream, Guid performedByUserId, CancellationToken ct)
+    public async Task<ImportUsersOperation> ImportAsync(Stream excelStream, Guid performedByUserId, CancellationToken ct)
     {
         using var wb = new XLWorkbook(excelStream);
-        var ws = wb.Worksheet("Users");
+        if (!wb.TryGetWorksheet("Users", out var ws))
+            throw new BadRequestException("Tệp nhập tài khoản phải có trang tính Users theo mẫu.");
 
         int lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
         var rows = new List<ImportUserRow>();
         var errors = new List<ImportUsersError>();
-        var semesters = await semesterQueries.ListAsync(ct);
 
         // Đọc từng dòng
         for (int r = 2; r <= lastRow; r++)
@@ -205,7 +208,7 @@ public sealed class ExcelUserImportService(
 
         // Dừng sớm
         if (rows.Count == 0)
-            return new ImportUsersResult(0, 0, 0, errors);
+            return new ImportUsersOperation(new ImportUsersResult(0, 0, 0, errors), null);
 
         // Loại email trùng trong tệp
         var firstByEmail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -235,8 +238,15 @@ public sealed class ExcelUserImportService(
 
         int created = 0, skipped = 0;
 
+        var credentials = new List<TemporaryPasswordRow>();
         foreach (var row in filteredByCode)
         {
+            if (string.Equals(row.Role, "student", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add(new ImportUsersError(-1, $"Điều phối viên phải nhập sinh viên theo học kỳ (email: {row.Email})."));
+                skipped++;
+                continue;
+            }
             // Đối chiếu vai trò
             var roleId = await roleQueries.GetRoleIdByNameAsync(row.Role, ct);
             if (roleId is null)
@@ -246,27 +256,9 @@ public sealed class ExcelUserImportService(
                 continue;
             }
 
-            var isStudent = string.Equals(row.Role, "student", StringComparison.OrdinalIgnoreCase);
             var existingUserId = await userReadOnlyQueries.GetUserIdByEmailAsync(row.Email, ct);
 
-            Guid? semesterId = null;
-            if (isStudent)
-            {
-                if (string.IsNullOrWhiteSpace(row.SemesterCode))
-                {
-                    errors.Add(new ImportUsersError(-1, $"Sinh viên bắt buộc có SemesterCode (email: {row.Email})"));
-                    skipped++;
-                    continue;
-                }
 
-                semesterId = ResolveSemesterId(row.SemesterCode, semesters);
-                if (!semesterId.HasValue)
-                {
-                    errors.Add(new ImportUsersError(-1, $"Không tìm thấy học kỳ: {row.SemesterCode} (email: {row.Email})"));
-                    skipped++;
-                    continue;
-                }
-            }
 
             // Đối chiếu chuyên ngành (không bắt buộc)
             Guid? majorId = null;
@@ -295,16 +287,11 @@ public sealed class ExcelUserImportService(
             // Đã tồn tại?
             if (existingUserId.HasValue)
             {
-                if (isStudent && semesterId.HasValue)
-                {
-                    var currentSemesterId = await studentSemesterReadOnly.GetCurrentSemesterIdAsync(existingUserId.Value, ct);
-                    if (!currentSemesterId.HasValue || currentSemesterId.Value != semesterId.Value)
-                        await studentSemesterWrite.SetCurrentSemesterAsync(existingUserId.Value, semesterId.Value, ct);
-                }
                 skipped++;
                 continue;
             }
 
+            var password = temporaryPasswords.Issue();
             var userId = await userWriteRepo.CreateUserAsync(
                 email: row.Email,
                 displayName: row.DisplayName,
@@ -313,20 +300,18 @@ public sealed class ExcelUserImportService(
                 majorId: majorId,
                 gpa: row.Gpa,
                 desiredPositionId: null,
+                credential: password.Credential,
                 ct: ct);
 
             await userWriteRepo.AssignRoleAsync(userId, roleId.Value, ct);
-            if (isStudent && semesterId.HasValue)
-                await studentSemesterWrite.SetCurrentSemesterAsync(userId, semesterId.Value, ct);
+            credentials.Add(new TemporaryPasswordRow(row.Email, row.DisplayName, row.StudentCode, password));
 
             created++;
         }
 
-        return new ImportUsersResult(
-            TotalRows: rows.Count,
-            CreatedCount: created,
-            SkippedCount: skipped,
-            Errors: errors);
+        return new ImportUsersOperation(
+            new ImportUsersResult(rows.Count, created, skipped, errors),
+            credentials.Count == 0 ? null : new CredentialDownload("mat-khau-tam.xlsx", temporaryPasswords.Export(credentials)));
     }
 
     public async Task<UserImportValidationResult> ValidateRowsAsync(
@@ -430,6 +415,11 @@ public sealed class ExcelUserImportService(
             {
                 roleValid = false;
                 roleError = "Vui lòng nhập Role";
+            }
+            else if (string.Equals(role, "student", StringComparison.OrdinalIgnoreCase))
+            {
+                roleValid = false;
+                roleError = "Điều phối viên phải nhập sinh viên theo học kỳ.";
             }
             else
             {
