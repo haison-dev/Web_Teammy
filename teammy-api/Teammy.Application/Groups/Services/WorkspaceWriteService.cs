@@ -18,8 +18,12 @@ public sealed class WorkspaceWriteService(
     public Task<T> ExecuteAsync<T>(Guid groupId, Func<Task<T>> write, CancellationToken ct)
         => unitOfWork.ExecuteAsync(async () =>
         {
-            if (string.Equals(await GetLockedStatusAsync(groupId, ct), "closed", StringComparison.OrdinalIgnoreCase))
+            var status = await GetLockedStatusAsync(groupId, ct);
+            if (string.Equals(status, "closed", StringComparison.OrdinalIgnoreCase))
                 throw new ConflictException("Nhóm đã đóng. Không thể chỉnh sửa không gian làm việc.");
+            // Nhóm chờ đóng cũng khóa ghi để mentor chấm trên dữ liệu cố định; mentor từ chối thì mở lại.
+            if (string.Equals(status, "pending_close", StringComparison.OrdinalIgnoreCase))
+                throw new ConflictException("Nhóm đang chờ mentor xác nhận đóng. Không thể chỉnh sửa không gian làm việc.");
 
             return await write();
         }, ct);
@@ -27,7 +31,9 @@ public sealed class WorkspaceWriteService(
     public Task InitializeBoardAsync(Guid groupId, CancellationToken ct)
         => unitOfWork.ExecuteAsync(async () =>
         {
-            if (!string.Equals(await GetLockedStatusAsync(groupId, ct), "closed", StringComparison.OrdinalIgnoreCase))
+            var status = await GetLockedStatusAsync(groupId, ct);
+            if (!string.Equals(status, "closed", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(status, "pending_close", StringComparison.OrdinalIgnoreCase))
                 await kanban.EnsureBoardForGroupAsync(groupId, ct);
         }, ct);
 

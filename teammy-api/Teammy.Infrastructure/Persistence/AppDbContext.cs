@@ -424,6 +424,12 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(e => e.GroupMemberId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("group_member_roles_group_member_id_fkey");
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(e => e.AssignedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("group_member_roles_assigned_by_fkey");
         });
 
         modelBuilder.Entity<GroupFeedback>(entity =>

@@ -865,6 +865,8 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasKey("GroupMemberRoleId")
                         .HasName("group_member_roles_pkey");
 
+                    b.HasIndex("AssignedBy");
+
                     b.HasIndex(new[] { "GroupMemberId", "RoleName" }, "ux_group_member_role")
                         .IsUnique();
 
@@ -1232,10 +1234,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
-
-                    b.Property<int?>("CurrentMembers")
-                        .HasColumnType("int")
-                        .HasColumnName("current_members");
 
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)")
@@ -2337,6 +2335,11 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMemberRole", b =>
                 {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedBy")
+                        .HasConstraintName("group_member_roles_assigned_by_fkey");
+
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.GroupMember", null)
                         .WithMany()
                         .HasForeignKey("GroupMemberId")
