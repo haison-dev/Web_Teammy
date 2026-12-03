@@ -23,7 +23,7 @@ const TONES = {
 };
 
 export default function ReportTab({ page }) {
-  const r = useProjectReport({ groupId: page.groupId, groupStatus: page.groupStatus });
+  const r = useProjectReport({ groupId: page.groupId, groupStatus: page.groupStatus, includeClosed: page.includeClosed });
 
   if (r.loading) return <p className="py-14 text-center text-sm text-ink-faint">Đang tải báo cáo...</p>;
   if (r.error || !r.data) return <EmptyState icon={<BarChart3 size={22} />} title="Chưa có báo cáo">{r.error || "Báo cáo sẽ có khi nhóm bắt đầu làm việc."}</EmptyState>;

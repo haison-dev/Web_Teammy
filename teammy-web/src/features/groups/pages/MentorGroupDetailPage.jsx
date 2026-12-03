@@ -1,27 +1,24 @@
-﻿import { ArrowLeft, BookOpen, CalendarClock, Check, Crown, GraduationCap, KanbanSquare, LayoutGrid, Lock, MessageSquareText, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
+﻿import { ArrowLeft, BookOpen, CalendarClock, Check, Crown, GraduationCap, KanbanSquare, LayoutGrid, MessageSquareText, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMentorGroupDetail } from "@/features/groups/hooks/useMentorGroupDetail";
-import KanbanBoardView from "@/features/workspace/components/KanbanBoardView";
-import BacklogTab from "@/features/workspace/components/BacklogTab";
-import MilestonesTab from "@/features/workspace/components/MilestonesTab";
-import ReportTab from "@/features/workspace/components/ReportTab";
-import TaskDetailModal from "@/features/workspace/components/TaskDetailModal";
+import ReadOnlyWorkspace from "@/features/workspace/components/ReadOnlyWorkspace";
 import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
+import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
 
 // Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), phản hồi; duyệt yêu cầu đóng nhóm.
 // Logic: useMentorGroupDetail. Tái dùng các thành phần workspace ở chế độ chỉ xem.
 
 const TABS = [
   { key: "overview", label: "Tổng quan", icon: LayoutGrid },
-  { key: "contributions", label: "Đóng góp", icon: Trophy },
+  { key: "contributions", label: "Đánh giá", icon: Trophy },
   { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
   { key: "feedback", label: "Phản hồi", icon: MessageSquareText },
 ];
 
-const WORKSPACE_TABS = { kanban: "Bảng", backlog: "Backlog", milestones: "Cột mốc", reports: "Báo cáo" };
 
 const STATUS_TONE = { recruiting: "amber", active: "emerald", closed: "rose", pending_close: "violet" };
 const STATUS_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng", pending_close: "Chờ đóng" };
@@ -56,18 +53,7 @@ function Overview({ p }) {
           </Panel>
         </div>
         <Panel tone="amber" title="Hoạt động gần đây" icon={<TrendingUp size={16} />}>
-          {p.recentActivity.length === 0 ? (
-            <p className="text-sm text-ink-faint">Chưa có công việc nào.</p>
-          ) : (
-            <ul className="divide-y divide-line dark:divide-line">
-              {p.recentActivity.map((t) => (
-                <li key={t.id} className="flex items-center gap-2.5 py-2.5 text-sm">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-                  <span className="truncate text-ink">{t.title}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <RecentGroupActivity groupId={p.groupId} />
         </Panel>
       </div>
 
@@ -114,81 +100,7 @@ function Overview({ p }) {
 }
 
 function Contributions({ p }) {
-  const columns = [
-    {
-      key: "name",
-      header: "Thành viên",
-      render: (m) => (
-        <span className="flex items-center gap-3">
-          <Avatar name={m.name} url={m.avatarUrl} size="sm" />
-          <span className="font-semibold text-ink">{m.name}</span>
-        </span>
-      ),
-    },
-    { key: "tasks", header: "Công việc", render: (m) => `${m.tasks?.done ?? 0}/${m.tasks?.assigned ?? 0}` },
-    { key: "deliveryScore", header: "Hoàn thành", render: (m) => m.deliveryScore ?? 0 },
-    { key: "qualityScore", header: "Chất lượng", render: (m) => m.qualityScore ?? 0 },
-    { key: "collabScore", header: "Phối hợp", render: (m) => m.collabScore ?? 0 },
-    { key: "scoreTotal", header: "Tổng điểm", render: (m) => <Badge tone="blue">{m.scoreTotal ?? 0}</Badge> },
-  ];
-  return (
-    <Panel
-      tone="amber"
-      title="Điểm đóng góp"
-      icon={<Trophy size={16} />}
-      padded={false}
-      aside={
-        <span className="flex items-center gap-2">
-          <input type="date" aria-label="Từ ngày" className={`${FIELD_CLASS} w-40`} value={p.scoreRange.from} onChange={(e) => p.setScoreRange(e.target.value, null)} />
-          <input type="date" aria-label="Đến ngày" className={`${FIELD_CLASS} w-40`} value={p.scoreRange.to} onChange={(e) => p.setScoreRange(null, e.target.value)} />
-        </span>
-      }
-    >
-      <DataTable columns={columns} rows={p.contributionStats} rowKey="memberId" empty={<EmptyBlock icon={<Trophy size={22} />} title="Chưa có điểm đóng góp trong khoảng này" />} />
-    </Panel>
-  );
-}
-
-function Workspace({ p }) {
-  // Mentor chỉ xem: đóng gói dữ liệu theo dạng mà các thành phần workspace của sinh viên đang dùng.
-  const page = {
-    groupId: p.groupId,
-    group: p.groupDetail,
-    groupStatus: p.groupStatus,
-    board: p.board,
-    isReadOnly: true,
-    isLeader: false,
-    canManageStructure: false,
-    canEditWork: false,
-  };
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {Object.entries(WORKSPACE_TABS).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={p.activeWorkspaceTab === key}
-            onClick={() => p.setActiveWorkspaceTab(key)}
-            className={`rounded-xl border px-4 py-2 text-sm font-semibold ${
-              p.activeWorkspaceTab === key ? "border-brand-400 bg-brand-500 text-white dark:border-brand-400 dark:bg-brand-500" : "border-line-strong bg-surface text-ink-soft hover:bg-sunken dark:text-ink-faint"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-        <span className="ml-auto flex items-center gap-1.5 text-sm text-ink-faint dark:text-ink-faint">
-          <Lock size={14} /> Chỉ xem
-        </span>
-      </div>
-      {p.activeWorkspaceTab === "kanban" && <KanbanBoardView page={page} />}
-      {p.activeWorkspaceTab === "backlog" && <BacklogTab page={page} readOnly />}
-      {p.activeWorkspaceTab === "milestones" && <MilestonesTab page={page} />}
-      {p.activeWorkspaceTab === "reports" && <ReportTab page={page} />}
-      <TaskDetailModal page={page} readOnly />
-    </div>
-  );
+  return <MemberPerformancePanel groupId={p.groupId} />;
 }
 
 export default function MentorGroupDetailPage() {
@@ -264,7 +176,7 @@ export default function MentorGroupDetailPage() {
 
       {p.activeTab === "overview" && <Overview p={p} />}
       {p.activeTab === "contributions" && <Contributions p={p} />}
-      {p.activeTab === "workspace" && <Workspace p={p} />}
+      {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} />}
       {p.activeTab === "feedback" && <FeedbackPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
     </div>
   );

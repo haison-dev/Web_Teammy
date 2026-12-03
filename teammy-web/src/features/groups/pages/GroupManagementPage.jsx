@@ -1,4 +1,5 @@
 ﻿import { BookOpen, Crown, Eye, GraduationCap, UserRound, UsersRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useGroupManagement } from "@/features/groups/hooks/useGroupManagement";
 import Modal from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
@@ -110,7 +111,8 @@ export default function GroupManagementPage() {
             <UsersRound size={17} />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-semibold text-ink">{g.groupName}</span>
+            <Link to={`/moderator/group/${g.key}/workspace`} onClick={(event) => event.stopPropagation()}
+              className="block truncate font-semibold text-ink underline decoration-brand-400 underline-offset-4">{g.groupName}</Link>
             <span className="block truncate text-xs text-ink-faint dark:text-ink-faint">{g.major || "—"}</span>
           </span>
         </span>
@@ -132,7 +134,8 @@ export default function GroupManagementPage() {
   ];
 
   return (
-    <AdminPage tone="violet" icon={<UsersRound size={22} />} title="Quản lý nhóm" description="Theo dõi các nhóm, đề tài và mentor trong học kỳ.">
+    <AdminPage tone="violet" icon={<UsersRound size={22} />} title="Quản lý nhóm" description="Theo dõi các nhóm, đề tài và mentor trong học kỳ."
+      actions={<Link className="btn-outline" to="/moderator/group/monitoring">Giám sát theo kỳ</Link>}>
       <Toolbar>
         <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên nhóm hoặc mentor..." />
         <SelectFilter

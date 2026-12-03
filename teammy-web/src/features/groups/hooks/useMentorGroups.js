@@ -1,12 +1,13 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { groupApi } from "@/features/groups/api/groupApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { topicApi } from "@/features/topics/api/topicApi";
-import { projectReportApi } from "@/features/workspace/api/projectReportApi";
-import { toList } from "@/shared/utils/collection";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { topicQueries } from "@/features/topics/api/topicQueries";
+import { useSemesters } from "@/features/semesters/hooks/useSemesters";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { formatSemesterValue, uniqueOptions } from "@/features/semesters/utils/semesterUtils";
 
 const initials = (name) =>
@@ -25,52 +26,33 @@ const initials = (name) =>
  */
 export const useMentorGroups = () => {
   const navigate = useNavigate();
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [semesterId, setSemesterId] = useState("all");
-  const [semesterOptions, setSemesterOptions] = useState([]);
-  const [filtersLoading, setFiltersLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
 
   const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || "Đang cập nhật", []);
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        const list = (await groupApi.listMine())?.data;
-        setGroups(
-          await Promise.all(
-            (Array.isArray(list) ? list : []).map(async (g) => {
-              try {
-                const progress = (await projectReportApi.getProject(g.id))?.data?.project?.completionPercent ?? 0;
-                return { ...g, calculatedProgress: progress };
-              } catch {
-                return { ...g, calculatedProgress: 0 };
-              }
-            }),
-          ),
-        );
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  // Nhóm mình hướng dẫn + % tiến độ từng nhóm (mỗi nhóm một query, dùng chung bộ đệm với trang chi tiết).
+  const mineQuery = useQuery(groupQueries.mine());
+  const mine = useMemo(() => mineQuery.data ?? [], [mineQuery.data]);
+  const progressQueries = useQueries({
+    queries: mine.map((g) => ({ ...groupQueries.project(g.id), select: (report) => report?.project?.completionPercent ?? 0 })),
+  });
+  const progressKey = progressQueries.map((q) => q.data ?? 0).join("|");
+  const groups = useMemo(
+    () => mine.map((g, i) => ({ ...g, calculatedProgress: progressQueries[i]?.data ?? 0 })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mine, progressKey],
+  );
+  const loading = mineQuery.isLoading;
 
-  useEffect(() => {
-    setFiltersLoading(true);
-    semesterApi
-      .list()
-      .then((res) =>
-        setSemesterOptions(
-          toList(res.data)
-            .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
-            .filter((item) => item.id && item.label),
-        ),
-      )
-      .catch(() => setSemesterOptions([]))
-      .finally(() => setFiltersLoading(false));
-  }, [formatSemesterLabel]);
+  const { semesters, isLoading: filtersLoading } = useSemesters();
+  const semesterOptions = useMemo(
+    () =>
+      semesters
+        .map((item) => ({ id: item.id || item.semesterId || item._id, label: formatSemesterLabel(item) }))
+        .filter((item) => item.id && item.label),
+    [semesters, formatSemesterLabel],
+  );
 
   const normalized = useMemo(
     () =>
@@ -124,27 +106,26 @@ export const useMentorGroups = () => {
  * Mentor tìm nhóm đang tuyển: xem chi tiết và thành viên, gửi đề nghị hướng dẫn kèm một đề tài của mình và lời nhắn.
  */
 export const useMentorDiscoverGroups = () => {
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState("");
   const [selectedGroup, setSelectedGroup] = useState(null);
-  const [groupMembers, setGroupMembers] = useState([]);
-  const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
   const [requestingGroup, setRequestingGroup] = useState(null);
-  const [ownedTopics, setOwnedTopics] = useState([]);
   const [requestTopicId, setRequestTopicId] = useState("");
   const [requestMessage, setRequestMessage] = useState("");
   const [sendingRequest, setSendingRequest] = useState(false);
   const [topicSearch, setTopicSearch] = useState("");
 
-  useEffect(() => {
-    setLoading(true);
-    groupApi
-      .listRecruiting()
-      .then((res) => setGroups(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setGroups([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const recruitingQuery = useQuery(groupQueries.list({ status: "recruiting" }));
+  const groups = recruitingQuery.data ?? [];
+  const loading = recruitingQuery.isLoading;
+
+  // Thành viên của nhóm đang xem, đề tài mở của mình khi gửi đề nghị: tải khi mở hộp thoại, lưu đệm.
+  const membersQuery = useQuery({ ...groupQueries.members(selectedGroup?.id), enabled: Boolean(selectedGroup?.id) });
+  useQueryError(membersQuery.error, () => notify.warning("Không tải được danh sách thành viên"));
+  const groupMembers = membersQuery.data ?? [];
+  const ownedTopicsQuery = useQuery({ ...topicQueries.ownedOpen(), enabled: Boolean(requestingGroup) });
+  useQueryError(ownedTopicsQuery.error, () => notify.warning("Không tải được danh sách chủ đề"));
+  const ownedTopics = ownedTopicsQuery.data ?? [];
 
   const normalized = groups.map((g) => {
     const mentor = Array.isArray(g.mentors) ? g.mentors[0] : null;
@@ -175,35 +156,16 @@ export const useMentorDiscoverGroups = () => {
   const query = searchText.toLowerCase();
   const filteredGroups = normalized.filter((g) => [g.name, g.topic, g.expertiseNeeded].some((text) => text.toLowerCase().includes(query)));
 
-  const openGroupDetail = async (group) => {
-    if (!group?.id) return;
-    setSelectedGroup(group);
-    setGroupMembers([]);
-    setLoadingGroupMembers(true);
-    try {
-      const res = await groupApi.listMembers(group.id);
-      setGroupMembers(Array.isArray(res?.data) ? res.data : []);
-    } catch {
-      setGroupMembers([]);
-      notify.warning("Không tải được danh sách thành viên");
-    } finally {
-      setLoadingGroupMembers(false);
-    }
+  const openGroupDetail = (group) => {
+    if (group?.id) setSelectedGroup(group);
   };
 
-  const openRequest = async (group) => {
+  const openRequest = (group) => {
     if (!group?.id) return;
     setRequestingGroup(group);
     setRequestTopicId("");
     setRequestMessage("");
     setTopicSearch("");
-    try {
-      const res = await topicApi.listOwnedOpen();
-      setOwnedTopics(Array.isArray(res?.data) ? res.data : []);
-    } catch {
-      setOwnedTopics([]);
-      notify.warning("Không tải được danh sách chủ đề");
-    }
   };
 
   const sendRequest = async () => {
@@ -213,6 +175,7 @@ export const useMentorDiscoverGroups = () => {
       await groupApi.sendMentorRequest(requestingGroup.id, { topicId: requestTopicId, message: requestMessage.trim() });
       notify.success("Lời mời đã gửi");
       setRequestingGroup(null);
+      queryClient.invalidateQueries({ queryKey: groupQueries.pendingRequests(requestingGroup.id).queryKey });
     } catch (error) {
       const detail = getErrorMessage(error);
       if (detail) notify.info(detail);
@@ -231,7 +194,7 @@ export const useMentorDiscoverGroups = () => {
     setSearchText,
     selectedGroup,
     groupMembers,
-    loadingGroupMembers,
+    loadingGroupMembers: membersQuery.isLoading,
     openGroupDetail,
     closeGroupDetail: () => setSelectedGroup(null),
     requestingGroup,

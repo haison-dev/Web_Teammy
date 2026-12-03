@@ -5,7 +5,7 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 
 /** Mở kết nối realtime khi đã đăng nhập và đóng lại khi đăng xuất. */
 export const useRealtimeConnection = () => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated && !state.userInfo?.mustChangePassword);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;

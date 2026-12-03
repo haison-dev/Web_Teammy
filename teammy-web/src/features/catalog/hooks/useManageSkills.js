@@ -1,7 +1,10 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { majorApi } from "@/features/catalog/api/majorApi";
+﻿import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { skillApi } from "@/features/catalog/api/skillApi";
-import { moveNewItemsFirst, toList } from "@/shared/utils/collection";
+import { catalogKeys, catalogQueries } from "@/features/catalog/api/catalogQueries";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useQueryError } from "@/shared/hooks/useQueryError";
+import { moveNewItemsFirst } from "@/shared/utils/collection";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
 import { useExcelImport } from "@/shared/hooks/useExcelImport";
@@ -17,11 +20,26 @@ const getSkillId = (skill) => String(skill?.token);
  * Form: { token, role, major (tên chuyên ngành), aliases: string[] }.
  */
 export const useManageSkills = () => {
-  const [skillList, setSkillList] = useState([]);
-  const [majorList, setMajorList] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [filters, setFilters] = useState({ search: "", major: "", role: "" });
+  // Token đã có trước lần import gần nhất: dòng mới import được đưa lên đầu để dễ kiểm tra.
+  const [knownBeforeImport, setKnownBeforeImport] = useState(null);
+
+  const { majors } = useMajors({ onError: () => notify.error("Không thể tải chuyên ngành") });
+  const majorList = useMemo(() => putDefaultMajorFirst(majors), [majors]);
+
+  // Lọc theo vai trò/chuyên ngành ở máy chủ; đổi bộ lọc vẫn giữ danh sách cũ trong lúc tải.
+  const queryParams = useMemo(() => ({ major: filters.major || undefined, role: filters.role || undefined }), [filters.major, filters.role]);
+  const skillsQuery = useQuery({ ...catalogQueries.skills(queryParams), placeholderData: keepPreviousData });
+  useQueryError(skillsQuery.error, () => notify.error("Tải kĩ năng thất bại"));
+  const loading = skillsQuery.isFetching;
+  const skillList = useMemo(() => {
+    const list = skillsQuery.data ?? [];
+    return knownBeforeImport ? moveNewItemsFirst(list, knownBeforeImport, getSkillId) : list;
+  }, [skillsQuery.data, knownBeforeImport]);
+  const setSkillList = (updater) => queryClient.setQueryData(catalogKeys.skills(queryParams), (prev = []) => updater(prev));
+  const refreshSkills = () => queryClient.invalidateQueries({ queryKey: catalogKeys.allSkills() });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSkill, setEditingSkill] = useState(null);
 
@@ -62,37 +80,6 @@ export const useManageSkills = () => {
     },
   });
 
-  const fetchMajors = async () => {
-    try {
-      const list = toList((await majorApi.list()).data);
-      setMajorList(putDefaultMajorFirst(list));
-      return list;
-    } catch {
-      notify.error("Không thể tải chuyên ngành");
-    }
-    return [];
-  };
-
-  const fetchSkills = async (params) => {
-    setLoading(true);
-    try {
-      setSkillList(toList((await skillApi.list(params)).data));
-    } catch {
-      notify.error("Tải kĩ năng thất bại");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    (async () => {
-      await fetchMajors();
-      await fetchSkills();
-    })();
-    // Chỉ tải lần đầu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const roleOptions = useMemo(() => {
     const roles = new Set(rows.map((s) => s.role).filter(Boolean));
     return [...roles].sort((a, b) => String(a).localeCompare(String(b)));
@@ -108,17 +95,9 @@ export const useManageSkills = () => {
     );
   }, [rows, filters.major, filters.role, filters.search]);
 
-  const currentQuery = () => ({ major: filters.major || undefined, role: filters.role || undefined });
-
   const setSearch = (search) => setFilters((prev) => ({ ...prev, search }));
-  const setRoleFilter = (role) => {
-    setFilters((prev) => ({ ...prev, role }));
-    fetchSkills({ major: filters.major || undefined, role: role || undefined });
-  };
-  const setMajorFilter = (major) => {
-    setFilters((prev) => ({ ...prev, major }));
-    fetchSkills({ major: major || undefined, role: filters.role || undefined });
-  };
+  const setRoleFilter = (role) => setFilters((prev) => ({ ...prev, role }));
+  const setMajorFilter = (major) => setFilters((prev) => ({ ...prev, major }));
 
   const openAddModal = () => {
     setEditingSkill(null);
@@ -169,7 +148,7 @@ export const useManageSkills = () => {
     try {
       await skillApi.remove(skill.token);
       notify.success("Đã xóa thành công");
-      await fetchSkills(currentQuery());
+      await refreshSkills();
     } catch {
       notify.error("Xóa thất bại");
     }
@@ -180,10 +159,8 @@ export const useManageSkills = () => {
     importFile: skillApi.importFile,
     failedMessage: "Nhập thất bại",
     onImported: async () => {
-      const knownIds = new Set(skillList.map(getSkillId));
-      await fetchSkills(currentQuery());
-      // Đưa các dòng mới import lên đầu để dễ kiểm tra.
-      setSkillList((current) => moveNewItemsFirst(current, knownIds, getSkillId));
+      setKnownBeforeImport(new Set(skillList.map(getSkillId)));
+      await refreshSkills();
     },
   });
 

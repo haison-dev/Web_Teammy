@@ -3,6 +3,13 @@
 // Mỗi mục: { title, intro?, steps: (string | { title, text })[], tip? }
 
 export const GUIDES = {
+  groupMonitoring: {
+    title: "Giám sát nhóm",
+    steps: [
+      "Chọn học kỳ để xem các nhóm cần theo dõi, tình trạng mentor và sinh viên chưa có nhóm.",
+      "Bấm tên nhóm để xem công việc, tiến độ, đánh giá, nhận xét và nhật ký.",
+    ],
+  },
   today: {
     title: "Trang Việc cần làm hoạt động thế nào?",
     intro: "Hệ thống gom mọi thứ đang chờ bạn vào một chỗ, việc gấp nằm trên cùng.",
@@ -68,7 +75,81 @@ export const GUIDES = {
       { title: "Chọn đề tài", text: "Viết vài dòng giới thiệu nhóm rồi gửi. Lời mời đi tới mentor của đề tài." },
       { title: "Chờ mentor", text: "Trong lúc chờ, nhóm không chọn được đề tài khác. Mentor chấp nhận thì đề tài được gắn vào nhóm." },
     ],
-    tip: "Nhãn \"N nhóm đang chọn\" cho biết đề tài đó đang được bao nhiêu nhóm khác xin. Mentor chỉ nhận một nhóm cho mỗi đề tài.",
+    tip: "Nhãn \"N nhóm đang chọn\" cho biết đề tài đó đang được bao nhiêu nhóm khác xin. Mentor chỉ nhận một nhóm cho mỗi đề tài và tối đa 3 nhóm mỗi học kỳ.",
+  },
+
+  // Workspace: một mục chung và một mục cho từng tab; trang ghép mục chung + mục của tab đang mở vào một nút HDSD.
+  workspace: {
+    title: "Workspace dùng để làm gì?",
+    intro: "Nơi cả nhóm lên kế hoạch, chia việc và cập nhật tiến độ đồ án. Mentor cũng xem được để theo dõi nhóm.",
+    steps: [
+      { title: "Liệt kê hạng mục (Backlog)", text: "Ghi mọi việc cần làm của đồ án thành từng hạng mục." },
+      { title: "Chia giai đoạn (Cột mốc)", text: "Trưởng nhóm tạo cột mốc có hạn chót và gán hạng mục vào từng giai đoạn." },
+      { title: "Giao việc (Bảng)", text: "Đưa hạng mục sắp làm lên bảng, chọn người thực hiện và hạn cho từng công việc." },
+      { title: "Cập nhật tiến độ", text: "Kéo thẻ sang cột kế tiếp mỗi khi bắt đầu hoặc làm xong. Mọi người thấy ngay." },
+      { title: "Theo dõi", text: "Xem Dòng thời gian, Báo cáo đóng góp và nhật ký Hoạt động của nhóm." },
+    ],
+    tip: "Không biết làm gì tiếp? Mở tab Tổng quan: hệ thống chỉ ra bước nhóm đang ở và nút đi thẳng tới đó.",
+  },
+  workspaceBoard: {
+    title: "Dùng bảng công việc",
+    steps: [
+      "Mỗi cột là một trạng thái (To do, In progress, Review, Done). Kéo thẻ giữa các cột để đổi trạng thái.",
+      "Bấm vào thẻ để sửa mô tả, độ ưu tiên, hạn, người thực hiện và bình luận.",
+      "Nút \"+ Tạo công việc\" dưới mỗi cột tạo việc ngay trong cột đó; nút Tạo ở đầu trang mở form đầy đủ.",
+      "Trưởng nhóm thêm, đổi tên hoặc xóa cột; cột đánh dấu \"hoàn thành\" được tính là việc đã xong.",
+    ],
+    tip: "Gõ vào ô tìm kiếm hoặc chọn độ ưu tiên để lọc thẻ; tab Danh sách xem cùng dữ liệu dạng bảng.",
+  },
+  workspaceBacklog: {
+    title: "Dùng backlog",
+    steps: [
+      "Bấm Thêm mục, ghi tiêu đề, loại, độ ưu tiên và (nếu có) điểm ước lượng, hạn.",
+      "Khi chuẩn bị làm, bấm \"Đưa vào bảng\" để tạo công việc từ hạng mục và chọn cột bắt đầu.",
+      "Hạng mục đã lên bảng tự cập nhật trạng thái theo công việc tương ứng.",
+    ],
+    tip: "Backlog là danh sách mọi thứ nhóm cần làm; bảng chỉ chứa những việc đang làm trong giai đoạn hiện tại.",
+  },
+  workspaceMilestones: {
+    title: "Dùng cột mốc",
+    steps: [
+      "Trưởng nhóm tạo cột mốc cho từng giai đoạn, đặt ngày hoàn thành dự kiến.",
+      "Gán các hạng mục backlog vào cột mốc; thanh tiến độ tính theo số hạng mục đã xong.",
+      "Cột mốc quá hạn mà còn việc dở: gia hạn, hoặc chuyển việc chưa xong sang cột mốc khác.",
+    ],
+  },
+  memberPerformance: {
+    title: "Điểm đánh giá được tính thế nào?",
+    intro: "Điểm 0–100 tính tự động từ công việc trên bảng, cập nhật ngay khi có người giao việc hoặc kéo thẻ.",
+    steps: [
+      { title: "Độ phức tạp", text: "Mỗi công việc có điểm: story point của hạng mục backlog liên kết, nếu không có thì theo độ ưu tiên (Cao 5, Trung bình 3, Thấp 1). Việc nhiều người làm thì điểm chia đều." },
+      { title: "Đóng góp (50%)", text: "Điểm đã hoàn thành so với phần chia đều của nhóm. Làm bằng hoặc hơn phần của mình là đủ 50 điểm." },
+      { title: "Hoàn thành (30%)", text: "Điểm đã hoàn thành trên tổng điểm được giao." },
+      { title: "Đúng hạn (20%)", text: "Việc có hạn làm xong đúng hạn trên tổng việc có hạn đã xong hoặc đang quá hạn. Chưa có việc có hạn thì không bị trừ." },
+      { title: "Xếp loại", text: "Từ 85: Xuất sắc · 70–84: Tốt · 50–69: Đạt · dưới 50: Cần cải thiện. Chưa được giao việc thì chưa chấm." },
+    ],
+    tip: "Việc chỉ được tính là xong khi nằm ở cột đánh dấu \"hoàn thành\". Hãy giao người thực hiện và đặt hạn cho từng công việc để điểm phản ánh đúng.",
+  },
+  workspaceTracking: {
+    title: "Theo dõi tiến độ",
+    steps: [
+      { title: "Dòng thời gian", text: "Các cột mốc theo thời gian và tiến độ của từng cột mốc." },
+      { title: "Báo cáo", text: "Tổng hợp công việc theo trạng thái và điểm đóng góp của từng thành viên." },
+      { title: "Đánh giá", text: "Điểm hiệu suất của từng thành viên theo việc được giao, độ phức tạp và tiến độ." },
+      { title: "Hoạt động", text: "Nhật ký ai làm gì, khi nào; cập nhật theo thời gian thực." },
+    ],
+  },
+
+  mentors: {
+    title: "Tìm và liên hệ mentor",
+    intro: "Trao đổi trước với mentor giúp nhóm chọn đúng đề tài và tăng khả năng được nhận.",
+    steps: [
+      { title: "Lọc mentor", text: "Tìm theo tên, lĩnh vực chuyên môn, bộ môn hoặc tên đề tài; lọc theo chuyên ngành hoặc chỉ xem người còn nhận nhóm." },
+      { title: "Xem số nhóm", text: "Mỗi mentor hướng dẫn tối đa 3 nhóm trong một học kỳ. Mentor đã đủ 3 nhóm sẽ không nhận thêm lời mời." },
+      { title: "Nhắn tin", text: "Bấm Nhắn tin để mở cuộc trò chuyện. Ô nhập đã có sẵn lời chào theo nhóm và đề tài của bạn; sửa lại rồi gửi." },
+      { title: "Chọn đề tài", text: "Khi đã thống nhất, trưởng nhóm vào trang Đề tài để chọn đề tài của mentor đó và gửi lời mời chính thức." },
+    ],
+    tip: "Nhắn ngắn gọn: nhóm là ai, quan tâm đề tài nào, muốn hỏi gì. Đừng nhắn cùng lúc cho quá nhiều mentor.",
   },
 
   mentorRequests: {

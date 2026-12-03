@@ -1,15 +1,34 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWorkspaceRealtime } from "@/features/workspace/hooks/useWorkspaceRealtime";
 import dayjs from "dayjs";
 import { backlogApi } from "@/features/workspace/api/backlogApi";
-import { toList } from "@/shared/utils/collection";
+import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 
 export const BACKLOG_PRIORITIES = ["low", "medium", "high"];
 export const BACKLOG_CATEGORIES = ["feature", "bug", "chore"];
-export const BACKLOG_STATUSES = ["todo", "in_progress", "done"];
+// Phải khớp danh sách backend chấp nhận (ProjectTrackingRepository.BacklogStatuses).
+export const BACKLOG_STATUSES = ["planned", "ready", "in_progress", "blocked", "completed"];
+export const BACKLOG_STATUS_LABELS = {
+  planned: "Dự kiến",
+  ready: "Sẵn sàng",
+  in_progress: "Đang làm",
+  blocked: "Bị chặn",
+  completed: "Hoàn thành",
+  archived: "Lưu trữ",
+};
+// Dữ liệu cũ dùng todo/done.
+const LEGACY_STATUS = { todo: "planned", to_do: "planned", done: "completed" };
+export const toBacklogStatus = (value) => {
+  const key = String(value || "").trim().toLowerCase().replace(/s+/g, "_");
+  return LEGACY_STATUS[key] || (BACKLOG_STATUS_LABELS[key] ? key : "planned");
+};
 
-const EMPTY_FORM = { title: "", description: "", priority: "medium", category: "feature", storyPoints: 0, dueDate: "", ownerUserId: "", status: "todo" };
+const EMPTY_FORM = { title: "", description: "", priority: "medium", category: "feature", storyPoints: 0, dueDate: "", ownerUserId: "", status: "planned" };
 
 const normalizeKey = (value = "") => value.toString().trim().toLowerCase().replace(/\s+/g, "_");
 export const getBacklogItemId = (item) => item?.id || item?.backlogId || item?.backlogItemId || item?._id || "";
@@ -21,15 +40,25 @@ export const isBacklogItemDone = (item, columnMeta = {}) =>
 /**
  * Backlog của nhóm: danh sách, thêm/sửa (title bắt buộc, storyPoints ≥ 0, hạn không ở quá khứ), xóa (gõ "delete"),
  * đưa mục vào sprint (tạo task ở cột To Do). Nhóm đã đóng thì không tải và không sửa.
- * form.dueDate dạng "YYYY-MM-DD". refreshToken đổi thì tải lại.
+ * form.dueDate dạng "YYYY-MM-DD". Danh sách lưu đệm theo nhóm (TanStack Query), dùng chung với tab Cột mốc.
  */
-export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onPromoteSuccess, readOnly = false, groupStatus = "", refreshToken = 0 }) => {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
+export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onPromoteSuccess, readOnly = false, groupStatus = "", includeClosed = false }) => {
+  const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const isGroupClosed = String(groupStatus || "").toLowerCase().includes("closed");
+
+  const backlogQuery = useQuery({ ...workspaceQueries.backlog(groupId), enabled: Boolean(groupId) && (includeClosed || !isGroupClosed) });
+  const items = useMemo(() => backlogQuery.data ?? [], [backlogQuery.data]);
+  const loading = backlogQuery.isLoading;
+  // Sửa backlog đổi cả cột mốc và % tiến độ dự án.
+  const fetchItems = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.backlog(groupId) }),
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.milestones(groupId) }),
+      queryClient.invalidateQueries({ queryKey: groupKeys.project(groupId) }),
+    ]);
 
   const memberMap = useMemo(() => {
     const map = new Map();
@@ -49,22 +78,12 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
   const failed = (error, title = "Hành động thất bại") =>
     notify.info(title, getErrorMessage(error) || "Vui lòng thử lại.");
 
-  const fetchItems = async () => {
-    if (!groupId || isGroupClosed) return;
-    setLoading(true);
-    try {
-      setItems(toList((await backlogApi.list(groupId)).data));
-    } catch (error) {
-      failed(error, "Không tải được backlog");
-    } finally {
-      setLoading(false);
-    }
-  };
+  useQueryError(backlogQuery.error, (error) => failed(error, "Không tải được backlog"));
 
-  useEffect(() => {
-    fetchItems();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupId, groupStatus, refreshToken]);
+  // Người khác sửa backlog hoặc đưa hạng mục lên bảng: tải lại nền (giữ danh sách hiện có, không nháy).
+  useWorkspaceRealtime(groupId, ["backlog"], () => queryClient.invalidateQueries({ queryKey: workspaceKeys.backlog(groupId) }), {
+    enabled: !isGroupClosed,
+  });
 
   const openCreate = () => {
     if (readOnly) return;
@@ -84,7 +103,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
       storyPoints: item?.storyPoints ?? 0,
       dueDate: item?.dueDate ? dayjs(item.dueDate).format("YYYY-MM-DD") : "",
       ownerUserId: item?.ownerUserId || item?.ownerId || "",
-      status: normalizeKey(item?.status) || "todo",
+      status: toBacklogStatus(item?.status),
     });
     setModalOpen(true);
   };
@@ -113,7 +132,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
       storyPoints,
       dueDate: form.dueDate ? dayjs(form.dueDate).toISOString() : null,
       ownerUserId: form.ownerUserId || null,
-      ...(editingId && { status: form.status || "todo" }),
+      ...(editingId && { status: toBacklogStatus(form.status) }),
     };
     try {
       if (editingId) {
@@ -164,6 +183,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
       });
       notify.success("Đã chuyển vào Sprint", "Hạng mục đã được thêm vào sprint hiện tại.");
       fetchItems();
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.board(groupId) });
       onPromoteSuccess?.();
     } catch (error) {
       failed(error);

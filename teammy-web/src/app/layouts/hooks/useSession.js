@@ -23,7 +23,9 @@ export const useSession = () => {
 };
 
 /** Đường dẫn khi bấm vào một thông báo; null nếu thông báo không dẫn tới đâu. */
-export const getNotificationLink = (notification) =>
-  notification?.type === "application" && notification.groupId
-    ? "/my-group"
-    : null;
+export const getNotificationLink = (notification) => {
+  if (!notification?.groupId) return null;
+  if (notification.type === "application") return "/my-group";
+  if (notification.type === "group_activity") return `/my-group/${notification.groupId}/workspace`;
+  return null;
+};

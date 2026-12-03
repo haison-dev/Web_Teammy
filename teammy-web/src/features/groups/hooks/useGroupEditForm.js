@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { normalizeSkills } from "@/features/groups/utils/groupUtils";
-import { skillApi } from "@/features/catalog/api/skillApi";
+import { catalogQueries } from "@/features/catalog/api/catalogQueries";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 
@@ -13,13 +14,10 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) =>
     name: "",
     description: "",
     maxMembers: 5,
-    majorId: "",
-    topicId: "",
     skills: [],
   });
   const [editErrors, setEditErrors] = useState({});
-  const [availableSkills, setAvailableSkills] = useState([]);
-  const [skillsLoading, setSkillsLoading] = useState(false);
+  const canChangeMaxMembers = group?.status === "recruiting";
 
   const validateEditForm = () => {
     const errors = {};
@@ -31,41 +29,26 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) =>
     return Object.keys(errors).length === 0;
   };
 
+  // Điền form lúc mở (không điền lại khi dữ liệu nhóm tải lại nền, tránh mất nội dung đang gõ).
   useEffect(() => {
-    if (!group) return;
+    if (!editOpen || !group) return;
     setEditForm({
       name: group.title || "",
       description: group.description || "",
       maxMembers: group.maxMembers || (groupMembers?.length ?? 0) || 5,
-      majorId: group.majorId || "",
-      topicId: group.topicId || "",
       skills: normalizeSkills(group.skills),
     });
-  }, [group, groupMembers?.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editOpen, Boolean(group)]);
 
-  useEffect(() => {
-    const fetchSkills = async () => {
-      try {
-        setSkillsLoading(true);
-        const majorName = userInfo?.majorName || group?.field;
-
-        const params = { pageSize: 100 };
-        if (majorName) {
-          params.major = majorName;
-        }
-
-        const response = await skillApi.list(params);
-        const skillsList = Array.isArray(response?.data) ? response.data : [];
-        setAvailableSkills(skillsList);
-      } catch {
-        setAvailableSkills([]);
-      } finally {
-        setSkillsLoading(false);
-      }
-    };
-
-    if (editOpen && group) fetchSkills();
-  }, [editOpen, group, groupMembers?.length, userInfo?.majorName]);
+  // Kỹ năng theo chuyên ngành, tải khi mở form (lưu đệm danh mục).
+  const majorName = userInfo?.majorName || group?.field;
+  const skillsQuery = useQuery({
+    ...catalogQueries.skills(majorName ? { pageSize: 100, major: majorName } : { pageSize: 100 }),
+    enabled: editOpen && Boolean(group),
+  });
+  const availableSkills = skillsQuery.data ?? [];
+  const skillsLoading = skillsQuery.isLoading && editOpen;
 
   const handleEditChange = (field, value) => {
     setEditForm((prev) => ({ ...prev, [field]: value }));
@@ -81,11 +64,10 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) =>
       const payload = {
         name: editForm.name.trim(),
         description: editForm.description.trim(),
-        maxMembers: Number(editForm.maxMembers),
+        ...(canChangeMaxMembers ? { maxMembers: Number(editForm.maxMembers) } : {}),
       };
 
-      if (editForm.majorId.trim()) payload.majorId = editForm.majorId.trim();
-      if (editForm.topicId.trim()) payload.topicId = editForm.topicId.trim();
+
 
       if (editForm.skills && editForm.skills.length > 0) {
         payload.skills = editForm.skills;
@@ -101,9 +83,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) =>
               ...prev,
               title: payload.name,
               description: payload.description,
-              maxMembers: payload.maxMembers,
-              majorId: payload.majorId ?? prev.majorId,
-              topicId: payload.topicId ?? prev.topicId,
+              maxMembers: payload.maxMembers ?? prev.maxMembers,
               skills: payload.skills ?? prev.skills,
             }
           : prev
@@ -128,6 +108,7 @@ export const useGroupEditForm = ({ group, groupMembers, userInfo, setGroup }) =>
     editForm,
     editErrors,
     editSubmitting,
+    canChangeMaxMembers,
     availableSkills,
     skillsLoading,
     handleEditChange,

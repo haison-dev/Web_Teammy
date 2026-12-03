@@ -1,16 +1,34 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWorkspaceRealtime } from "@/features/workspace/hooks/useWorkspaceRealtime";
 import dayjs from "dayjs";
 import { milestoneApi } from "@/features/workspace/api/milestoneApi";
-import { backlogApi } from "@/features/workspace/api/backlogApi";
+import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
+import { groupKeys } from "@/features/groups/api/groupQueries";
 import useMilestoneOverdueActions from "@/features/workspace/hooks/useMilestoneOverdueActions";
-import { toList } from "@/shared/utils/collection";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
-export const MILESTONE_STATUSES = ["planned", "in_progress", "done"];
+// Phải khớp danh sách backend chấp nhận (ProjectTrackingRepository.MilestoneStatuses).
+export const MILESTONE_STATUSES = ["planned", "in_progress", "completed"];
 const EMPTY_FORM = { name: "", description: "", targetDate: "", status: "planned", completedAt: "" };
 
 export const getMilestoneId = (item) => item?.milestoneId || item?.id || null;
+
+/**
+ * Trạng thái để hiển thị: mọi hạng mục đã xong thì là "completed", đã có hạng mục xong thì ít nhất "in_progress",
+ * còn lại theo trạng thái lưu (dữ liệu cũ "done" coi như "completed").
+ */
+export const getMilestoneDisplayStatus = (item) => {
+  const raw = String(item?.status || "planned").toLowerCase();
+  const stored = raw === "done" ? "completed" : raw;
+  const done = Number(item?.completedItems || 0);
+  const total = Number(item?.totalItems || 0);
+  if (total > 0 && done >= total) return "completed";
+  if (stored === "planned" && done > 0) return "in_progress";
+  return stored;
+};
 
 export const getMilestoneProgress = (item) => ({
   percent: Number(item?.completionPercent || 0),
@@ -39,17 +57,15 @@ export const isMilestoneItemDone = (item) => ["done", "completed"].includes(Stri
 /**
  * Milestone của nhóm: danh sách, thêm/sửa (tên bắt buộc, hạn không ở quá khứ), xóa (gõ "delete"),
  * gán/bỏ mục backlog, xem và xử lý milestone quá hạn (gia hạn hoặc chuyển mục chưa xong).
- * Ngày trong form dạng "YYYY-MM-DD".
+ * Ngày trong form dạng "YYYY-MM-DD". Cột mốc và backlog lưu đệm theo nhóm (dùng chung với tab Backlog, Tổng quan).
  */
-export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", refreshToken = 0 }) => {
-  const [list, setList] = useState([]);
-  const [loading, setLoading] = useState(false);
+export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", includeClosed = false }) => {
+  const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedMilestone, setSelectedMilestone] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [assignMilestoneId, setAssignMilestoneId] = useState(null);
   const [assignBacklogIds, setAssignBacklogIds] = useState([]);
-  const [backlogOptions, setBacklogOptions] = useState([]);
   const [expandedMilestoneId, setExpandedMilestoneId] = useState(null);
   const [overdueDetailsOpenId, setOverdueDetailsOpenId] = useState(null);
   const [resolveMilestone, setResolveMilestone] = useState(null);
@@ -58,37 +74,35 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
 
   const failed = (error) => notify.info("Hành động thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
 
-  const fetchMilestones = async () => {
-    if (!groupId || isGroupClosed) return;
-    setLoading(true);
-    try {
-      setList(toList((await milestoneApi.list(groupId)).data));
-    } catch {
-      notify.info("Lỗi", "Không thể tải cột mốc");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const enabled = Boolean(groupId) && (includeClosed || !isGroupClosed);
+  const milestonesQuery = useQuery({ ...workspaceQueries.milestones(groupId), enabled });
+  useQueryError(milestonesQuery.error, () => notify.info("Lỗi", "Không thể tải cột mốc"));
+  const list = useMemo(() => milestonesQuery.data ?? [], [milestonesQuery.data]);
+  const loading = milestonesQuery.isLoading;
 
-  // Mục backlog có thể gán: bỏ các mục ở trạng thái "ready".
-  const fetchBacklogOptions = async () => {
-    if (!groupId || isGroupClosed) return;
-    try {
-      setBacklogOptions(
-        toList((await backlogApi.list(groupId)).data)
-          .filter((item) => (item.status || "").toLowerCase() !== "ready")
-          .map((item) => ({ value: item.backlogItemId || item.id || item._id, label: item.title || "Backlog item" })),
-      );
-    } catch {
-      // Không tải được gợi ý thì để trống.
-    }
-  };
+  // Mục backlog có thể gán: bỏ các mục ở trạng thái "ready". Lỗi thì để trống.
+  const backlogQuery = useQuery({ ...workspaceQueries.backlog(groupId), enabled });
+  const backlogOptions = useMemo(
+    () =>
+      (backlogQuery.data ?? [])
+        .filter((item) => (item.status || "").toLowerCase() !== "ready")
+        .map((item) => ({ value: item.backlogItemId || item.id || item._id, label: item.title || "Backlog item" })),
+    [backlogQuery.data],
+  );
 
-  useEffect(() => {
+  // Cột mốc đổi thì backlog (gán mốc) và % tiến độ cũng đổi.
+  const fetchMilestones = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.milestones(groupId) }),
+      queryClient.invalidateQueries({ queryKey: groupKeys.project(groupId) }),
+    ]);
+  const fetchBacklogOptions = () => queryClient.invalidateQueries({ queryKey: workspaceKeys.backlog(groupId) });
+
+  // Người khác sửa cột mốc hoặc backlog: tải lại nền.
+  useWorkspaceRealtime(groupId, ["milestone", "backlog"], () => {
     fetchMilestones();
     fetchBacklogOptions();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupId, groupStatus, refreshToken]);
+  }, { enabled: !isGroupClosed });
 
   // Milestone đang xem phần quá hạn: ưu tiên hộp thoại xử lý, sau đó tới phần chi tiết đang mở.
   const overdueMilestone = useMemo(() => {
@@ -119,7 +133,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", ref
       name: item?.name || "",
       description: item?.description || "",
       targetDate: item?.targetDate ? dayjs(item.targetDate).format("YYYY-MM-DD") : "",
-      status: item?.status || "planned",
+      status: String(item?.status || "planned").toLowerCase() === "done" ? "completed" : item?.status || "planned",
       completedAt: item?.completedAt ? dayjs(item.completedAt).format("YYYY-MM-DD") : "",
     });
     setModalOpen(true);

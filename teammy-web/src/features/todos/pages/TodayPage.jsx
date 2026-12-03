@@ -41,7 +41,7 @@ function AllDone() {
         <PartyPopper size={26} />
       </span>
       <p className="mt-4 font-display text-xl font-bold text-ink">Không còn việc nào đang chờ</p>
-      <p className="mt-1 max-w-sm text-sm leading-6 text-ink-soft">Bạn đã xử lý hết. Ghé diễn đàn hoặc bảng công việcủa nhóm để xem có gì mới.</p>
+      <p className="mt-1 max-w-sm text-sm leading-6 text-ink-soft">Bạn đã xử lý hết. Ghé diễn đàn hoặc bảng công việc của nhóm để xem có gì mới.</p>
     </div>
   );
 }

@@ -1,12 +1,16 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { groupApi } from "@/features/groups/api/groupApi";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
+import { postKeys, postQueries } from "@/features/posts/api/postQueries";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { useRealtimeEvent } from "@/shared/realtime/useRealtime";
-import { toList } from "@/shared/utils/collection";
+import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 
@@ -83,8 +87,7 @@ export const useForum = () => {
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
-  const [membership, setMembership] = useState({ hasGroup: false, groupId: null, status: null });
-  const [myGroupDetails, setMyGroupDetails] = useState(null);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("groups");
   const [modal, setModal] = useState(null); // "createRecruitment" | "createProfile" | "editRecruitment" | "editProfile"
   const [editingPost, setEditingPost] = useState(null);
@@ -92,15 +95,33 @@ export const useForum = () => {
   const [majorFilter, setMajorFilter] = useState("");
   const { majors } = useMajors({ enabled: true });
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [postsData, setPostsData] = useState([]);
-  const [allPostsData, setAllPostsData] = useState([]);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailPostId, setDetailPostId] = useState(null);
-  const [isLoadingPosts, setIsLoadingPosts] = useState(true);
   const [applyLoadingId, setApplyLoadingId] = useState(null);
   const [applyPost, setApplyPost] = useState(null);
-  const [useServerSearch, setUseServerSearch] = useState(false);
-  const membershipFetchedRef = useRef(false);
+
+  // Nhóm của mình (để biết vai trò và nhóm còn chỗ không), dùng chung bộ đệm với các trang nhóm.
+  const membershipData = useQuery(groupQueries.membership()).data;
+  const membership = {
+    hasGroup: !!membershipData?.hasGroup,
+    groupId: membershipData?.groupId || null,
+    status: membershipData?.status || null,
+  };
+  const myGroupDetails = useQuery(groupQueries.detail(membership.groupId)).data ?? null;
+
+  // Không có từ khóa: tải toàn bộ rồi lọc phía client. Có từ khóa: tìm theo kỹ năng trên server.
+  const searchText = debouncedQuery.trim();
+  const allPostsQuery = useQuery(postQueries.list());
+  useQueryError(allPostsQuery.error, () => notify.error("Lỗi", "Không tải được danh sách bài đăng", { duration: 3000 }));
+  const allPostsData = useMemo(() => allPostsQuery.data ?? [], [allPostsQuery.data]);
+  const searchParams = useMemo(() => ({ skills: normalizeSkills(searchText), majorId: majorFilter || undefined }), [searchText, majorFilter]);
+  const searchQuery = useQuery({ ...postQueries.search(activeTab, searchParams), enabled: Boolean(searchText) });
+  const useServerSearch = Boolean(searchText) && searchQuery.isSuccess;
+  const postsData = useMemo(
+    () => (searchText ? (searchQuery.data ?? []) : allPostsData.filter((x) => x?.type === TYPE_BY_TAB[activeTab])),
+    [searchText, searchQuery.data, allPostsData, activeTab],
+  );
+  const isLoadingPosts = searchText ? searchQuery.isFetching : allPostsQuery.isLoading;
 
   const userRole = membership.status === "leader" ? "leader" : "individual";
 
@@ -109,11 +130,14 @@ export const useForum = () => {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const updatePostEverywhere = useCallback((postId, update) => {
-    const apply = (posts) => (posts || []).map((post) => (post?.id === postId ? update(post) : post));
-    setAllPostsData(apply);
-    setPostsData(apply);
-  }, []);
+  // Sửa một bài trong mọi bộ đệm danh sách / kết quả tìm kiếm.
+  const updatePostEverywhere = useCallback(
+    (postId, update) =>
+      queryClient.setQueriesData({ queryKey: postKeys.all() }, (posts) =>
+        Array.isArray(posts) ? posts.map((post) => (post?.id === postId ? update(post) : post)) : posts,
+      ),
+    [queryClient],
+  );
 
   useRealtimeEvent(
     "InvitationCreated",
@@ -136,98 +160,38 @@ export const useForum = () => {
     ),
   );
 
+  // Diễn đàn realtime: người khác đăng, sửa hoặc xóa bài thì danh sách tự tải lại nền (dồn nhiều sự kiện thành một lần tải).
+  // Kết quả tìm kiếm nằm ở bộ đệm riêng nên không bị đè.
+  const myUserId = useAuthStore((state) => state.userInfo?.userId);
   useEffect(() => {
-    if (membershipFetchedRef.current) return;
-    membershipFetchedRef.current = true;
-    (async () => {
-      try {
-        const res = await groupApi.getMembership();
-        const m = { hasGroup: !!res?.data?.hasGroup, groupId: res?.data?.groupId || null, status: res?.data?.status || null };
-        setMembership(m);
-        if (m.groupId) {
-          try {
-            setMyGroupDetails((await groupApi.getById(m.groupId))?.data || null);
-          } catch {
-            setMyGroupDetails(null);
-          }
-        }
-      } catch {
-        // Không lấy được thông tin nhóm thì coi như chưa có nhóm.
-      }
-    })();
-  }, []);
-
-  const loadAllPosts = useCallback(
-    async ({ showError = false, shouldUpdate = () => true, setLoading = true } = {}) => {
-      try {
-        if (setLoading && shouldUpdate()) setIsLoadingPosts(true);
-        const [groupRes, individualRes] = await Promise.all([recruitmentPostApi.list(), profilePostApi.list()]);
-        if (!shouldUpdate()) return;
-        setAllPostsData([
-          ...toList(groupRes?.data).filter((x) => x?.type === "group_hiring"),
-          ...toList(individualRes?.data).filter((x) => x?.type === "individual"),
-        ]);
-      } catch {
-        if (showError && shouldUpdate()) {
-          notify.error("Lỗi", "Không tải được danh sách bài đăng", { duration: 3000 });
-        }
-      } finally {
-        if (setLoading && shouldUpdate()) setIsLoadingPosts(false);
-      }
-    },
-    [],
-  );
-
-  // Không có từ khóa: tải toàn bộ và lọc phía client.
-  useEffect(() => {
-    if (debouncedQuery.trim()) return undefined;
-    setUseServerSearch(false);
-    let mounted = true;
-    loadAllPosts({ shouldUpdate: () => mounted });
-    return () => {
-      mounted = false;
+    let timer = null;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => queryClient.invalidateQueries({ queryKey: postKeys.all() }), 600);
     };
-  }, [debouncedQuery, loadAllPosts]);
-
-  // Có từ khóa: tìm theo kỹ năng trên server.
-  useEffect(() => {
-    const q = debouncedQuery.trim();
-    if (!q) return undefined;
-    let mounted = true;
-    (async () => {
-      try {
-        if (mounted) setIsLoadingPosts(true);
-        const params = { skills: normalizeSkills(q), majorId: majorFilter || undefined };
-        const res = activeTab === "groups" ? await recruitmentPostApi.list(params) : await profilePostApi.list(params);
-        if (!mounted) return;
-        setPostsData(toList(res?.data).filter((x) => x?.type === TYPE_BY_TAB[activeTab]));
-        setUseServerSearch(true);
-        setPage(1);
-      } catch {
-        if (mounted) {
-          setUseServerSearch(false);
-          setPostsData([]);
-        }
-      } finally {
-        if (mounted) setIsLoadingPosts(false);
-      }
-    })();
+    realtimeClient.joinForum();
+    const offChanged = realtimeClient.on("ForumChanged", (change) => {
+      if (change?.actorId && change.actorId === myUserId) return;
+      refresh();
+    });
+    const offReconnected = realtimeClient.on("Reconnected", refresh);
     return () => {
-      mounted = false;
+      clearTimeout(timer);
+      offChanged();
+      offReconnected();
+      realtimeClient.leaveForum();
     };
-  }, [debouncedQuery, activeTab, majorFilter]);
-
-  // Đổi tab khi không tìm trên server: lọc lại từ danh sách đã tải.
-  useEffect(() => {
-    if (useServerSearch) return;
-    setPostsData(allPostsData.filter((x) => x?.type === TYPE_BY_TAB[activeTab]));
-  }, [activeTab, allPostsData, useServerSearch]);
+  }, [queryClient, myUserId]);
 
   useEffect(() => {
     setPage(1);
   }, [debouncedQuery, activeTab, majorFilter]);
 
-  const reload = useCallback(() => loadAllPosts({ showError: true, setLoading: false }), [loadAllPosts]);
+  // Sau khi thêm/sửa/xóa bài: làm mới danh sách và nhóm của mình (đăng bài tuyển đổi trạng thái nhóm).
+  const reload = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: postKeys.all() });
+    if (membership.groupId) queryClient.invalidateQueries({ queryKey: groupKeys.detail(membership.groupId) });
+  }, [queryClient, membership.groupId]);
 
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();

@@ -5,6 +5,7 @@
   ClipboardList,
   Compass,
   FileBarChart,
+  GraduationCap,
   History,
   Home,
   Library,
@@ -23,6 +24,7 @@ const MENUS = {
     { key: "today", label: "Việc cần làm", path: "/today", Icon: Home },
     { key: "group", label: "Nhóm", path: "/my-group", Icon: Users, match: ["/my-group", "/workspace"] },
     { key: "topics", label: "Đề tài", path: "/discover", Icon: BookOpen },
+    { key: "mentors", label: "Mentor", path: "/mentors", Icon: GraduationCap },
     { key: "forum", label: "Diễn đàn", path: "/forum", Icon: Newspaper },
     { key: "messages", label: "Tin nhắn", path: "/messages", Icon: MessageSquare },
   ],
@@ -37,6 +39,7 @@ const MENUS = {
   moderator: [
     { key: "dashboard", label: "Tổng quan", path: "/moderator/dashboard", Icon: Home },
     { key: "groups", label: "Nhóm", path: "/moderator/group", Icon: Users },
+    { key: "students", label: "Sinh viên", path: "/moderator/semester-students", Icon: GraduationCap },
     { key: "topics", label: "Đề tài", path: "/moderator/topic", Icon: BookOpen, match: ["/moderator/topic", "/moderator/import-topics"] },
     { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
   ],

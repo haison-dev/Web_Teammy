@@ -98,7 +98,13 @@ function ConversationList({ page }) {
 }
 
 function ChatPane({ page }) {
-  const chat = useChatWindow({ session: page.selectedSession, currentUser: page.currentUser, onNewMessage: page.handleNewMessage });
+  const chat = useChatWindow({
+    session: page.selectedSession,
+    currentUser: page.currentUser,
+    onNewMessage: page.handleNewMessage,
+    initialDraft: page.initialDraft,
+    onDraftUsed: page.consumeDraft,
+  });
   const endRef = useRef(null);
   const myId = page.currentUser?.userId;
   const typing = Object.values(chat.typingUsers);

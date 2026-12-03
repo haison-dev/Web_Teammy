@@ -1,4 +1,7 @@
 ﻿import { useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { todoKeys } from "@/features/todos/api/todoQueries";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -8,6 +11,7 @@ import { getErrorMessage } from "@/shared/api/apiError";
  * và nhóm phải có đề tài cùng mentor.
  */
 export const useGroupActivation = ({ group, id, setGroup }) => {
+  const queryClient = useQueryClient();
   const canActivateGroup = useMemo(() => {
     if (!group) return false;
     const status = String(group.status || "").toLowerCase();
@@ -40,6 +44,9 @@ export const useGroupActivation = ({ group, id, setGroup }) => {
       await groupApi.activate(id || group.id);
       notify.success("Kích hoạt nhóm thành công");
       setGroup((prev) => (prev ? { ...prev, status: "active", statusText: "active" } : prev));
+      // Trạng thái nhóm hiện ở "Nhóm của tôi" và việc cần làm.
+      queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: todoKeys.all() });
     } catch (error) {
       // Backend trả 409 kèm lý do khi nhóm chưa đủ điều kiện kích hoạt.
       notify.info(
@@ -48,7 +55,7 @@ export const useGroupActivation = ({ group, id, setGroup }) => {
         { duration: 6000 },
       );
     }
-  }, [group, canActivateGroup, id, setGroup]);
+  }, [group, canActivateGroup, id, setGroup, queryClient]);
 
   return { canActivateGroup, handleActivateGroup };
 };

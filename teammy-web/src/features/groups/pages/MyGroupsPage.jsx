@@ -50,7 +50,7 @@ function NoGroup({ onCreate }) {
           <span className="icon-tile h-12 w-12 bg-white/20">
             <Plus size={24} />
           </span>
-          <span className="mt-6 font-display text-2xl font-bold">Tạo nhómới</span>
+          <span className="mt-6 font-display text-2xl font-bold">Tạo nhóm mới</span>
           <span className="mt-2 text-[15px] leading-7 text-white/85">Bạn làm trưởng nhóm, tự mời thành viên và chọn đề tài cho nhóm.</span>
           <span className="mt-6 flex items-center gap-1.5 text-sm font-bold">
             Bắt đầu <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />

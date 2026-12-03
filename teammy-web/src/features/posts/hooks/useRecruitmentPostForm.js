@@ -1,9 +1,11 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { groupApi } from "@/features/groups/api/groupApi";
-import { skillApi } from "@/features/catalog/api/skillApi";
-import { userApi } from "@/features/users/api/userApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
+import { catalogQueries } from "@/features/catalog/api/catalogQueries";
+import { userQueries } from "@/features/users/api/userQueries";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
+import { postKeys } from "@/features/posts/api/postQueries";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 import { useFormState } from "@/shared/hooks/useFormState";
@@ -29,8 +31,7 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
   const [groupName, setGroupName] = useState("");
   const [majorName, setMajorName] = useState(majorNameProp || "");
   const [majorId, setMajorId] = useState("");
-  const [availableSkills, setAvailableSkills] = useState([]);
-  const [availablePositions, setAvailablePositions] = useState([]);
+  const queryClient = useQueryClient();
   const [skillFilter, setSkillFilter] = useState("all");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -56,25 +57,19 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
     },
   });
 
-  // Tạo mới: lấy tên nhóm và chuyên ngành của nhóm.
+  // Tạo mới: lấy tên nhóm và chuyên ngành của nhóm (bộ đệm chi tiết nhóm).
+  const creating = open && !isEdit && Boolean(defaultGroupId);
+  const groupData = useQuery({ ...groupQueries.detail(defaultGroupId), enabled: creating }).data;
   useEffect(() => {
-    if (!open || isEdit || !defaultGroupId) return undefined;
-    let mounted = true;
-    form.setFieldsValue({ groupId: defaultGroupId });
-    groupApi
-      .getById(defaultGroupId)
-      .then((res) => {
-        if (!mounted) return;
-        setGroupName(res?.data?.title || res?.data?.name || "");
-        setMajorName(res?.data?.major?.majorName || res?.data?.majorName || "");
-        setMajorId(res?.data?.major?.majorId || res?.data?.majorId || "");
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
+    if (creating) form.setFieldsValue({ groupId: defaultGroupId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isEdit, defaultGroupId]);
+  }, [creating, defaultGroupId]);
+  useEffect(() => {
+    if (!creating || !groupData) return;
+    setGroupName(groupData.title || groupData.name || "");
+    setMajorName(groupData.major?.majorName || groupData.majorName || "");
+    setMajorId(groupData.major?.majorId || groupData.majorId || "");
+  }, [creating, groupData]);
 
   // Sửa: điền dữ liệu bài đăng.
   useEffect(() => {
@@ -93,27 +88,11 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, post]);
 
-  useEffect(() => {
-    if (!open || !majorName) {
-      setAvailableSkills([]);
-      return;
-    }
-    skillApi
-      .list({ major: majorName })
-      .then((res) => res?.data && setAvailableSkills(res.data))
-      .catch(() => setAvailableSkills([]));
-  }, [majorName, open]);
-
-  useEffect(() => {
-    if (!open || !majorId) {
-      setAvailablePositions([]);
-      return;
-    }
-    userApi
-      .listPositions(majorId)
-      .then((res) => res?.data && setAvailablePositions(res.data))
-      .catch(() => setAvailablePositions([]));
-  }, [majorId, open]);
+  // Kỹ năng và vị trí theo chuyên ngành của nhóm (lưu đệm danh mục).
+  const skillsQuery = useQuery({ ...catalogQueries.skills({ major: majorName }), enabled: open && Boolean(majorName) });
+  const availableSkills = useMemo(() => (open && majorName ? (skillsQuery.data ?? []) : []), [open, majorName, skillsQuery.data]);
+  const positionsQuery = useQuery({ ...userQueries.positions(majorId), enabled: open && Boolean(majorId) });
+  const availablePositions = useMemo(() => (open && majorId ? (positionsQuery.data ?? []) : []), [open, majorId, positionsQuery.data]);
 
   const selectedSkills = form.values.required_skills || [];
   const addSkill = (token) => {
@@ -146,6 +125,9 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
         notify.success("Đã tạo bài đăng tuyển thành viên");
       }
       form.resetFields({ ...EMPTY, groupId: defaultGroupId || "" });
+      // Diễn đàn và trạng thái tuyển của nhóm đổi.
+      queryClient.invalidateQueries({ queryKey: postKeys.all() });
+      if (values.groupId || post?.groupId) queryClient.invalidateQueries({ queryKey: groupKeys.detail(values.groupId || post.groupId) });
       onClose?.();
       onSaved?.();
     } catch (error) {

@@ -1,9 +1,12 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { authApi } from "@/features/auth/api/authApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { authQueries } from "@/features/auth/api/authQueries";
+import { postKeys } from "@/features/posts/api/postQueries";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { useFormState, isValidationError } from "@/shared/hooks/useFormState";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import logger from "@/shared/utils/logger";
 
 /**
@@ -13,7 +16,14 @@ import logger from "@/shared/utils/logger";
 export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, onSaved }) => {
   const isEdit = Boolean(post);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [profile, setProfile] = useState({ name: currentUserName, skills: [] });
+  const queryClient = useQueryClient();
+  // Tên và kỹ năng của mình (bộ đệm /auth/me), chỉ cần khi tạo mới.
+  const meQuery = useQuery({ ...authQueries.me(), enabled: open && !isEdit });
+  useQueryError(meQuery.error, (error) => logger.error("Failed to fetch user info:", error));
+  const profile = useMemo(
+    () => ({ name: meQuery.data?.displayName || currentUserName, skills: meQuery.data?.skills || [] }),
+    [meQuery.data, currentUserName],
+  );
   const form = useFormState({
     initialValues: { title: "", description: "" },
     rules: {
@@ -28,15 +38,8 @@ export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, 
       form.resetFields({ title: post.title || "", description: post.description || "" });
       return;
     }
-    authApi
-      .getMe()
-      .then((res) => setProfile({ name: res.data.displayName || currentUserName, skills: res.data.skills || [] }))
-      .catch((error) => {
-        logger.error("Failed to fetch user info:", error);
-        setProfile({ name: currentUserName, skills: [] });
-      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, post, currentUserName]);
+  }, [open, post]);
 
   const submit = async () => {
     setIsSubmitting(true);
@@ -51,6 +54,7 @@ export const useProfilePostForm = ({ open, post, currentUserName = "", onClose, 
         notify.success("Đã tạo bài đăng hồ sơ");
       }
       form.resetFields({ title: "", description: "" });
+      queryClient.invalidateQueries({ queryKey: postKeys.all() });
       onClose?.();
       onSaved?.();
     } catch (error) {

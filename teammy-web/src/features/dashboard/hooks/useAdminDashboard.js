@@ -1,7 +1,8 @@
-﻿import { useEffect, useState } from "react";
-import { dashboardApi } from "@/features/dashboard/api/dashboardApi";
-import { userApi } from "@/features/users/api/userApi";
+﻿import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { dashboardQueries } from "@/features/dashboard/api/dashboardQueries";
 import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
+import { useQueryError } from "@/shared/hooks/useQueryError";
 import { notify } from "@/shared/feedback/feedbackStore";
 
 /** Các ô thống kê: { key (khóa dịch), fallback, field trong dữ liệu dashboard }. */
@@ -20,59 +21,38 @@ export const ADMIN_STAT_CARDS = [
 /**
  * Dashboard admin theo học kỳ: các chỉ số tổng và số liệu theo chuyên ngành (dùng cho biểu đồ).
  * cards: [{ key, title, value }]; majorsData: [{ name, studentCount, studentsWithoutGroup, groupCount }].
+ * Dữ liệu lưu đệm theo học kỳ: đổi qua lại giữa các học kỳ không tải lại.
  */
 export const useAdminDashboard = () => {
-  const [loading, setLoading] = useState(true);
-  const [dashboardData, setDashboardData] = useState(null);
-  const [majorsData, setMajorsData] = useState([]);
   const { semesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
     onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
 
-  useEffect(() => {
-    if (!selectedSemesterId) return;
-    (async () => {
-      setLoading(true);
-      try {
-        const response = await dashboardApi.getAdminStats({ semesterId: selectedSemesterId });
-        if (response?.data) setDashboardData(response.data);
-      } catch {
-        notify.error("Lỗi", "Failed to load dashboard statistics");
-      } finally {
-        setLoading(false);
-      }
-    })();
-    userApi
-      .getMajorStats({ semesterId: selectedSemesterId })
-      .then((response) => {
-        const stats = Array.isArray(response?.data) ? response.data : [];
-        setMajorsData(
-          stats
-            .map((major) => ({
-              name: major.majorName || "Unknown",
-              studentCount: major.studentCount ?? 0,
-              studentsWithoutGroup: major.studentsWithoutGroup ?? 0,
-              groupCount: major.groupCount ?? 0,
-            }))
-            .filter((x) => x.studentCount > 0 || x.studentsWithoutGroup > 0 || x.groupCount > 0)
-            .sort((a, b) => b.studentCount - a.studentCount),
-        );
-      })
-      .catch(() => setMajorsData([]));
-    // Tải lại khi đổi học kỳ.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSemesterId]);
+  const statsQuery = useQuery(dashboardQueries.admin(selectedSemesterId));
+  useQueryError(statsQuery.error, () => notify.error("Lỗi", "Failed to load dashboard statistics"));
+  const majorStatsQuery = useQuery(dashboardQueries.majorStats(selectedSemesterId));
+
+  const majorsData = useMemo(
+    () =>
+      (majorStatsQuery.data ?? [])
+        .map((major) => ({
+          name: major.majorName || "Unknown",
+          studentCount: major.studentCount ?? 0,
+          studentsWithoutGroup: major.studentsWithoutGroup ?? 0,
+          groupCount: major.groupCount ?? 0,
+        }))
+        .filter((x) => x.studentCount > 0 || x.studentsWithoutGroup > 0 || x.groupCount > 0)
+        .sort((a, b) => b.studentCount - a.studentCount),
+    [majorStatsQuery.data],
+  );
 
   return {
-    loading,
+    // Chưa có học kỳ hoặc đang tải lần đầu.
+    loading: !selectedSemesterId || statsQuery.isLoading,
     semesters,
     selectedSemesterId,
     setSelectedSemesterId,
-    cards: ADMIN_STAT_CARDS.map((card) => ({
-      key: card.key,
-      title: card.title,
-      value: dashboardData?.[card.field] || 0,
-    })),
+    cards: ADMIN_STAT_CARDS.map((card) => ({ key: card.key, title: card.title, value: statsQuery.data?.[card.field] || 0 })),
     majorsData,
   };
 };

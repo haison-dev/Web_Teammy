@@ -2,6 +2,7 @@
   COMMON: {
     HOME: "/",
     LOGIN: "/login",
+    FIRST_PASSWORD_CHANGE: "/doi-mat-khau-lan-dau",
     DISCOVER: "/discover",
     FORUM: "/forum",
     MY_GROUPS: "/my-group",

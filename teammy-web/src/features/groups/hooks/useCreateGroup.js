@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { groupApi } from "@/features/groups/api/groupApi";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
+import { groupKeys } from "@/features/groups/api/groupQueries";
+import { semesterQueries } from "@/features/semesters/api/semesterQueries";
+import { todoKeys } from "@/features/todos/api/todoQueries";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
@@ -20,11 +23,27 @@ const DEFAULT_SIZE = { min: 4, max: 6 };
  */
 export const useCreateGroup = ({ onCreated } = {}) => {
   const userInfo = useAuthStore((state) => state.userInfo);
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [size, setSize] = useState(DEFAULT_SIZE);
-  const [selectWindow, setSelectWindow] = useState(null); // { start, end, isOpen }
-  const [policyLoading, setPolicyLoading] = useState(false);
+
+  // Quy định của học kỳ đang hoạt động (tải khi mở form, lưu đệm dùng chung).
+  const activeQuery = useQuery({ ...semesterQueries.active(), enabled: open });
+  const policy = activeQuery.data?.policy || null;
+  const policyLoading = open && activeQuery.isLoading;
+  const size = useMemo(() => {
+    if (!policy) return DEFAULT_SIZE;
+    const min = policy.desiredGroupSizeMin || DEFAULT_SIZE.min;
+    return { min, max: Math.max(min, policy.desiredGroupSizeMax || DEFAULT_SIZE.max) };
+  }, [policy]);
+  /** { start, end, isOpen } hoặc null nếu chưa có quy định. */
+  const selectWindow = useMemo(() => {
+    if (!policy) return null;
+    const start = dayjs(policy.teamSelfSelectStart);
+    const end = dayjs(policy.teamSelfSelectEnd);
+    const today = dayjs().startOf("day");
+    return { start, end, isOpen: !today.isBefore(start, "day") && !today.isAfter(end, "day") };
+  }, [policy]);
 
   const form = useFormState({
     initialValues: { name: "", description: "", maxMembers: 5 },
@@ -43,38 +62,13 @@ export const useCreateGroup = ({ onCreated } = {}) => {
     },
   });
 
-  // Mở form thì tải quy định của học kỳ đang hoạt động.
+  // Có quy định thì đưa số thành viên về trong khoảng cho phép.
   useEffect(() => {
-    if (!open) return undefined;
-    let mounted = true;
-    setPolicyLoading(true);
-    semesterApi
-      .getActive()
-      .then((res) => {
-        if (!mounted) return;
-        const policy = res?.data?.policy;
-        if (!policy) {
-          setSelectWindow(null);
-          return;
-        }
-        const min = policy.desiredGroupSizeMin || DEFAULT_SIZE.min;
-        const max = Math.max(min, policy.desiredGroupSizeMax || DEFAULT_SIZE.max);
-        setSize({ min, max });
-        const current = Number(form.getFieldValue("maxMembers"));
-        if (current < min || current > max) form.setFieldValue("maxMembers", Math.min(max, Math.max(min, 5)));
-        const start = dayjs(policy.teamSelfSelectStart);
-        const end = dayjs(policy.teamSelfSelectEnd);
-        const today = dayjs().startOf("day");
-        setSelectWindow({ start, end, isOpen: !today.isBefore(start, "day") && !today.isAfter(end, "day") });
-      })
-      .catch(() => mounted && setSelectWindow(null))
-      .finally(() => mounted && setPolicyLoading(false));
-    return () => {
-      mounted = false;
-    };
-    // Chỉ tải lại khi mở form.
+    if (!open || !policy) return;
+    const current = Number(form.getFieldValue("maxMembers"));
+    if (current < size.min || current > size.max) form.setFieldValue("maxMembers", Math.min(size.max, Math.max(size.min, 5)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, policy, size]);
 
   const close = () => {
     if (submitting) return;
@@ -99,6 +93,8 @@ export const useCreateGroup = ({ onCreated } = {}) => {
         maxMembers: Number(values.maxMembers),
       });
       notify.success("Đã tạo nhóm", `Bạn là trưởng nhóm "${values.name.trim()}".`);
+      queryClient.invalidateQueries({ queryKey: groupKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: todoKeys.all() });
       setOpen(false);
       form.resetFields({ name: "", description: "", maxMembers: 5 });
       onCreated?.(res?.data?.groupId || res?.data?.id || res?.data);
