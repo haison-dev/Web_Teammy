@@ -5,14 +5,15 @@ import { REASON_MAX } from "@/features/groups/hooks/useGroupIntervention";
 // Hộp thoại can thiệp nhóm: chọn nhóm đích (xếp, chuyển) và nhập lý do. Logic: useGroupIntervention.
 export default function GroupInterventionModal({ intervention }) {
   const { request, form, targetGroups } = intervention;
-  const needsGroup = request?.type !== "remove";
+  const needsGroup = ["place", "transfer", "merge"].includes(request?.type);
+  const targetLabel = request?.type === "merge" ? "Nhóm giữ lại" : "Nhóm đích";
 
   return (
     <Modal
       open={Boolean(request)}
       onClose={intervention.close}
       title={intervention.title}
-      description={request ? `Sinh viên: ${request.user.displayName}. Thao tác được ghi nhật ký và báo cho những người liên quan.` : ""}
+      description={request ? `${intervention.subject}. Thao tác được ghi nhật ký và báo cho những người liên quan.` : ""}
       footer={
         <>
           <button type="button" className={BUTTON_SECONDARY} onClick={intervention.close}>Hủy</button>
@@ -23,9 +24,10 @@ export default function GroupInterventionModal({ intervention }) {
       }
     >
       <div className="space-y-4">
+        {intervention.warning && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{intervention.warning}</p>}
         {needsGroup && (
-          <Field label="Nhóm đích" error={form.errors.targetGroupId}
-            hint={!intervention.groupsLoading && !targetGroups.length ? "Không có nhóm cùng kỳ, cùng ngành và còn chỗ." : undefined}>
+          <Field label={targetLabel} error={form.errors.targetGroupId}
+            hint={!intervention.groupsLoading && !targetGroups.length ? "Không có nhóm cùng kỳ, cùng ngành và đủ chỗ." : undefined}>
             <select className="field-input" disabled={intervention.groupsLoading} {...form.bind("targetGroupId")}>
               <option value="">Chọn nhóm</option>
               {targetGroups.map((group) => (

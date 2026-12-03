@@ -14,9 +14,17 @@ export default function GroupMembersPanel({ groupId, group }) {
 
   return (
     <section className="card-raised">
-      <h2 className="border-b border-line p-4 font-display text-lg font-bold text-ink">
-        Thành viên{members.data && ` (${members.data.length}/${group.maxMembers})`}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
+        <h2 className="font-display text-lg font-bold text-ink">
+          Thành viên{members.data && ` (${members.data.length}/${group.maxMembers})`}
+        </h2>
+        {canIntervene && !locked && (
+          <span className="flex gap-2">
+            <button type="button" className="btn-outline" onClick={() => intervention.start("merge", { groupId, groupName: group.name })}>Gộp vào nhóm khác</button>
+            <button type="button" className="btn-outline" onClick={() => intervention.start("dissolve", { groupId, groupName: group.name })}>Giải tán nhóm</button>
+          </span>
+        )}
+      </div>
       {members.isPending && <p role="status" className="p-4 text-sm text-ink-soft">Đang tải thành viên…</p>}
       {members.error && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{getErrorMessage(members.error, "Không tải được thành viên.")}</p>}
       <ul className="divide-y divide-line">
@@ -28,6 +36,7 @@ export default function GroupMembersPanel({ groupId, group }) {
             </span>
             {canIntervene && !locked && member.role !== "leader" && (
               <span className="flex gap-2">
+                <button type="button" className="btn-outline" onClick={() => intervention.start("leader", { groupId, user: member })}>Đặt làm trưởng nhóm</button>
                 <button type="button" className="btn-outline" onClick={() => intervention.start("transfer", { groupId, user: member })}>Chuyển nhóm</button>
                 <button type="button" className="btn-outline" onClick={() => intervention.start("remove", { groupId, user: member })}>Loại khỏi nhóm</button>
               </span>
