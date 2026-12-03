@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Common.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Positions.Dtos;
 using Teammy.Application.Positions.Services;
 
@@ -19,12 +21,12 @@ public sealed class PositionsController(IPositionService service) : BaseApiContr
         => Success(await service.ListByMajorAsync(majorId, ct));
 
     [HttpPost]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<CreatedPositionDto>>> Create([FromBody] CreatePositionRequest req, CancellationToken ct)
         => Success(new CreatedPositionDto(await service.CreateAsync(req.MajorId, req.PositionName, ct)));
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Update([FromRoute] Guid id, [FromBody] UpdatePositionRequest req, CancellationToken ct)
     {
         await service.UpdateAsync(id, req.MajorId, req.PositionName, ct);
@@ -32,7 +34,7 @@ public sealed class PositionsController(IPositionService service) : BaseApiContr
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Delete([FromRoute] Guid id, CancellationToken ct)
     {
         await service.DeleteAsync(id, ct);
@@ -40,12 +42,12 @@ public sealed class PositionsController(IPositionService service) : BaseApiContr
     }
 
     [HttpGet("template")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public IActionResult DownloadTemplate()
         => Excel(service.BuildTemplate(), "PositionsImportTemplate.xlsx");
 
     [HttpPost("import")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ResponseData<ImportResultDto>>> Import(IFormFile file, CancellationToken ct)
     {

@@ -63,6 +63,8 @@ public static class DependencyInjection
 
         // Vai trò
         services.AddScoped<IRoleReadOnlyQueries, RoleReadOnlyQueries>();
+        services.AddScoped<IPermissionRepository, PermissionRepository>();
+        services.AddHostedService<PermissionCatalogSynchronizer>();
 
         // Chuyên ngành
         services.AddScoped<IMajorReadOnlyQueries, MajorReadOnlyQueries>();

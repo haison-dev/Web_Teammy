@@ -1,9 +1,11 @@
 ﻿using System.Net.Mail;
 using Teammy.Application.Auth.Dtos;
 using Teammy.Application.Auth.Services;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Users.Dtos;
+using Teammy.Domain.Authorization;
 
 namespace Teammy.Application.Users.Services;
 
@@ -19,7 +21,8 @@ public sealed class AdminUserService(
     IAccountSessionNotifier sessions,
     IAccountAuditService audit,
     ITemporaryPasswordService temporaryPasswords,
-    IUnitOfWork unitOfWork) : IAdminUserService
+    IUnitOfWork unitOfWork,
+    IPermissionService permissions) : IAdminUserService
 {
     public Task<IReadOnlyList<AdminUserListItemDto>> ListAsync(CancellationToken ct)
         => users.GetAllForAdminAsync(ct);
@@ -29,6 +32,8 @@ public sealed class AdminUserService(
 
     public async Task<(AdminUserDetailDto User, CredentialDownload Password)> CreateAsync(AdminCreateUserRequest request, Guid actorId, CancellationToken ct)
     {
+        if (!await permissions.IsAdminAsync(actorId, ct))
+            throw new ForbiddenException("Chỉ quản trị viên được tạo tài khoản cán bộ.");
         EnsureRequired(request.Email, "Email");
         EnsureRequired(request.DisplayName, "DisplayName");
         EnsureRequired(request.Role, "Role");
@@ -81,8 +86,9 @@ public sealed class AdminUserService(
         return (user, file);
     }
 
-    public async Task UpdateAsync(Guid userId, AdminUpdateUserRequest request, CancellationToken ct)
+    public async Task UpdateAsync(Guid userId, AdminUpdateUserRequest request, Guid actorId, CancellationToken ct)
     {
+        await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
             var email = request.Email.Trim();
@@ -114,6 +120,16 @@ public sealed class AdminUserService(
 
             var current = await GetAsync(userId, ct);
             var roleChanged = !string.Equals(current.Role, request.Role, StringComparison.OrdinalIgnoreCase);
+            if (roleChanged)
+            {
+                await permissions.EnsureAsync(actorId, Permissions.Users.AssignRole, ct);
+                if (actorId == userId)
+                    throw new ForbiddenException("Bạn không thể tự đổi vai trò của chính mình.");
+            }
+
+            if (string.Equals(current.Role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase) && (roleChanged || !request.IsActive))
+                await EnsureNotLastAdminAsync(ct);
+
             if (string.Equals(request.Role, "student", StringComparison.OrdinalIgnoreCase)
                 && (roleChanged || (request.SemesterId.HasValue && request.SemesterId != current.Semester?.SemesterId)))
                 throw new BadRequestException("Điều phối viên thêm sinh viên vào học kỳ bằng danh sách đủ điều kiện.");
@@ -150,10 +166,13 @@ public sealed class AdminUserService(
     }
 
     /// <summary>Vô hiệu hóa tài khoản; vẫn giữ lịch sử của người dùng.</summary>
-    public async Task DeleteAsync(Guid userId, CancellationToken ct)
+    public async Task DeleteAsync(Guid userId, Guid actorId, CancellationToken ct)
     {
+        await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
         await unitOfWork.ExecuteAsync(async () =>
         {
+            if (string.Equals(await roles.GetUserRoleNameAsync(userId, ct), RoleNames.Admin, StringComparison.OrdinalIgnoreCase))
+                await EnsureNotLastAdminAsync(ct);
             await repository.DeleteUserAsync(userId, ct);
             await accounts.RevokeSessionsAsync(userId, ct);
         }, ct);
@@ -170,6 +189,13 @@ public sealed class AdminUserService(
             ?? throw new ConflictException("Hiện không có học kỳ đang hoạt động.");
 
         return await users.GetMajorStatsAsync(targetSemesterId, ct);
+    }
+
+    // Luôn phải còn ít nhất một quản trị viên đang hoạt động để cấu hình hệ thống.
+    private async Task EnsureNotLastAdminAsync(CancellationToken ct)
+    {
+        if (await roles.CountActiveUsersInRoleAsync(RoleNames.Admin, ct) <= 1)
+            throw new ConflictException("Không thể bỏ quản trị viên cuối cùng của hệ thống.");
     }
 
     private static void EnsureRequired(string? value, string field)

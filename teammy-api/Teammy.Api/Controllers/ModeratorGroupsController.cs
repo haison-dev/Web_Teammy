@@ -1,13 +1,14 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Groups.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Groups.Services;
 
 namespace Teammy.Api.Controllers;
 
 [Route("api/moderator/groups")]
-[Authorize(Policy = "groups.monitor")]
+[HasPermission(Permissions.Groups.Monitor)]
 public sealed class ModeratorGroupsController(IGroupMonitoringService service) : BaseApiController
 {
     [HttpGet("overview")]

@@ -2,6 +2,7 @@
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
 using Teammy.Application.Dashboard.Services;
 using Teammy.Application.Feedback.Services;
@@ -27,6 +28,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IActivityLogService, ActivityLogService>();
+        services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IMentorDirectoryService, MentorDirectoryService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAnnouncementPlanningOverviewService, AnnouncementPlanningOverviewService>();

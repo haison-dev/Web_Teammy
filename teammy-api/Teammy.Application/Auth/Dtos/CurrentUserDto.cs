@@ -22,7 +22,8 @@ public sealed record CurrentUserDto(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     string? PortfolioUrl,
-    bool MustChangePassword
+    bool MustChangePassword,
+    IReadOnlyList<string>? Permissions = null
 );
 
 public sealed record UserRoleDto(Guid RoleId, string Name);

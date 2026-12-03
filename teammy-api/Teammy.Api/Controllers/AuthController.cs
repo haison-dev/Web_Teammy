@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Auth.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Auth.Services;
 
 namespace Teammy.Api.Controllers;
@@ -52,7 +53,7 @@ public sealed class AuthController(IAuthService service, AuthCookieWriter cookie
     }
 
     [HttpPost("users/{userId:guid}/logout-all")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.ForceLogout)]
     public async Task<ActionResult<ResponseData<object>>> LogoutUser(Guid userId, CancellationToken ct)
     {
         await service.RevokeSessionsAsync(userId, CurrentUserId, ct);
@@ -61,10 +62,10 @@ public sealed class AuthController(IAuthService service, AuthCookieWriter cookie
 
     // Admin đặt lại mật khẩu cho một tài khoản đã được cấp.
     [HttpPut("users/{userId:guid}/password")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Users.ResetPassword)]
     public async Task<ActionResult<ResponseData<object>>> SetPassword(Guid userId, [FromBody] SetPasswordRequest request, CancellationToken ct)
     {
-        await service.SetPasswordAsync(userId, request.NewPassword, ct);
+        await service.SetPasswordAsync(userId, request.NewPassword, CurrentUserId, ct);
         return Success();
     }
 }

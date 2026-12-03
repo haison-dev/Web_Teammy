@@ -1144,6 +1144,45 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("milestone_items", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Permission", b =>
+                {
+                    b.Property<string>("PermissionKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("permission_key");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsDeprecated")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_deprecated");
+
+                    b.Property<bool>("IsLockedForAdmin")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_locked_for_admin");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("module");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("PermissionKey")
+                        .HasName("permissions_pkey");
+
+                    b.ToTable("permissions", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>
                 {
                     b.Property<Guid>("PositionId")
@@ -1293,6 +1332,25 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_roles_name", "[name] IN ('admin','moderator','mentor','student')");
                         });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RolePermission", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id");
+
+                    b.Property<string>("PermissionKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("permission_key");
+
+                    b.HasKey("RoleId", "PermissionKey")
+                        .HasName("role_permissions_pkey");
+
+                    b.HasIndex("PermissionKey");
+
+                    b.ToTable("role_permissions", "teammy");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>
@@ -1907,6 +1965,9 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "UserId", "RoleId" }, "user_roles_user_id_role_id_key")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "UserId" }, "ux_user_roles_single_role")
+                        .IsUnique();
+
                     b.ToTable("user_roles", "teammy");
                 });
 
@@ -2434,6 +2495,27 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RolePermission", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Permission", "Permission")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("PermissionKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("role_permissions_permission_key_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Role", "Role")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("role_permissions_role_id_fkey");
+
+                    b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SemesterPolicy", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
@@ -2704,6 +2786,11 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("MilestoneItems");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Permission", b =>
+                {
+                    b.Navigation("RolePermissions");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>
                 {
                     b.Navigation("Users");
@@ -2716,6 +2803,8 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Role", b =>
                 {
+                    b.Navigation("RolePermissions");
+
                     b.Navigation("UserRoles");
                 });
 

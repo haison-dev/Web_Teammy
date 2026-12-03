@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -77,6 +78,7 @@ builder.Services.AddScoped<IGroupChatNotifier, GroupChatNotifier>();
 builder.Services.AddScoped<IInvitationNotifier, InvitationNotifier>();
 builder.Services.AddScoped<IAnnouncementNotifier, AnnouncementNotifier>();
 builder.Services.AddScoped<IActivityLogNotifier, ActivityLogNotifier>();
+builder.Services.AddScoped<IPermissionsNotifier, PermissionsNotifier>();
 builder.Services.AddScoped<IGroupStatusNotifier, GroupStatusNotifier>();
 builder.Services.AddScoped<IWorkspaceNotifier, WorkspaceNotifier>();
 builder.Services.AddScoped<IForumNotifier, ForumNotifier>();
@@ -125,11 +127,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events.UseResponseData();
     });
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("semesters.students", policy => policy.RequireRole("moderator"));
-    options.AddPolicy("groups.monitor", policy => policy.RequireRole("moderator"));
-});
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 

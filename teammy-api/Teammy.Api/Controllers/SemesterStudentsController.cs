@@ -1,13 +1,14 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Semesters.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Semesters.Services;
 
 namespace Teammy.Api.Controllers;
 
 [Route("api/semesters/{semesterId:guid}/students")]
-[Authorize(Policy = "semesters.students")]
+[HasPermission(Permissions.Semesters.Students)]
 public sealed class SemesterStudentsController(ISemesterStudentService service) : BaseApiController
 {
     [HttpGet]

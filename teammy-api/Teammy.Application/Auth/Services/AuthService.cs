@@ -1,4 +1,5 @@
 ﻿using Teammy.Application.Auth.Dtos;
+using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
 
@@ -12,13 +13,17 @@ public sealed class AuthService(
     ISemesterReadOnlyQueries semesterQueries,
     IUserReadOnlyQueries userQueries,
     IAccountSessionNotifier sessions,
-    IAccountAuditService audit) : IAuthService
+    IAccountAuditService audit,
+    IPermissionService permissions) : IAuthService
 {
     private const string InvalidCredentials = "Email hoặc mật khẩu không đúng.";
     private const string ExpiredPassword = "Mật khẩu tạm đã hết hạn. Vui lòng liên hệ người cấp tài khoản để được cấp lại.";
 
     public async Task<CurrentUserDto> GetCurrentUserAsync(Guid userId, CancellationToken ct)
-        => await userQueries.GetCurrentUserAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
+    {
+        var user = await userQueries.GetCurrentUserAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
+        return user with { Permissions = (await permissions.GetForRoleAsync(user.Role, ct)).Order().ToList() };
+    }
 
     public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -66,16 +71,20 @@ public sealed class AuthService(
         return await LoginAsync(new LoginRequest(user.Email, request.NewPassword), ct);
     }
 
-    public async Task SetPasswordAsync(Guid userId, string newPassword, CancellationToken ct)
+    public async Task SetPasswordAsync(Guid userId, string newPassword, Guid actorId, CancellationToken ct)
     {
         PasswordPolicy.EnsureValid(newPassword);
+        await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
         var account = await userRepository.GetSessionAsync(userId, ct)
             ?? throw new NotFoundException("Không tìm thấy người dùng.");
         await SavePasswordAsync(userId, account.SecurityStamp, newPassword, ct);
+        await audit.RecordAsync(actorId, "ACCOUNT_PASSWORD_RESET", "Đã đặt lại mật khẩu cho tài khoản.", ct, userId);
     }
 
     public async Task RevokeSessionsAsync(Guid userId, Guid actorId, CancellationToken ct)
     {
+        if (actorId != userId)
+            await permissions.EnsureCanActOnAccountAsync(actorId, userId, ct);
         if (!await userRepository.RevokeSessionsAsync(userId, ct))
             throw new NotFoundException("Không tìm thấy người dùng.");
         sessions.Disconnect(userId);

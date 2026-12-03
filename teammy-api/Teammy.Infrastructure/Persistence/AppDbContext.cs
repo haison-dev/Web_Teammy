@@ -54,6 +54,10 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<RecruitmentPost> RecruitmentPosts { get; set; }
 
+    public virtual DbSet<Permission> Permissions { get; set; }
+
+    public virtual DbSet<RolePermission> RolePermissions { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<Semester> Semesters { get; set; }
@@ -619,6 +623,37 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("recruitment_posts_user_id_fkey");
         });
 
+        modelBuilder.Entity<Permission>(entity =>
+        {
+            entity.HasKey(e => e.PermissionKey).HasName("permissions_pkey");
+
+            entity.ToTable("permissions", "teammy");
+
+            entity.Property(e => e.PermissionKey).HasMaxLength(100);
+            entity.Property(e => e.Module).HasMaxLength(100);
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<RolePermission>(entity =>
+        {
+            entity.HasKey(e => new { e.RoleId, e.PermissionKey }).HasName("role_permissions_pkey");
+
+            entity.ToTable("role_permissions", "teammy");
+
+            entity.Property(e => e.PermissionKey).HasMaxLength(100);
+
+            entity.HasOne(d => d.Role).WithMany(p => p.RolePermissions)
+                .HasForeignKey(d => d.RoleId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("role_permissions_role_id_fkey");
+
+            entity.HasOne(d => d.Permission).WithMany(p => p.RolePermissions)
+                .HasForeignKey(d => d.PermissionKey)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("role_permissions_permission_key_fkey");
+        });
+
         modelBuilder.Entity<Role>(entity =>
         {
             entity.HasKey(e => e.RoleId).HasName("roles_pkey");
@@ -863,6 +898,7 @@ public partial class AppDbContext : DbContext
             entity.ToTable("user_roles", "teammy");
 
             entity.HasIndex(e => new { e.UserId, e.RoleId }, "user_roles_user_id_role_id_key").IsUnique();
+            entity.HasIndex(e => e.UserId, "ux_user_roles_single_role").IsUnique();
 
             entity.Property(e => e.UserRoleId).HasDefaultValueSql("NEWID()");
 

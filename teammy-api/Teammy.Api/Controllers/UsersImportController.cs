@@ -1,13 +1,14 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Users.Import.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Users.Services;
 
 namespace Teammy.Api.Controllers;
 
 [Route("api/users/import")]
-[Authorize(Roles = "admin")]
+[HasPermission(Permissions.Users.Manage)]
 public sealed class UsersImportController(IUserImportService service) : BaseApiController
 {
     [HttpGet("template")]

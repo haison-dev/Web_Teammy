@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Common.Dtos;
+using Teammy.Domain.Authorization;
 using Teammy.Application.Skills.Dtos;
 using Teammy.Application.Skills.Services;
 
@@ -24,17 +26,17 @@ public sealed class SkillsController(ISkillDictionaryService service) : BaseApiC
         => Success(await service.GetByTokenAsync(token, ct));
 
     [HttpPost]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<SkillDictionaryDto>>> Create([FromBody] CreateSkillDictionaryRequest request, CancellationToken ct)
         => Success(await service.CreateAsync(request, ct));
 
     [HttpPut("{token}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<SkillDictionaryDto>>> Update(string token, [FromBody] UpdateSkillDictionaryRequest request, CancellationToken ct)
         => Success(await service.UpdateAsync(token, request, ct));
 
     [HttpDelete("{token}")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public async Task<ActionResult<ResponseData<object>>> Delete(string token, CancellationToken ct)
     {
         await service.DeleteAsync(token, ct);
@@ -42,12 +44,12 @@ public sealed class SkillsController(ISkillDictionaryService service) : BaseApiC
     }
 
     [HttpGet("template")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     public IActionResult DownloadTemplate()
         => Excel(service.BuildTemplate(), "SkillsImportTemplate.xlsx");
 
     [HttpPost("import")]
-    [Authorize(Roles = "admin")]
+    [HasPermission(Permissions.Catalog.Manage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ResponseData<ImportResultDto>>> Import(IFormFile file, CancellationToken ct)
     {
