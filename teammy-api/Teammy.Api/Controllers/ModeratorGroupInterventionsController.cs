@@ -31,4 +31,25 @@ public sealed class ModeratorGroupInterventionsController(IGroupInterventionServ
         await service.RemoveMemberAsync(groupId, userId, CurrentUserId, request, ct);
         return Success();
     }
+
+    [HttpPost("{groupId:guid}/leader")]
+    public async Task<ActionResult<ResponseData<object>>> ChangeLeader(Guid groupId, [FromBody] ChangeLeaderRequest request, CancellationToken ct)
+    {
+        await service.ChangeLeaderAsync(groupId, CurrentUserId, request, ct);
+        return Success();
+    }
+
+    [HttpPost("{groupId:guid}/dissolve")]
+    public async Task<ActionResult<ResponseData<object>>> Dissolve(Guid groupId, [FromBody] DissolveGroupRequest request, CancellationToken ct)
+    {
+        await service.DissolveGroupAsync(groupId, CurrentUserId, request, ct);
+        return Success();
+    }
+
+    [HttpPost("{groupId:guid}/merge")]
+    public async Task<ActionResult<ResponseData<object>>> Merge(Guid groupId, [FromBody] MergeGroupsRequest request, CancellationToken ct)
+    {
+        await service.MergeGroupsAsync(groupId, CurrentUserId, request, ct);
+        return Success();
+    }
 }

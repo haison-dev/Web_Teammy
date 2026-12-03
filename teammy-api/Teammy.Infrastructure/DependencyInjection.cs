@@ -36,6 +36,7 @@ public static class DependencyInjection
 
         // Nhóm
         services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IGroupInterventionRepository, GroupInterventionRepository>();
         services.AddScoped<IGroupReadOnlyQueries, GroupReadOnlyQueries>();
         services.AddScoped<IGroupFeedbackRepository, GroupFeedbackRepository>();
         services.AddScoped<IGroupFeedbackReadOnlyQueries, GroupFeedbackReadOnlyQueries>();
