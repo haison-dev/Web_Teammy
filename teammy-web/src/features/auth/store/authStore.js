@@ -26,6 +26,7 @@ const toUserInfo = (user) => {
     emailVerified: !!user.emailVerified,
     skillsCompleted: !!user.skillsCompleted,
     mustChangePassword: !!user.mustChangePassword,
+    permissions: Array.isArray(user.permissions) ? user.permissions : [],
     semester: user.semester || null,
   };
 };

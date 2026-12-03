@@ -16,6 +16,7 @@ export const REALTIME_EVENTS = Object.freeze([
   "GroupActivityCreated",
   "GroupNotification",
   "ForumChanged",
+  "PermissionsChanged",
   // Sự kiện nội bộ: phát khi kết nối được khôi phục, để nơi đang xem tải lại phần đã lỡ.
   "Reconnected",
 ]);

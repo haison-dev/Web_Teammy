@@ -62,7 +62,7 @@ export default function MainLayout({ children, requireProfile = false }) {
   const roleKey = normalizeRole(role);
   return (
     <AppShell
-      menus={getRoleMenus(roleKey)}
+      menus={getRoleMenus(roleKey, userInfo?.permissions)}
       homePath={getHomePath(role)}
       profilePath="/profile"
       userInfo={userInfo}

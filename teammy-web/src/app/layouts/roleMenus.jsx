@@ -12,6 +12,7 @@
   MailOpen,
   MessageSquare,
   Newspaper,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 
@@ -39,28 +40,35 @@ const MENUS = {
   moderator: [
     { key: "dashboard", label: "Tổng quan", path: "/moderator/dashboard", Icon: Home },
     { key: "groups", label: "Nhóm", path: "/moderator/group", Icon: Users },
-    { key: "students", label: "Sinh viên", path: "/moderator/semester-students", Icon: GraduationCap },
-    { key: "topics", label: "Đề tài", path: "/moderator/topic", Icon: BookOpen, match: ["/moderator/topic", "/moderator/import-topics"] },
-    { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
-  ],
-  admin: [
-    { key: "dashboard", label: "Tổng quan", path: "/admin/dashboard", Icon: Home },
-    { key: "users", label: "Người dùng", path: "/admin/users", Icon: Users, match: ["/admin/users", "/admin/import-users"] },
+    { key: "students", label: "Sinh viên", path: "/moderator/semester-students", Icon: GraduationCap, permission: "semesters.students" },
+    { key: "topics", label: "Đề tài", path: "/moderator/topic", Icon: BookOpen, match: ["/moderator/topic", "/moderator/import-topics"], permission: "topics.manage" },
     {
       key: "catalog",
       label: "Danh mục",
       Icon: Library,
-      match: ["/admin/majors", "/admin/positions", "/admin/skills"],
+      match: ["/moderator/majors", "/moderator/positions", "/moderator/skills"],
+      permission: "catalog.manage",
       children: [
-        { key: "majors", label: "Chuyên ngành", path: "/admin/majors", Icon: ClipboardList },
-        { key: "positions", label: "Vị trí", path: "/admin/positions", Icon: ClipboardList },
-        { key: "skills", label: "Kỹ năng", path: "/admin/skills", Icon: ClipboardList },
+        { key: "majors", label: "Chuyên ngành", path: "/moderator/majors", Icon: ClipboardList },
+        { key: "positions", label: "Vị trí", path: "/moderator/positions", Icon: ClipboardList },
+        { key: "skills", label: "Kỹ năng", path: "/moderator/skills", Icon: ClipboardList },
       ],
     },
-    { key: "semesters", label: "Học kỳ", path: "/admin/semesters", Icon: CalendarDays },
-    { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History },
-    { key: "reports", label: "Báo cáo", path: "/admin/reports", Icon: FileBarChart },
+    { key: "semesters", label: "Học kỳ", path: "/moderator/semesters", Icon: CalendarDays, permission: ["semesters.manage", "semesters.policy"] },
+    { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
+    { key: "reports", label: "Báo cáo", path: "/moderator/reports", Icon: FileBarChart, permission: "reports.export" },
+  ],
+  admin: [
+    { key: "dashboard", label: "Tổng quan", path: "/admin/dashboard", Icon: Home },
+    { key: "users", label: "Người dùng", path: "/admin/users", Icon: Users, match: ["/admin/users", "/admin/import-users"], permission: "users.view" },
+    { key: "roles", label: "Phân quyền", path: "/admin/roles", Icon: ShieldCheck, permission: "roles.manage_permissions" },
+    { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History, permission: "system.audit_logs" },
   ],
 };
 
-export const getRoleMenus = (role) => MENUS[role] || [];
+// Mục có permission (một khóa hoặc danh sách, chỉ cần một) chỉ hiện khi người dùng có quyền đó.
+const isAllowed = (item, permissions) =>
+  !item.permission || [].concat(item.permission).some((key) => permissions.includes(key));
+
+export const getRoleMenus = (role, permissions = []) =>
+  (MENUS[role] || []).filter((item) => isAllowed(item, permissions));

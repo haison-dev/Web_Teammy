@@ -26,6 +26,7 @@ const AdminSettingsPage = lazy(() => import("@/features/dashboard/pages/AdminSet
 const ImportUsersPage = lazy(() => import("@/features/users/pages/ImportUsersPage"));
 const ManageSemestersPage = lazy(() => import("@/features/semesters/pages/ManageSemestersPage"));
 const SemesterStudentsPage = lazy(() => import("@/features/semesters/pages/SemesterStudentsPage"));
+const ManageRolesPage = lazy(() => import("@/features/permissions/pages/ManageRolesPage"));
 
 // Common (Public)
 const HomePage = lazy(() => import("@/features/home/pages/HomePage"));
@@ -108,14 +109,13 @@ const routes = [
           { index: true, element: <AdminDashboardPage /> },
           { path: "dashboard", element: <AdminDashboardPage /> },
           { path: "users", element: <ManageUsersPage /> },
-          { path: "majors", element: <ManageMajorsPage /> },
-          { path: "positions", element: <ManagePositionsPage /> },
-          { path: "skills", element: <ManageSkillsPage /> },
           { path: "logs", element: <AuditLogsPage /> },
-          { path: "reports", element: <ReportsPage /> },
+          {
+            element: <ProtectedRoute allowedRoles={["admin"]} permission="roles.manage_permissions" />,
+            children: [{ path: "roles", element: <ManageRolesPage /> }],
+          },
           { path: "settings", element: <AdminSettingsPage /> },
           { path: "import-users", element: <ImportUsersPage /> },
-          { path: "semesters", element: <ManageSemestersPage /> },
         ],
       },
     ],
@@ -162,6 +162,11 @@ const routes = [
           { path: "notifications", element: <ModeratorAnnouncementsPage /> },
           { path: "import-topics", element: <ImportTopicsPage /> },
           { path: "semester-students", element: <SemesterStudentsPage /> },
+          { path: "majors", element: <ManageMajorsPage /> },
+          { path: "positions", element: <ManagePositionsPage /> },
+          { path: "skills", element: <ManageSkillsPage /> },
+          { path: "semesters", element: <ManageSemestersPage /> },
+          { path: "reports", element: <ReportsPage /> },
         ],
       },
     ],

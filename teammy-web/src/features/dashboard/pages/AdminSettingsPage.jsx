@@ -1,5 +1,5 @@
 ﻿import { Link } from "react-router-dom";
-import { CalendarDays, GraduationCap, Settings, ShieldCheck, Users } from "lucide-react";
+import { Settings, ShieldCheck, Users } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import Avatar from "@/shared/components/Avatar";
 import ThemeToggle from "@/shared/components/ThemeToggle";
@@ -7,9 +7,8 @@ import { AdminPage, Panel } from "@/shared/components/admin/AdminUi";
 
 // Cài đặt: thông tin tài khoản đang đăng nhập, giao diện và lối tắtới các mụcấu hình hệ thống.
 const SHORTCUTS = [
-  { to: "/admin/semesters", icon: <CalendarDays size={18} />, tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300", title: "Học kỳ và chính sách", text: "Mốc thời gian lập nhóm, chọn đề tài, quy mô nhóm." },
-  { to: "/admin/majors", icon: <GraduationCap size={18} />, tone: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300", title: "Chuyên ngành", text: "Danh mục chuyên ngành của trường." },
-  { to: "/admin/users", icon: <Users size={18} />, tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300", title: "Người dùng", text: "Tài khoản và phân quyền." },
+  { to: "/admin/users", icon: <Users size={18} />, tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300", title: "Người dùng", text: "Tài khoản và vai trò." },
+  { to: "/admin/roles", icon: <ShieldCheck size={18} />, tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300", title: "Phân quyền", text: "Chọn những việc mỗi vai trò được làm." },
   { to: "/admin/logs", icon: <ShieldCheck size={18} />, tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", title: "Nhật ký hệ thống", text: "Theo dõi hoạt động gần đây." },
 ];
 
