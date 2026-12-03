@@ -1,0 +1,41 @@
+﻿import { useQuery } from "@tanstack/react-query";
+import { groupQueries } from "@/features/groups/api/groupQueries";
+import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
+import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
+import { usePermission } from "@/features/auth/hooks/usePermission";
+import { getErrorMessage } from "@/shared/api/apiError";
+
+// Danh sách thành viên của nhóm cho moderator, kèm thao tác chuyển nhóm và loại thành viên.
+export default function GroupMembersPanel({ groupId, group }) {
+  const members = useQuery(groupQueries.members(groupId));
+  const intervention = useGroupIntervention();
+  const canIntervene = usePermission("groups.intervene");
+  const locked = group.status === "closed";
+
+  return (
+    <section className="card-raised">
+      <h2 className="border-b border-line p-4 font-display text-lg font-bold text-ink">
+        Thành viên{members.data && ` (${members.data.length}/${group.maxMembers})`}
+      </h2>
+      {members.isPending && <p role="status" className="p-4 text-sm text-ink-soft">Đang tải thành viên…</p>}
+      {members.error && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{getErrorMessage(members.error, "Không tải được thành viên.")}</p>}
+      <ul className="divide-y divide-line">
+        {members.data?.map((member) => (
+          <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+            <span>
+              <span className="font-semibold text-ink">{member.displayName}</span>
+              <span className="ml-2 text-ink-soft">{member.email} · {member.role === "leader" ? "Trưởng nhóm" : "Thành viên"}</span>
+            </span>
+            {canIntervene && !locked && member.role !== "leader" && (
+              <span className="flex gap-2">
+                <button type="button" className="btn-outline" onClick={() => intervention.start("transfer", { groupId, user: member })}>Chuyển nhóm</button>
+                <button type="button" className="btn-outline" onClick={() => intervention.start("remove", { groupId, user: member })}>Loại khỏi nhóm</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <GroupInterventionModal intervention={intervention} />
+    </section>
+  );
+}

@@ -17,6 +17,12 @@ export const groupApi = {
   listMembers: (groupId) => httpClient.get(`/groups/${groupId}/members`),
   removeMember: (groupId, memberId) =>
     httpClient.delete(`/groups/${groupId}/members/${memberId}`),
+  // Moderator điều phối thành viên; mọi thao tác kèm lý do (payload.reason).
+  placeStudent: (groupId, payload) => httpClient.post(`/moderator/groups/${groupId}/members`, payload),
+  transferMember: (groupId, userId, payload) =>
+    httpClient.post(`/moderator/groups/${groupId}/members/${userId}/transfer`, payload),
+  removeMemberAsModerator: (groupId, userId, payload) =>
+    httpClient.post(`/moderator/groups/${groupId}/members/${userId}/remove`, payload),
   leave: (groupId) => httpClient.delete(`/groups/${groupId}/members/me`),
   transferLeader: (groupId, newLeaderUserId) =>
     httpClient.post(`/groups/${groupId}/leader/transfer`, { newLeaderUserId }),

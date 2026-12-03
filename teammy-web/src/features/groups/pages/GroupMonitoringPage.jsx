@@ -1,6 +1,9 @@
 ﻿import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { useGroupMonitoring } from "@/features/groups/hooks/useGroupMonitoring";
+import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
+import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
+import { usePermission } from "@/features/auth/hooks/usePermission";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import Field from "@/shared/components/ui/Field";
 import { GUIDES } from "@/shared/constants/guides";
@@ -48,7 +51,8 @@ function GroupAlerts({ overview }) {
   );
 }
 
-function UnassignedStudents({ page }) {
+function UnassignedStudents({ page, intervention }) {
+  const canIntervene = usePermission("groups.intervene");
   const students = page.students;
   const lastPage = Math.max(1, Math.ceil((students?.total ?? 0) / (students?.pageSize ?? 25)));
   return (
@@ -57,11 +61,17 @@ function UnassignedStudents({ page }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-ink-soft">
-            <tr><th scope="col" className="p-4">Họ tên</th><th scope="col" className="p-4">Chuyên ngành</th><th scope="col" className="p-4">Vị trí mong muốn</th></tr>
+            <tr><th scope="col" className="p-4">Họ tên</th><th scope="col" className="p-4">Chuyên ngành</th><th scope="col" className="p-4">Vị trí mong muốn</th>{canIntervene && <th scope="col" className="p-4"><span className="sr-only">Thao tác</span></th>}</tr>
           </thead>
           <tbody className="divide-y divide-line">
             {students?.items.map((student) => (
-              <tr key={student.userId}><td className="p-4 font-medium text-ink">{student.displayName}</td><td className="p-4">{student.majorName || "—"}</td><td className="p-4">{student.positionName || "—"}</td></tr>
+              <tr key={student.userId}><td className="p-4 font-medium text-ink">{student.displayName}</td><td className="p-4">{student.majorName || "—"}</td><td className="p-4">{student.positionName || "—"}</td>
+                {canIntervene && (
+                  <td className="p-4 text-right">
+                    <button type="button" className="btn-outline" onClick={() => intervention.start("place", { user: student, semesterId: page.semesterId })}>Xếp vào nhóm</button>
+                  </td>
+                )}
+              </tr>
             ))}
           </tbody>
         </table>
@@ -79,6 +89,7 @@ function UnassignedStudents({ page }) {
 
 export default function GroupMonitoringPage() {
   const page = useGroupMonitoring();
+  const intervention = useGroupIntervention();
   const { overview } = page;
 
   return (
@@ -117,9 +128,10 @@ export default function GroupMonitoringPage() {
               </ul>
             </MonitoringSection>
           </div>
-          {!page.error && <UnassignedStudents page={page} />}
+          {!page.error && <UnassignedStudents page={page} intervention={intervention} />}
         </>
       )}
+      <GroupInterventionModal intervention={intervention} />
     </div>
   );
 }
