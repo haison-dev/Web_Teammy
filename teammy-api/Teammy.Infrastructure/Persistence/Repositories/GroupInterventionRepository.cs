@@ -89,13 +89,18 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         if (keep.TopicId is not null)
             return (false, await ReleaseTopicAsync(source, ct));
 
+        // Trigger chỉ cho gắn đề tài đang mở, nên nhả tạm rồi đóng lại sau khi gắn vào nhóm giữ lại.
         source.TopicId = null;
         await db.SaveChangesAsync(ct);
+        await db.Topics.Where(t => t.TopicId == topicId && t.Status == "closed")
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, "open"), ct);
         keep.TopicId = topicId;
         keep.MentorId = source.MentorId;
         keep.MentorIds = source.MentorIds;
         keep.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await db.Topics.Where(t => t.TopicId == topicId && t.Status == "open")
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, "closed"), ct);
         return (true, null);
     }
 
