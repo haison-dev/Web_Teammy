@@ -1,7 +1,8 @@
 ﻿import { Ban, Eye, LogOut, Pencil, Plus, Upload, Users } from "lucide-react";
 import { ALL_MAJOR, ROLE_FILTERS, STATUS_FILTERS, useManageUsers } from "@/features/users/hooks/useManageUsers";
 import { useUserAddForm, useUserEditForm } from "@/features/users/hooks/useUserForms";
-import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
+import { usePermission } from "@/features/auth/hooks/usePermission";
+import Modal,{ BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
@@ -185,6 +186,8 @@ function DetailModal({ p }) {
 
 export default function ManageUsersPage() {
   const p = useManageUsers();
+  const canManage = usePermission("users.manage");
+  const canForceLogout = usePermission("users.force_logout");
   const majorOptions = p.majors.map((m) => ({ value: m.majorName, label: m.majorName }));
 
   const columns = [
@@ -212,9 +215,9 @@ export default function ManageUsersPage() {
       render: (u) => (
         <span className="flex justify-end gap-1">
           <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(u)} />
-          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(u)} />
-          <RowAction icon={<LogOut size={16} />} label="Đăng xuất mọi thiết bị" disabled={!u.isActive} onClick={() => p.logoutUser(u)} />
-          <RowAction icon={<Ban size={16} />} label="Khóa tài khoản" tone="rose" disabled={!u.isActive} onClick={() => p.ban(u)} />
+          {canManage && <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(u)} />}
+          {canForceLogout && <RowAction icon={<LogOut size={16} />} label="Đăng xuất mọi thiết bị" disabled={!u.isActive} onClick={() => p.logoutUser(u)} />}
+          {canManage && <RowAction icon={<Ban size={16} />} label="Khóa tài khoản" tone="rose" disabled={!u.isActive} onClick={() => p.ban(u)} />}
         </span>
       ),
     },
@@ -227,14 +230,16 @@ export default function ManageUsersPage() {
       title="Quản lý người dùng"
       description="Tài khoản sinh viên, mentor, điều phối viên và quản trị viên."
       actions={
-        <>
-          <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
-            <Upload size={15} /> Import Excel
-          </button>
-          <button type="button" onClick={p.openAdd} className="btn-primary px-4 py-2 text-sm">
-            <Plus size={16} /> Thêm người dùng
-          </button>
-        </>
+        canManage && (
+          <>
+            <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
+              <Upload size={15} /> Import Excel
+            </button>
+            <button type="button" onClick={p.openAdd} className="btn-primary px-4 py-2 text-sm">
+              <Plus size={16} /> Thêm người dùng
+            </button>
+          </>
+        )
       }
     >
       <Toolbar>

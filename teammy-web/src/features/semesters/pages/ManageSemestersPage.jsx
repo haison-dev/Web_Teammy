@@ -1,7 +1,8 @@
 ﻿import { CalendarDays, Eye, Pencil, Plus, Settings2 } from "lucide-react";
 import dayjs from "dayjs";
 import { ALL_SEASONS, PHASE_LABELS, SEASONS, useManageSemesters } from "@/features/semesters/hooks/useManageSemesters";
-import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
+import { usePermission } from "@/features/auth/hooks/usePermission";
+import Modal,{ BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
@@ -169,6 +170,8 @@ function DetailModal({ p }) {
 
 export default function ManageSemestersPage() {
   const p = useManageSemesters();
+  const canManage = usePermission("semesters.manage");
+  const canEditPolicy = usePermission("semesters.policy");
 
   const columns = [
     {
@@ -193,8 +196,8 @@ export default function ManageSemestersPage() {
       render: (s) => (
         <span className="flex justify-end gap-1">
           <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(s)} />
-          <RowAction icon={<Settings2 size={16} />} label="Chính sách" tone="blue" onClick={() => p.openPolicy(s)} />
-          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(s)} />
+          {canEditPolicy && <RowAction icon={<Settings2 size={16} />} label="Chính sách" tone="blue" onClick={() => p.openPolicy(s)} />}
+          {canManage && <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(s)} />}
         </span>
       ),
     },
@@ -207,9 +210,11 @@ export default function ManageSemestersPage() {
       title="Quản lý học kỳ"
       description="Học kỳ và các mốc thời gian lập nhóm, chọn đề tài."
       actions={
-        <button type="button" onClick={p.openCreate} className="btn-primary px-4 py-2 text-sm">
-          <Plus size={16} /> Thêm học kỳ
-        </button>
+        canManage && (
+          <button type="button" onClick={p.openCreate} className="btn-primary px-4 py-2 text-sm">
+            <Plus size={16} /> Thêm học kỳ
+          </button>
+        )
       }
     >
       <Toolbar>
