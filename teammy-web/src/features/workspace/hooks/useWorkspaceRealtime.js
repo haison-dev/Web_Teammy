@@ -16,7 +16,8 @@ const DEBOUNCE_MS = 350;
  */
 export const useWorkspaceRealtime = (groupId, entities, onChange, { enabled = true } = {}) => {
   const currentUserId = useAuthStore((state) => state.userInfo?.userId);
-  const isModerator = useAuthStore((state) => state.role === "moderator");
+  // Moderator và admin chỉ xem (không thuộc nhóm) nên hub không cho vào kênh realtime của nhóm.
+  const isModerator = useAuthStore((state) => state.role === "moderator" || state.role === "admin");
   const onChangeRef = useRef(onChange);
   const entitiesRef = useRef(entities);
   useEffect(() => {
