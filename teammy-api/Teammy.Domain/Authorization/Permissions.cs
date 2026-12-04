@@ -78,6 +78,12 @@ public static class Permissions
         public const string Academic = "dashboard.academic";
     }
 
+    public static class Business
+    {
+        // Xem các trang nghiệp vụ ở chế độ chỉ đọc để hỗ trợ khi có sự cố (đã chốt 2026-12-04, mặc định của admin).
+        public const string View = "business.view";
+    }
+
     // Chỉ khai báo các quyền đã có chức năng gắn kèm. Quyền của chức năng mới được thêm cùng chức năng đó.
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -110,6 +116,7 @@ public static class Permissions
         new(Reports.ManageTerms, "Diễn đàn", "Quản lý từ ngữ kiểm duyệt", "Cập nhật danh sách từ ngữ cần chặn hoặc xem lại."),
         new(Reports.Export, "Báo cáo", "Xuất báo cáo", "Xuất báo cáo Excel và xem thống kê."),
         new(Dashboard.Academic, "Báo cáo", "Dashboard đào tạo", "Xem số liệu đào tạo."),
+        new(Business.View, "Hệ thống", "Xem nghiệp vụ (chỉ đọc)", "Xem tổng quan đào tạo, nhóm, đề tài, học kỳ, sinh viên trong kỳ và báo cáo để hỗ trợ khi có sự cố; không sửa được."),
     ];
 
     /// <summary>Quyền mặc định của từng vai trò. Dùng khi thêm quyền mới và khi "Khôi phục mặc định".</summary>
@@ -119,7 +126,7 @@ public static class Permissions
             [RoleNames.Admin] =
             [
                 Users.View, Users.Manage, Users.AssignRole, Users.ResetPassword, Users.ForceLogout,
-                Roles.ManagePermissions, System.AuditLogs, Announcements.Global, Reports.Moderate, Reports.ManageTerms
+                Roles.ManagePermissions, System.AuditLogs, Announcements.Global, Reports.Moderate, Reports.ManageTerms, Business.View
             ],
             [RoleNames.Moderator] =
             [
