@@ -1,10 +1,9 @@
-﻿namespace Teammy.Application.Activity.Services;
+﻿using Teammy.Application.Activity.Dtos;
 
-public sealed record ActivityInboxItem(Guid ActivityId, Guid? GroupId, string Action, string? Message,
-    string? ActorDisplayName, string? TargetDisplayName, DateTime CreatedAt, bool IsRead);
-public sealed record ActivityInboxPage(IReadOnlyList<ActivityInboxItem> Items, int UnreadCount);
+namespace Teammy.Application.Common.Interfaces;
 
-public interface IActivityInbox
+/// <summary>Hộp hoạt động của từng người: mục nhật ký được đẩy lên chuông và trạng thái đã đọc.</summary>
+public interface IActivityInboxRepository
 {
     Task AddAsync(Guid activityId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
     Task<ActivityInboxPage> ListAsync(Guid userId, CancellationToken ct);

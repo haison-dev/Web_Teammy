@@ -10,19 +10,15 @@ namespace Teammy.Api.Controllers;
 
 [Route("api/dashboard")]
 [Authorize]
-public sealed class DashboardController(IDashboardService service, RuntimeApiErrors errors) : BaseApiController
+public sealed class DashboardController(IDashboardService service) : BaseApiController
 {
-    [HttpGet]
-    public async Task<ActionResult<ResponseData<DashboardStatsDto>>> Get([FromQuery] Guid? semesterId, CancellationToken ct)
-        => Success(await service.GetStatsAsync(semesterId, ct));
-
     [HttpGet("system")]
     [HasPermission(Permissions.System.AuditLogs)]
     public async Task<ActionResult<ResponseData<SystemDashboardDto>>> GetSystem(CancellationToken ct)
-        => Success((await service.GetSystemStatsAsync(ct)) with { UnhandledErrorsSinceStartup = errors.Count });
+        => Success(await service.GetSystemStatsAsync(ct));
 
     [HttpGet("moderator")]
-    [HasPermission(Permissions.Dashboard.Academic)]
+    [HasPermission(Permissions.Dashboard.Academic, Permissions.Business.View)]
     public async Task<ActionResult<ResponseData<ModeratorDashboardStatsDto>>> GetModerator([FromQuery] Guid? semesterId, CancellationToken ct)
         => Success(await service.GetModeratorStatsAsync(semesterId, ct));
 }

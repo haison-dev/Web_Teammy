@@ -1,10 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Teammy.Application.Activity.Services;
+using Teammy.Application.Activity.Dtos;
+using Teammy.Application.Common.Interfaces;
 using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
-public sealed class ActivityInbox(AppDbContext db) : IActivityInbox
+public sealed class ActivityInboxRepository(AppDbContext db) : IActivityInboxRepository
 {
     public async Task AddAsync(Guid activityId, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {

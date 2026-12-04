@@ -18,44 +18,6 @@ public sealed class DashboardReadOnlyQueries(AppDbContext db) : IDashboardReadOn
         return new SystemDashboardDto(total, total - disabled, disabled, locks, logins);
     }
 
-    public async Task<DashboardStatsDto> GetStatsAsync(Guid? semesterId, CancellationToken ct)
-    {
-        var usersTotal = await db.Users.CountAsync(ct);
-        var usersActive = await db.Users.CountAsync(u => u.IsActive, ct);
-
-        var topicsQuery = db.Topics.AsNoTracking();
-        var groupsQuery = db.Groups.AsNoTracking();
-        var postsQuery = db.RecruitmentPosts.AsNoTracking();
-
-        if (semesterId.HasValue)
-        {
-            topicsQuery = topicsQuery.Where(t => t.SemesterId == semesterId.Value);
-            groupsQuery = groupsQuery.Where(g => g.SemesterId == semesterId.Value);
-            postsQuery = postsQuery.Where(p => p.SemesterId == semesterId.Value);
-        }
-
-        var topicsTotal = await topicsQuery.CountAsync(ct);
-        var topicsOpen = await topicsQuery.CountAsync(t => t.Status == "open", ct);
-        var groupsTotal = await groupsQuery.CountAsync(ct);
-        var groupsRecruiting = await groupsQuery.CountAsync(g => g.Status == "recruiting", ct);
-        var groupsActive = await groupsQuery.CountAsync(g => g.Status == "active", ct);
-        var postsTotal = await postsQuery.CountAsync(ct);
-        var postsGroup = await postsQuery.CountAsync(p => p.PostType == "group_hiring", ct);
-        var postsIndividual = await postsQuery.CountAsync(p => p.PostType == "individual", ct);
-
-        return new DashboardStatsDto(
-            usersTotal,
-            usersActive,
-            topicsTotal,
-            topicsOpen,
-            groupsTotal,
-            groupsRecruiting,
-            groupsActive,
-            postsTotal,
-            postsGroup,
-            postsIndividual);
-    }
-
     public async Task<ModeratorDashboardStatsDto> GetModeratorStatsAsync(Guid? semesterId, CancellationToken ct)
     {
         Guid? resolvedSemesterId = semesterId;
@@ -94,18 +56,20 @@ public sealed class DashboardReadOnlyQueries(AppDbContext db) : IDashboardReadOn
             }
         }
 
+        // Nhóm đã đóng (kể cả nhóm bị giải tán hoặc gộp) không còn cần điều phối nên không đếm.
         var groupsQuery = db.Groups
             .AsNoTracking()
-            .Where(g => g.Status != "archived");
+            .Where(g => g.Status != "closed");
         if (resolvedSemesterId.HasValue)
             groupsQuery = groupsQuery.Where(g => g.SemesterId == resolvedSemesterId.Value);
 
         var totalGroups = await groupsQuery.CountAsync(ct);
         var groupsWithoutTopic = await groupsQuery.Where(g => g.TopicId == null).CountAsync(ct);
 
-        // Các nhóm còn chỗ nhận thêm thành viên.
+        // Nhóm đang tuyển và còn chỗ nhận thêm thành viên.
         var memberStatuses = new[] { "member", "leader", "pending" };
         var groupsWithoutMember = await groupsQuery
+            .Where(g => g.Status == "recruiting")
             .Where(g => db.GroupMembers
                 .AsNoTracking()
                 .Where(gm => gm.GroupId == g.GroupId && memberStatuses.Contains(gm.Status))
