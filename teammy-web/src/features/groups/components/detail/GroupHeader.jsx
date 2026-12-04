@@ -84,8 +84,6 @@ export default function GroupHeader({ page, memberCount, onInvite, canInvite }) 
                   {isActive && (
                     <button
                       type="button"
-                      disabled={memberCount < 4}
-                      title={memberCount < 4 ? "Cần tối thiểu 4 thành viên để đóng nhóm" : undefined}
                       onClick={() => {
                         setMenuOpen(false);
                         page.openCloseGroup();

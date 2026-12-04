@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Crown, GraduationCap, LayoutDashboard, LogOut, Us
 import Avatar from "@/shared/components/Avatar";
 import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import JourneyTrack from "./JourneyTrack";
+import { useActivationMinimum } from "@/features/groups/hooks/useActivationMinimum";
 import { getGroupJourney } from "@/features/groups/utils/groupJourney";
 
 // Thẻ lớn một nhóm trên trang Nhóm của tôi: tên, lộ trình, "bước tiếp theo", thông tin chính và hành động.
@@ -41,10 +42,12 @@ const nextStepHint = (key, group) => {
 };
 
 export default function GroupCard({ group, roleLabel, onView, onLeave }) {
+  const minMembers = useActivationMinimum(group.maxMembers);
   const journey = getGroupJourney({
     status: group.status,
     members: group.members,
     maxMembers: group.maxMembers,
+    minMembers,
     hasTopic: Boolean(group.topicTitle),
     hasMentor: Boolean(group.mentor),
   });

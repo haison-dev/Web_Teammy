@@ -1,5 +1,6 @@
 ﻿import { Link } from "react-router-dom";
 import { BookOpen, GraduationCap, Megaphone, ShieldCheck, UserPlus } from "lucide-react";
+import { useActivationMinimum } from "@/features/groups/hooks/useActivationMinimum";
 import JourneyTrack from "@/features/groups/components/JourneyTrack";
 import { getGroupJourney } from "@/features/groups/utils/groupJourney";
 import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
@@ -7,15 +8,17 @@ import { useGuide } from "@/shared/hooks/useGuide";
 import { GUIDES } from "@/shared/constants/guides";
 
 // Lộ trình của nhóm chưa kích hoạt (chỉ trưởng nhóm): thanh lộ trình và các việc còn lại, mỗi việc có nút làm ngay.
-// Điều kiện xác nhận khớp backend: đủ thành viên, có đề tài, mentor đã nhận.
+// Điều kiện xác nhận khớp backend: đạt sĩ số tối thiểu, có đề tài, mentor đã nhận.
 
 export default function GroupChecklist({ page, memberCount, onInvite }) {
   const { group } = page;
   const guide = useGuide();
   const hasTopic = Boolean(group.topicId);
   const hasMentor = group.mentors.length > 0;
+  const minMembers = useActivationMinimum(group.maxMembers);
+  const enough = memberCount >= minMembers;
   const isFull = memberCount >= group.maxMembers;
-  const journey = getGroupJourney({ status: group.status, members: memberCount, maxMembers: group.maxMembers, hasTopic, hasMentor });
+  const journey = getGroupJourney({ status: group.status, members: memberCount, maxMembers: group.maxMembers, minMembers, hasTopic, hasMentor });
   const mentorName = hasMentor ? group.mentors[0].displayName || group.mentors[0].name || group.mentors[0].email : "";
 
   const tasks = [
@@ -23,8 +26,8 @@ export default function GroupChecklist({ page, memberCount, onInvite }) {
       key: "members",
       Icon: UserPlus,
       title: "Mời đủ thành viên",
-      text: `Nhóm đang có ${memberCount}/${group.maxMembers} người. Mời bạn bè qua email.`,
-      done: isFull,
+      text: `Nhóm đang có ${memberCount}/${group.maxMembers} người, cần ít nhất ${minMembers} để xác nhận. Mời bạn bè qua email.`,
+      done: enough,
       action: (
         <button type="button" onClick={onInvite} className="btn-primary px-4 py-2 text-sm">
           Mời thành viên
@@ -69,7 +72,7 @@ export default function GroupChecklist({ page, memberCount, onInvite }) {
       text: "Khóa nhóm cho học kỳ khi đủ thành viên, có đề tài và mentor. Sau bước này không đổi thành viên được nữa.",
       done: false,
       action: page.activation.canActivateGroup && (
-        <button type="button" disabled={!hasTopic || !hasMentor || !isFull} onClick={page.activation.handleActivateGroup} className="btn-primary px-4 py-2 text-sm">
+        <button type="button" disabled={!hasTopic || !hasMentor || !enough} onClick={page.activation.handleActivateGroup} className="btn-primary px-4 py-2 text-sm">
           Xác nhận nhóm
         </button>
       ),
