@@ -66,7 +66,8 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
           <textarea rows={5} className={INPUT_CLASS} placeholder="Giới thiệu đề tài, nhóm đang có gì và cần người như thế nào..." {...f.form.bind("description")} />
         </Field>
 
-        <Field label="Vị trí cần tuyển" error={f.form.errors.position_needed}>
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">Vị trí cần tuyển</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {f.availablePositions.length === 0 && <span className="text-xs font-normal text-ink-faint">Chưa có danh sách vị trí cho chuyên ngành này.</span>}
             {f.availablePositions.map((pos) => {
@@ -78,13 +79,15 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
               );
             })}
           </div>
-        </Field>
+          {f.form.errors.position_needed && <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">{f.form.errors.position_needed}</p>}
+        </fieldset>
 
         <Field label="Hạn nhận đơn" error={f.form.errors.expiresAt}>
           <input type="date" className={INPUT_CLASS} {...f.form.bind("expiresAt")} />
         </Field>
 
-        <Field label={`Kỹ năng yêu cầu (tối thiểu ${MIN_REQUIRED_SKILLS})`} error={f.form.errors.required_skills}>
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">Kỹ năng yêu cầu (tối thiểu {MIN_REQUIRED_SKILLS})</legend>
           {f.selectedSkills.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {f.selectedSkills.map((s) => (
@@ -116,7 +119,8 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
               </button>
             ))}
           </div>
-        </Field>
+          {f.form.errors.required_skills && <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">{f.form.errors.required_skills}</p>}
+        </fieldset>
       </div>
     </Modal>
   );
