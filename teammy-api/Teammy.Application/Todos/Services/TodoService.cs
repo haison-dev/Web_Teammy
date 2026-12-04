@@ -88,6 +88,11 @@ public sealed class TodoService(
         foreach (var group in overview.Groups.Where(g => g.AwaitingActivation || g.UnderstaffedWithTopic))
             items.Add(new TodoItemDto("group_stalled", "high", $"Cần điều phối nhóm {group.Name}",
                 $"{group.CurrentMembers}/{group.MaxMembers} thành viên", group.GroupId, group.Name, null, null, null));
+        // Tài khoản bị admin vô hiệu hóa vẫn chiếm chỗ trong nhóm; moderator quyết định có loại khỏi nhóm hay không.
+        foreach (var group in overview.Groups.Where(g => g.InactiveMembers > 0))
+            items.Add(new TodoItemDto("inactive_member", "normal", $"Nhóm {group.Name} có tài khoản bị vô hiệu hóa",
+                $"{group.InactiveMembers} thành viên không còn đăng nhập được nhưng vẫn chiếm chỗ trong nhóm.",
+                group.GroupId, group.Name, null, null, group.InactiveMembers));
 
         if (semester.Policy is { } policy && DateOnly.FromDateTime(DateTime.UtcNow) >= policy.TeamSelfSelectEnd.AddDays(-7))
         {

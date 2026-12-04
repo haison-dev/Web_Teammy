@@ -53,7 +53,16 @@ public sealed class ForumModerationRepository(AppDbContext db, IGroupRepository 
             Status = "open", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
         };
         db.UserReports.Add(report);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException) when (source == "user")
+        {
+            // Unique có lọc (reporter_id, target_type, target_id) WHERE source = 'user': mỗi người báo cáo một bài một lần.
+            db.UserReports.Remove(report);
+            throw new ConflictException("Bạn đã báo cáo bài đăng này rồi.");
+        }
         return report.ReportId;
     }
 

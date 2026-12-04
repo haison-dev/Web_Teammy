@@ -127,8 +127,8 @@ public sealed class GroupService(
             TargetUserId = userId,
             Message = "Thành viên đã rời nhóm."
         }, ct);
+        await WarnIfBelowMinimumAsync(groupId, userId, ct);
     }
-
 
     public async Task ConfirmActiveAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
@@ -420,14 +420,17 @@ public sealed class GroupService(
         if (targetIsLeader)
             throw new ConflictException("Không thể xóa trưởng nhóm. Hãy chuyển quyền trưởng nhóm trước.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        if (string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new ConflictException("Không thể xóa thành viên khi nhóm đang hoạt động.");
+        // Kiểm tra lại trạng thái sau khi khóa nhóm: nhóm có thể vừa được kích hoạt hoặc gửi yêu cầu đóng.
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            var status = await repo.LockGroupStatusAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+            if (status is "active" or "pending_close" or "closed")
+                throw new ConflictException("Chỉ loại được thành viên khi nhóm đang tuyển thành viên.");
+            if (!await repo.LeaveGroupAsync(groupId, targetUserId, ct, removed: true))
+                throw new NotFoundException("Không tìm thấy thành viên.");
+        }, ct);
 
-        var ok = await repo.LeaveGroupAsync(groupId, targetUserId, ct, removed: true);
-        if (ok)
-            await groupStatusNotifier.RevokeGroupAccessAsync(groupId, [targetUserId], ct);
-        if (!ok) throw new NotFoundException("Không tìm thấy thành viên.");
+        await groupStatusNotifier.RevokeGroupAccessAsync(groupId, [targetUserId], ct);
         await LogAsync(new ActivityLogCreateRequest(leaderUserId, "group", "GROUP_MEMBER_REMOVED")
         {
             GroupId = groupId,
@@ -436,7 +439,36 @@ public sealed class GroupService(
             TargetUserId = targetUserId,
             Message = "Trưởng nhóm đã xóa một thành viên khỏi nhóm."
         }, ct);
+        await WarnIfBelowMinimumAsync(groupId, leaderUserId, ct);
+    }
 
+    /// <summary>
+    /// M3.5: nhóm đã giữ đề tài mà tụt dưới sĩ số tối thiểu thì báo chuông cho trưởng nhóm.
+    /// Moderator thấy nhóm này ở trang giám sát và việc cần làm (UnderstaffedWithTopic).
+    /// </summary>
+    private async Task WarnIfBelowMinimumAsync(Guid groupId, Guid actorId, CancellationToken ct)
+    {
+        var detail = await queries.GetGroupAsync(groupId, ct);
+        if (detail is null || !detail.TopicId.HasValue || !string.Equals(detail.Status, "recruiting", StringComparison.OrdinalIgnoreCase))
+            return;
+        var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
+        var policy = await GetSemesterPolicyAsync(detail.SemesterId, ct);
+        var minimum = Math.Min(policy?.DesiredGroupSizeMin ?? maxMembers, maxMembers);
+        if (activeCount >= minimum)
+            return;
+
+        var leader = (await queries.ListActiveMembersAsync(groupId, ct))
+            .FirstOrDefault(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase));
+        if (leader is null)
+            return;
+        await LogAsync(new ActivityLogCreateRequest(actorId, "group", "GROUP_BELOW_MINIMUM")
+        {
+            GroupId = groupId,
+            EntityId = groupId,
+            Message = $"Nhóm đã có đề tài nhưng chỉ còn {activeCount}/{minimum} thành viên tối thiểu. Hãy tuyển thêm người.",
+            Metadata = new { activeCount, minimum },
+            NotifyUserIds = [leader.UserId]
+        }, ct);
     }
     public async Task<IReadOnlyList<GroupMemberRoleDto>> ListMemberRolesAsync(Guid groupId, Guid currentUserId, Guid memberUserId, CancellationToken ct)
     {
