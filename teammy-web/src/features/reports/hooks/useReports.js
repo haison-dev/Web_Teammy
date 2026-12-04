@@ -18,8 +18,8 @@ export const useReports = () => {
   const [chosen, setChosen] = useState({ majorId: null, semesterId: null, startDate: null, endDate: null });
   const [exporting, setExporting] = useState(false);
 
-  const { majors } = useMajors({ onError: (error) => logger.error("Failed to fetch majors", error) });
-  const { semesters: allSemesters } = useSemesters({ onError: (error) => logger.error("Failed to fetch semesters", error) });
+  const { majors } = useMajors({ onError: (error) => logger.error("Không tải được chuyên ngành.", error) });
+  const { semesters: allSemesters } = useSemesters({ onError: (error) => logger.error("Không tải được học kỳ.", error) });
   // Chỉ học kỳ đang hoạt động (không có thì hiện tất cả).
   const semesters = useMemo(() => {
     const active = allSemesters.filter((s) => s.isActive);
@@ -34,13 +34,13 @@ export const useReports = () => {
   };
 
   const optionsQuery = useQuery(reportQueries.options({ semesterId: filters.semesterId, majorId: filters.majorId }));
-  useQueryError(optionsQuery.error, (error) => logger.error("Failed to fetch report options", error));
+  useQueryError(optionsQuery.error, (error) => logger.error("Không tải được danh sách báo cáo.", error));
   const reportFilter = optionsQuery.data?.filter || null;
   const reportMetrics = optionsQuery.data?.metrics || [];
 
   const exportReport = async () => {
     if (!filters.semesterId || !filters.majorId) {
-      notify.info("Please select semester and major first");
+      notify.info("Vui lòng chọn học kỳ và chuyên ngành trước.");
       return;
     }
     setExporting(true);
@@ -54,7 +54,7 @@ export const useReports = () => {
       downloadBlob(file, "teammy-report.xlsx");
     } catch (error) {
       logger.error(error);
-      notify.error("Export report failed");
+      notify.error("Xuất báo cáo thất bại.");
     } finally {
       setExporting(false);
     }

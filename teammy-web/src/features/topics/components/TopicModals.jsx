@@ -3,7 +3,7 @@ import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/c
 import { GUIDES } from "@/shared/constants/guides";
 import { TopicSelectButton } from "@/features/topics/components/TopicCard";
 
-// Hộp thoại của trang Chủ đề: chi tiết đề tài và gửi lời mời mentor khi chọn đề tài. Logic: useDiscoverTopics.
+// Hộp thoại của trang Đề tài: chi tiết đề tài và gửi lời mời mentor khi chọn đề tài. Logic: useDiscoverTopics.
 
 const GROUP_STATUS = {
   pending_invitation: "Đang chờ mentor duyệt",

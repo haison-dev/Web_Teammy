@@ -86,7 +86,7 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", inc
     () =>
       (backlogQuery.data ?? [])
         .filter((item) => (item.status || "").toLowerCase() !== "ready")
-        .map((item) => ({ value: item.backlogItemId || item.id || item._id, label: item.title || "Backlog item" })),
+        .map((item) => ({ value: item.backlogItemId || item.id || item._id, label: item.title || "Hạng mục backlog" })),
     [backlogQuery.data],
   );
 

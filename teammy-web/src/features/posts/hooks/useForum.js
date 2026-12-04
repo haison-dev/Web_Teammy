@@ -291,7 +291,7 @@ export const useForum = () => {
 
   const removePost = async (remove, postId) => {
     const ok = await confirm({
-      title: "Xác Nhận Xóa Bài Viết",
+      title: "Xóa bài viết",
       content: "Bạn có chắc chắn muốn xóa bài viết này không?",
       okText: "Xóa",
       cancelText: "Hủy",

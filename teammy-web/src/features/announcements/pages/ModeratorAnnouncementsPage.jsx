@@ -21,7 +21,7 @@ export default function ModeratorAnnouncementsPage() {
       tone="rose"
       icon={<BellRing size={22} />}
       title="Thông báo nhắc nhở"
-      description={`${p.semesterLabel} · ${p.majorLabel}`}
+      description={[p.semesterLabel, p.majorLabel].filter(Boolean).join(" · ")}
       actions={
         <SelectFilter
           value={p.selectedSemesterId ?? ""}

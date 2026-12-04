@@ -361,7 +361,7 @@ export function useKanbanBoard(groupId, options = {}) {
       setColumns(colState);
       setColumnMeta(metaState);
     } catch {
-      setError("Failed to load board");
+      setError("Không tải được bảng công việc.");
       // Đã hiện bảng từ bộ đệm thì giữ nguyên.
       if (!cached) {
         setColumns({});
@@ -590,7 +590,7 @@ export function useKanbanBoard(groupId, options = {}) {
           groupId,
           payload.taskId,
           {
-            title: snapshot.title || "Untitled task",
+            title: snapshot.title || "Công việc chưa đặt tên",
             description: snapshot.description || "",
             priority: snapshot.priority || "medium",
             status: payload.targetStatus,
@@ -669,7 +669,7 @@ export function useKanbanBoard(groupId, options = {}) {
     );
     const normalizedDueDate = normalizeDueDate(payload.dueDate);
     const assigneeIds = normalizedAssignees.map((a) => a.id).filter(Boolean);
-    const taskTitle = payload.title || "New Task";
+    const taskTitle = payload.title || "Công việc mới";
     const optimisticTask = {
       id: tempId,
       columnId: payload.columnId,
@@ -868,7 +868,7 @@ export function useKanbanBoard(groupId, options = {}) {
       const payloadChanges = { ...normalizedChanges, status: statusToSend };
       delete payloadChanges.columnId;
       await boardApi.updateTask(groupId, taskId, {
-        title: snapshot.title || "Untitled task",
+        title: snapshot.title || "Công việc chưa đặt tên",
         description: snapshot.description || "",
         priority: snapshot.priority || "medium",
         status: statusToSend,

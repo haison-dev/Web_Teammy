@@ -233,7 +233,7 @@ export default function ManageUsersPage() {
         canManage && (
           <>
             <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
-              <Upload size={15} /> Import Excel
+              <Upload size={15} /> Nhập Excel
             </button>
             <button type="button" onClick={p.openAdd} className="btn-primary px-4 py-2 text-sm">
               <Plus size={16} /> Thêm người dùng

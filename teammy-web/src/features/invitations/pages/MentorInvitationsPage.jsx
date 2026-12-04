@@ -78,7 +78,7 @@ export default function MentorInvitationsPage() {
   const p = useMentorInvitations();
 
   return (
-    <AdminPage guide={GUIDES.mentorInvitePage} tone="rose" icon={<Inbox size={22} />} title="Lời mời hướng dẫn" description="Các nhómời bạn làm mentor.">
+    <AdminPage guide={GUIDES.mentorInvitePage} tone="rose" icon={<Inbox size={22} />} title="Lời mời hướng dẫn" description="Các nhóm mời bạn làm mentor.">
       {/* Tab trạng thái */}
       <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map((t) => {

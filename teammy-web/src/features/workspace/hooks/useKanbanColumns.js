@@ -90,7 +90,7 @@ export const useKanbanColumns = ({ groupId, board, readOnly = false, canManageCo
     const column = columns.find((col) => col.id === columnId);
     createTask({
       columnId,
-      title: payload.title || "New Task",
+      title: payload.title || "Công việc mới",
       description: payload.description || "",
       priority: payload.priority || "medium",
       status: column?.status,

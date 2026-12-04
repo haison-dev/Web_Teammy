@@ -93,7 +93,7 @@ export const useUserImport = () => {
       );
       setStep(1);
     } catch (error) {
-      notify.error("Tải file lên thất bại", getErrorMessage(error) || "Please try again");
+      notify.error("Tải file lên thất bại", getErrorMessage(error) || "Vui lòng thử lại.");
     } finally {
       setValidating(false);
     }

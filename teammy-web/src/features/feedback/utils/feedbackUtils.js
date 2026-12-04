@@ -20,14 +20,6 @@ export const getFeedbackStatus = (status) => {
   );
 };
 
-/** Khóa dịch cho nhãn trạng thái. */
-export const FEEDBACK_STATUS_LABEL_KEYS = {
-  submitted: ["submittedStatus", "Submitted"],
-  acknowledged: ["acknowledgedStatus", "Acknowledged"],
-  resolved: ["resolvedStatus", "Resolved"],
-  follow_up_requested: ["followUpRequestedStatus", "Follow Up Requested"],
-};
-
 const CATEGORY_ALIASES = {
   projectprogress: "projectProgress",
   "tiến độ dự án": "projectProgress",

@@ -8,7 +8,7 @@ import { majorTone } from "@/features/topics/utils/topicUtils";
 import { TopicDetailModal, TopicInviteModal } from "@/features/topics/components/TopicModals";
 import { FilterPanel, FilterRow, MajorChips, MajorDot } from "@/shared/components/FilterPanel";
 
-// Trang Chủ đề (sinh viên): đề tài đồ án của học kỳ, lọc theo chuyên ngành (cột trái), tìm kiếm, lưới thẻ trải hết chiều ngang.
+// Trang Đề tài (sinh viên): đề tài đồ án của học kỳ, lọc theo chuyên ngành (cột trái), tìm kiếm, lưới thẻ trải hết chiều ngang.
 // Chỉ trưởng nhóm mới chọn được đề tài; người khác xem chi tiết. Logic: useDiscoverTopics.
 
 function GridSkeleton() {

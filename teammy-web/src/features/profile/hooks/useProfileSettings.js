@@ -73,7 +73,7 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
 
   const save = async () => {
     if (values.skills.length < MIN_PROFILE_SKILLS) {
-      notify.error("Validation Error", "Please select at least 3 skills before saving.");
+      notify.error("Thiếu kỹ năng", `Vui lòng chọn ít nhất ${MIN_PROFILE_SKILLS} kỹ năng trước khi lưu.`);
       return;
     }
     setSaving(true);
@@ -87,10 +87,10 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
         skillsCompleted: values.skillsCompleted,
         portfolioUrl: values.portfolioUrl.trim(),
       });
-      notify.success("Success", "Profile updated successfully");
+      notify.success("Đã lưu hồ sơ");
       if (response?.data) onUpdate?.(response.data);
     } catch (error) {
-      notify.error("Error", getErrorMessage(error) || "Failed to update profile");
+      notify.error("Error", getErrorMessage(error) || "Không lưu được hồ sơ.");
     } finally {
       setSaving(false);
     }

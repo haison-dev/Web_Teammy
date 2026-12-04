@@ -1,7 +1,7 @@
 ﻿import Avatar from "@/shared/components/Avatar";
 import { Check, Clock, Users } from "lucide-react";
 
-// Thẻ đề tài trên trang Chủ đề: chuyên ngành, tên, mô tả ngắn, kỹ năng, mentor và nút hành động.
+// Thẻ đề tài trên trang Đề tài: chuyên ngành, tên, mô tả ngắn, kỹ năng, mentor và nút hành động.
 // selection: kết quả getSelectionState(topic) của useDiscoverTopics.
 
 

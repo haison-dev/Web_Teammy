@@ -121,7 +121,7 @@ export const useWorkspacePage = () => {
     if (!firstColumnId) return;
     board.createTask({
       columnId: firstColumnId,
-      title: "New Task",
+      title: "Công việc mới",
       description: "",
       priority: "medium",
       status: normalizeTitle(board.columnMeta?.[firstColumnId]?.title || "todo"),

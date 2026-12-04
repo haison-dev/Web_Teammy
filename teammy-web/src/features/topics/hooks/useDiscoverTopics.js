@@ -64,7 +64,7 @@ export const useDiscoverTopics = () => {
   // Đề tài của học kỳ người dùng (lưu đệm theo học kỳ).
   const semesterId = userInfo?.semester?.semesterId;
   const topicsQuery = useQuery({ ...topicQueries.list(semesterId ? { semesterId } : {}), select: mapTopics });
-  useQueryError(topicsQuery.error, () => notify.error("Không thể tải chủ đề"));
+  useQueryError(topicsQuery.error, () => notify.error("Không thể tải đề tài"));
   const projects = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data]);
   const isLoadingTopics = topicsQuery.isLoading;
 
@@ -133,8 +133,8 @@ export const useDiscoverTopics = () => {
     if (!topic) return;
     if (String(topic.status || topic.tags?.[0] || "").toLowerCase() !== "open") {
       notify.info(
-        "Chủ đề không ở trạng thái Open",
-        "Chỉ có thể chọn chủ đề ở trạng thái Open.",
+        "Đề tài đã đóng",
+        "Chỉ có thể chọn đề tài đang mở.",
       );
       return;
     }
@@ -157,7 +157,7 @@ export const useDiscoverTopics = () => {
       // Đề tài chỉ được gắn vào nhóm khi mentor chấp nhận lời mời (backend), nên ở đây chỉ gửi lời mời.
       const mentor = (topic.mentorsRaw || [])[0];
       if (!mentor) {
-        notify.info("Không tìm thấy mentor", "Chủ đề này không có mentor được gán");
+        notify.info("Không tìm thấy mentor", "Đề tài này không có mentor được gán");
         return;
       }
       await groupApi.inviteMentor(groupId, { mentorUserId: mentor.mentorId, topicId: topic.topicId || topic.id, message });
@@ -167,28 +167,11 @@ export const useDiscoverTopics = () => {
         queryClient.invalidateQueries({ queryKey: groupKeys.all(groupId) }),
         queryClient.invalidateQueries({ queryKey: topicKeys.all() }),
       ]);
-      notify.success(
-        "Đã chọn chủ đề",
-        `${"Chọn thành công"} "${topic.title}" ${"và gửi lời mời mentor"}`,
-      );
+      notify.success("Đã chọn đề tài", `Đã chọn "${topic.title}" và gửi lời mời tới mentor.`);
     } catch (error) {
-      const errorMessage = getErrorMessage(error) || "";
-      let title = "Chọn chủ đề thất bại";
-      let description = errorMessage || "Vui lòng thử lại.";
-      if (error?.status === 403) {
-        title = "Bạn không được phép truy cập tài nguyên này.";
-        description = "Chỉ trưởng nhóm mới có thể chọn chủ đề.";
-      } else if (error?.status === 409) {
-        if (errorMessage.includes("Group already has a pending mentor invitation for another topic")) {
-          title = "Đang có lời mời mentor cho chủ đề khác";
-          description =
-            "Nhóm của bạn đang có một lời mời mentor khác chờ phê duyệt. Vui lòng xử lý hoặc chờ trong lúc trước khi gửi lời mời mới.";
-        } else {
-          title = "Không thể chọn chủ đề";
-          description = errorMessage || "Vui lòng thử lại.";
-        }
-      }
-      notify.info(title, description);
+      // Backend đã nói rõ lý do (đang có lời mời khác, ngoài giai đoạn chọn đề tài...), chỉ cần hiện nguyên văn.
+      const description = error?.status === 403 ? "Chỉ trưởng nhóm mới chọn được đề tài." : getErrorMessage(error) || "Vui lòng thử lại.";
+      notify.info("Không chọn được đề tài", description);
     } finally {
       setInvite(CLOSED_INVITE);
     }
