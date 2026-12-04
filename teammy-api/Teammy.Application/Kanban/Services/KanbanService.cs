@@ -15,6 +15,8 @@ public sealed class KanbanService(
     IWorkspaceWriteService workspaceWrites,
     IActivityLogService activityLog,
     IWorkspaceNotifier workspace,
+    ITaskFileRepository taskFiles,
+    ITaskFileService taskFileService,
     ILogger<KanbanService> logger
 ) : IKanbanService
 {
@@ -26,7 +28,8 @@ public sealed class KanbanService(
         if (vm is not null)
             return vm;
 
-        if (!await access.IsModeratorAsync(currentUserId, ct))
+        // Người chỉ giám sát không tạo bảng mặc định thay cho nhóm.
+        if (!await access.CanMonitorAllGroupsAsync(currentUserId, ct))
         {
             await workspaceWrites.InitializeBoardAsync(groupId, ct);
             vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
@@ -64,7 +67,10 @@ public sealed class KanbanService(
         await EnsureLeaderAsync(groupId, currentUserId, ct);
         await EnsureColumnInGroupAsync(groupId, columnId, ct);
         var name = await read.GetColumnNameAsync(columnId, ct);
+        // Tệp của các công việc trong cột bị xóa dây chuyền ở DB; lấy khóa trước để dọn nội dung trên đĩa.
+        var storedFiles = await taskFiles.ListStorageKeysAsync(null, columnId, ct);
         await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteColumnAsync(columnId, ct), ct);
+        await taskFileService.DeleteStoredContentAsync(storedFiles, ct);
         await PublishAsync(groupId, currentUserId, "column", "COLUMN_DELETED", columnId, $"đã xóa cột '{name}'.", null, ct);
     }
 
@@ -123,7 +129,9 @@ public sealed class KanbanService(
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
         var task = await GetTaskInGroupAsync(groupId, taskId, ct);
+        var storedFiles = await taskFiles.ListStorageKeysAsync(taskId, null, ct);
         await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteTaskAsync(taskId, ct), ct);
+        await taskFileService.DeleteStoredContentAsync(storedFiles, ct);
         await PublishAsync(groupId, currentUserId, "task", "TASK_DELETED", taskId, $"đã xóa công việc '{task.Title}'.", task.AssigneeIds, ct);
     }
 
@@ -178,6 +186,22 @@ public sealed class KanbanService(
         await EnsureViewerAsync(groupId, currentUserId, ct);
         await GetTaskInGroupAsync(groupId, taskId, ct);
         return await read.GetCommentsAsync(taskId, ct);
+    }
+
+    public async Task UpdateCommentAsync(Guid groupId, Guid commentId, Guid currentUserId, UpdateCommentRequest req, CancellationToken ct)
+    {
+        await EnsureMemberOrMentorAsync(groupId, currentUserId, ct);
+        var content = RequireText(req.Content, "Vui lòng nhập nội dung bình luận.");
+
+        var comment = await read.GetCommentRefAsync(commentId, ct);
+        if (comment is null || comment.GroupId != groupId)
+            throw new NotFoundException("Không tìm thấy bình luận.");
+        // Khác với xóa: trưởng nhóm không sửa nội dung thay người khác.
+        if (comment.AuthorId != currentUserId)
+            throw new ForbiddenException("Bạn chỉ được sửa bình luận của mình.");
+
+        await workspaceWrites.ExecuteAsync(groupId, () => repo.UpdateCommentAsync(commentId, content, ct), ct);
+        await PublishAsync(groupId, currentUserId, "comment", "COMMENT_UPDATED", commentId, null, null, ct);
     }
 
     public async Task DeleteCommentAsync(Guid groupId, Guid commentId, Guid currentUserId, CancellationToken ct)

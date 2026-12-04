@@ -22,5 +22,6 @@ public interface IKanbanRepository
 
     // Bình luận
     Task<Guid> AddCommentAsync(Guid taskId, Guid userId, string content, CancellationToken ct);
+    Task UpdateCommentAsync(Guid commentId, string content, CancellationToken ct);
     Task DeleteCommentAsync(Guid commentId, CancellationToken ct);
 }

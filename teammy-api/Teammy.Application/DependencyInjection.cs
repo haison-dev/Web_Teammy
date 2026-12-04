@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IChatConversationService, ChatConversationService>();
         services.AddScoped<IChatSessionMessageService, ChatSessionMessageService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IActivityInboxService, ActivityInboxService>();
         services.AddScoped<IGroupChatService, GroupChatService>();
         services.AddScoped<IGroupPendingService, GroupPendingService>();
         services.AddScoped<IGroupService, GroupService>();
@@ -50,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkspaceWriteService, WorkspaceWriteService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IKanbanService, KanbanService>();
+        services.AddScoped<ITaskFileService, TaskFileService>();
         services.AddScoped<IMajorService, MajorService>();
         services.AddScoped<IMentorFeedbackService, MentorFeedbackService>();
         services.AddScoped<IPositionService, PositionService>();

@@ -72,6 +72,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<TaskItem> Tasks { get; set; }
 
+    public virtual DbSet<TaskFile> TaskFiles { get; set; }
+
     public virtual DbSet<TaskAssignment> TaskAssignments { get; set; }
 
     public virtual DbSet<Topic> Topics { get; set; }
@@ -315,6 +317,27 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Board).WithMany(p => p.Columns)
                 .HasForeignKey(d => d.BoardId)
                 .HasConstraintName("columns_board_id_fkey");
+        });
+
+        modelBuilder.Entity<TaskFile>(entity =>
+        {
+            entity.HasKey(e => e.FileId).HasName("task_files_pkey");
+            entity.ToTable("task_files", "teammy");
+            entity.HasIndex(e => e.TaskId, "ix_task_files_task");
+            entity.Property(e => e.FileId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.StorageKey).HasMaxLength(200);
+            entity.Property(e => e.FileName).HasMaxLength(255);
+            entity.Property(e => e.ContentType).HasMaxLength(100);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Tệp đi theo công việc (xóa dây chuyền cùng bảng công việc của nhóm); người tải lên chỉ bị vô hiệu hóa, không bị xóa.
+            entity.HasOne(d => d.Task).WithMany()
+                .HasForeignKey(d => d.TaskId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("task_files_task_id_fkey");
+            entity.HasOne(d => d.Uploader).WithMany()
+                .HasForeignKey(d => d.UploadedBy)
+                .HasConstraintName("task_files_uploaded_by_fkey");
         });
 
         modelBuilder.Entity<Comment>(entity =>

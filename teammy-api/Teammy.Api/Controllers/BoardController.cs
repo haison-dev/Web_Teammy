@@ -89,6 +89,14 @@ public sealed class BoardController(IKanbanService service) : BaseApiController
     public async Task<ActionResult<ResponseData<Guid>>> AddComment(Guid groupId, Guid taskId, [FromBody] CreateCommentRequest req, CancellationToken ct)
         => Success(await service.AddCommentAsync(groupId, taskId, CurrentUserId, req, ct));
 
+    [HttpPut("comments/{commentId:guid}")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> UpdateComment(Guid groupId, Guid commentId, [FromBody] UpdateCommentRequest req, CancellationToken ct)
+    {
+        await service.UpdateCommentAsync(groupId, commentId, CurrentUserId, req, ct);
+        return Success();
+    }
+
     [HttpDelete("comments/{commentId:guid}")]
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> DeleteComment(Guid groupId, Guid commentId, CancellationToken ct)

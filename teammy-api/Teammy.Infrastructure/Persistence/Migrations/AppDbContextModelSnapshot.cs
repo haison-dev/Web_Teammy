@@ -1693,6 +1693,60 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("task_assignments", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskFile", b =>
+                {
+                    b.Property<Guid>("FileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("task_id");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("FileId")
+                        .HasName("task_files_pkey");
+
+                    b.HasIndex("UploadedBy");
+
+                    b.HasIndex(new[] { "TaskId" }, "ix_task_files_task");
+
+                    b.ToTable("task_files", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskItem", b =>
                 {
                     b.Property<Guid>("TaskId")
@@ -2814,6 +2868,26 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Task");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskFile", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.TaskItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("task_files_task_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Uploader")
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .IsRequired()
+                        .HasConstraintName("task_files_uploaded_by_fkey");
+
+                    b.Navigation("Task");
+
+                    b.Navigation("Uploader");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.TaskItem", b =>

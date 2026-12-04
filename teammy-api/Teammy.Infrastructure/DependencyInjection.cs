@@ -82,6 +82,8 @@ public static class DependencyInjection
         // Kanban
         services.AddScoped<IKanbanReadOnlyQueries, KanbanReadOnlyQueries>();
         services.AddScoped<IKanbanRepository, KanbanRepository>();
+        services.AddScoped<ITaskFileRepository, TaskFileRepository>();
+        services.AddSingleton<IFileStorage, Teammy.Infrastructure.Storage.LocalFileStorage>();
         services.AddScoped<IGroupAccessQueries, GroupAccessQueries>();
         services.AddScoped<IGroupMonitoringQueries, GroupMonitoringQueries>();
         services.AddScoped<IMentorQueries, MentorQueries>();
@@ -108,7 +110,7 @@ public static class DependencyInjection
         // Báo cáo
         services.AddScoped<IReportExportService, ExcelReportExportService>();
 
-        services.AddScoped<Teammy.Application.Activity.Services.IActivityInbox, ActivityInbox>();
+        services.AddScoped<IActivityInboxRepository, ActivityInboxRepository>();
         services.AddScoped<IForumModerationRepository, ForumModerationRepository>();
         services.AddScoped<IContentModerationService, ContentModerationService>();
         services.AddHostedService<CloseTopicsOnSemesterEndJob>();

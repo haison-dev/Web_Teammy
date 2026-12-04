@@ -15,5 +15,6 @@ public interface IKanbanService
     Task ReplaceAssigneesAsync(Guid groupId, Guid taskId, Guid currentUserId, ReplaceAssigneesRequest req, CancellationToken ct);
     Task<Guid> AddCommentAsync(Guid groupId, Guid taskId, Guid currentUserId, CreateCommentRequest req, CancellationToken ct);
     Task<IReadOnlyList<CommentVm>> GetCommentsAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct);
+    Task UpdateCommentAsync(Guid groupId, Guid commentId, Guid currentUserId, UpdateCommentRequest req, CancellationToken ct);
     Task DeleteCommentAsync(Guid groupId, Guid commentId, Guid currentUserId, CancellationToken ct);
 }

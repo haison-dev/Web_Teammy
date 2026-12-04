@@ -78,3 +78,6 @@ crash.log
 
 # Tài liệu nội bộ, chỉ giữ trên máy (không đưa lên git)
 docs/
+
+# Tệp người dùng tải lên khi chạy local (Storage:UploadRoot mặc định)
+App_Data/
