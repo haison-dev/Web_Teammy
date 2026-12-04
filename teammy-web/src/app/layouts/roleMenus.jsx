@@ -1,6 +1,7 @@
 ﻿import {
   BellRing,
   BookOpen,
+  Briefcase,
   CalendarDays,
   ClipboardList,
   Compass,
@@ -67,6 +68,23 @@ const MENUS = {
     { key: "roles", label: "Phân quyền", path: "/admin/roles", Icon: KeyRound, permission: "roles.manage_permissions" },
     { key: "moderation", label: "Kiểm duyệt", path: "/admin/moderation", Icon: ShieldCheck, permission: ["reports.moderate", "reports.manage_terms"] },
     { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History, permission: "system.audit_logs" },
+    // Trang nghiệp vụ của điều phối viên ở chế độ chỉ đọc (business.view): nút sửa bị ẩn theo quyền, API ghi vẫn từ chối.
+    {
+      key: "business",
+      label: "Nghiệp vụ",
+      Icon: Briefcase,
+      match: ["/moderator"],
+      permission: "business.view",
+      children: [
+        { key: "business-dashboard", label: "Tổng quan đào tạo", path: "/moderator/dashboard", Icon: Home },
+        { key: "business-groups", label: "Nhóm", path: "/moderator/group", Icon: Users },
+        { key: "business-monitoring", label: "Giám sát nhóm", path: "/moderator/group/monitoring", Icon: ShieldCheck },
+        { key: "business-topics", label: "Đề tài", path: "/moderator/topic", Icon: BookOpen },
+        { key: "business-semesters", label: "Học kỳ", path: "/moderator/semesters", Icon: CalendarDays },
+        { key: "business-students", label: "Sinh viên theo kỳ", path: "/moderator/semester-students", Icon: GraduationCap },
+        { key: "business-reports", label: "Báo cáo", path: "/moderator/reports", Icon: FileBarChart },
+      ],
+    },
   ],
 };
 

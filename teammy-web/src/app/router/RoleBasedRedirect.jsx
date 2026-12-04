@@ -7,6 +7,8 @@ import { normalizeRole } from "@/features/auth/utils/roleUtils";
 const RoleBasedRedirect = ({ children }) => {
   const role = useAuthStore((state) => state.role);
   const mustChangePassword = useAuthStore((state) => state.userInfo?.mustChangePassword);
+  // Admin có business.view xem được trang nghiệp vụ /moderator/* (chỉ đọc); từng trang vẫn do ProtectedRoute chặn theo quyền.
+  const canViewBusiness = useAuthStore((state) => Boolean(state.userInfo?.permissions?.includes("business.view")));
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -17,7 +19,7 @@ const RoleBasedRedirect = ({ children }) => {
 
     const roleRedirects = {
       admin: {
-        allowedPaths: ["/admin", "/profile"],
+        allowedPaths: canViewBusiness ? ["/admin", "/profile", "/moderator"] : ["/admin", "/profile"],
         defaultPath: "/admin/dashboard",
       },
       moderator: {
@@ -41,7 +43,7 @@ const RoleBasedRedirect = ({ children }) => {
         navigate(roleConfig.defaultPath, { replace: true });
       }
     }
-  }, [role, location.pathname, navigate, mustChangePassword]);
+  }, [role, location.pathname, navigate, mustChangePassword, canViewBusiness]);
 
   if (mustChangePassword && location.pathname !== ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE)
     return <Navigate to={ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE} replace />;

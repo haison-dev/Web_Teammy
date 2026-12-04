@@ -2,9 +2,11 @@
 import { ALL_STATUS, useTopicManagement } from "@/features/topics/hooks/useTopicManagement";
 import { useTopicForm } from "@/features/topics/hooks/useTopicForm";
 import { useTopicDetail } from "@/features/topics/hooks/useTopicDetail";
+import { usePermission } from "@/features/auth/hooks/usePermission";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Quản lý đề tài (điều phối viên): danh sách, lọc, xem chi tiết, thêm/sửa/xóa, import. Logic: useTopicManagement, useTopicForm, useTopicDetail.
 
@@ -119,6 +121,8 @@ function TopicDetailModal({ open, onClose, topicId, topic }) {
 
 export default function TopicManagementPage() {
   const p = useTopicManagement();
+  // Không có topics.manage (vd. admin xem chỉ đọc) thì chỉ còn nút xem chi tiết.
+  const canManage = usePermission("topics.manage");
 
   const columns = [
     {
@@ -147,21 +151,21 @@ export default function TopicManagementPage() {
       render: (t) => (
         <span className="flex justify-end gap-1">
           <RowAction icon={<Eye size={16} />} label="Xem chi tiết" onClick={() => p.openDetail(t)} />
-          <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(t)} />
-          <RowAction icon={<Trash2 size={16} />} label={t.hasGroup ? "Không thể xóa (đề tài đã có nhóm)" : "Xóa"} tone="rose" disabled={t.hasGroup} onClick={() => p.remove(t)} />
+          {canManage && <RowAction icon={<Pencil size={16} />} label="Sửa" onClick={() => p.openEdit(t)} />}
+          {canManage && <RowAction icon={<Trash2 size={16} />} label={t.hasGroup ? "Không thể xóa (đề tài đã có nhóm)" : "Xóa"} tone="rose" disabled={t.hasGroup} onClick={() => p.remove(t)} />}
         </span>
       ),
     },
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.topicManagement}
       tone="violet"
       icon={<BookOpen size={22} />}
       title="Quản lý đề tài"
       description="Kho đề tài của học kỳ, mentor phụ trách và nhóm đã nhận."
       actions={
-        <>
+        canManage && <>
           <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
             <Upload size={15} /> Nhập Excel
           </button>

@@ -150,7 +150,8 @@ const routes = [
   // Moderator
   {
     path: "/moderator",
-    element: <ProtectedRoute allowedRoles={["moderator"]} />,
+    // Admin có business.view xem các trang nghiệp vụ ở chế độ chỉ đọc; trang chỉ để ghi vẫn đòi quyền ghi.
+    element: <ProtectedRoute allowedRoles={["moderator", "admin"]} rolePermissions={{ admin: "business.view" }} />,
     children: [
       {
         element: <DashboardLayout role="moderator" />,
@@ -161,15 +162,29 @@ const routes = [
           { path: "group/monitoring", element: <GroupMonitoringPage /> },
           { path: "group/:id/workspace", element: <ModeratorGroupWorkspacePage /> },
           { path: "topic", element: <TopicManagementPage /> },
-          { path: "notifications", element: <ModeratorAnnouncementsPage /> },
-          { path: "import-topics", element: <ImportTopicsPage /> },
           { path: "semester-students", element: <SemesterStudentsPage /> },
-          { path: "majors", element: <ManageMajorsPage /> },
-          { path: "positions", element: <ManagePositionsPage /> },
-          { path: "skills", element: <ManageSkillsPage /> },
           { path: "semesters", element: <ManageSemestersPage /> },
           { path: "reports", element: <ReportsPage /> },
-          { path: "reports/moderation", element: <ForumModerationPage /> },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="announcements.any_scope" />,
+            children: [{ path: "notifications", element: <ModeratorAnnouncementsPage /> }],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="topics.manage" />,
+            children: [{ path: "import-topics", element: <ImportTopicsPage /> }],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="catalog.manage" />,
+            children: [
+              { path: "majors", element: <ManageMajorsPage /> },
+              { path: "positions", element: <ManagePositionsPage /> },
+              { path: "skills", element: <ManageSkillsPage /> },
+            ],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission={["reports.moderate", "reports.manage_terms"]} />,
+            children: [{ path: "reports/moderation", element: <ForumModerationPage /> }],
+          },
         ],
       },
     ],
