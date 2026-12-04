@@ -16,6 +16,7 @@ const APPLICATION_LABELS = {
   accepted: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
   approved: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
   rejected: { text: "Không được chọn", className: "border border-line-strong text-ink-faint dark:text-ink-faint" },
+  withdrawn: { text: "Đã rút đơn", className: "border border-line-strong text-ink-faint" },
 };
 
 const toList = (value) =>
@@ -140,7 +141,8 @@ export default function PostCard({ post, forum, currentUserId }) {
   const positions = isGroupPost ? toArrayPositions(post) : [];
   // Kỹ năng của bài cá nhân có thể là CSV hoặc chuỗi JSON.
   const skills = isGroupPost ? toList(post.required_skills || post.requiredSkills) : toArraySkills(post);
-  const status = APPLICATION_LABELS[String(post.myApplicationStatus || (post.hasApplied ? "pending" : "")).toLowerCase()];
+  const applicationStatus = String(post.myApplicationStatus || (post.hasApplied ? "pending" : "")).toLowerCase();
+  const status = APPLICATION_LABELS[applicationStatus];
   const deadline = post.applicationDeadline ? new Date(post.applicationDeadline) : null;
   const maxMembers = post.group?.maxMembers;
 
@@ -237,9 +239,15 @@ export default function PostCard({ post, forum, currentUserId }) {
         {/* Hàng hành động */}
         <div className="mt-4 flex flex-wrap items-center gap-1">
           {!author.isOwner && post.status !== "removed" && <PostReportButton post={post} /> }
-          {post.status === "removed" ? null : status ? (
+          {post.status !== "removed" && status && (
             <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}>{status.text}</span>
-          ) : isGroupPost ? (
+          )}
+          {isGroupPost && post.status !== "removed" && applicationStatus === "pending" && post.myApplicationId && (
+            <ActionButton onClick={() => forum.withdrawApplication(post)} disabled={Boolean(forum.withdrawingId)}>
+              Rút đơn
+            </ActionButton>
+          )}
+          {post.status === "removed" || (status && applicationStatus !== "withdrawn") ? null : isGroupPost ? (
             !author.isOwner &&
             !forum.membership.hasGroup && (
               <ActionButton primary icon={<Send size={16} />} onClick={() => forum.openApply(post)} disabled={forum.applyLoadingId === post.id}>

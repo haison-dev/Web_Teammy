@@ -7,4 +7,6 @@ export const recruitmentPostApi = {
   create: (payload) => httpClient.post("/recruitment-posts", payload),
   update: (postId, payload) => httpClient.put(`/recruitment-posts/${postId}`, payload),
   remove: (postId) => httpClient.delete(`/recruitment-posts/${postId}`),
+  withdrawApplication: (postId, applicationId) =>
+    httpClient.post(`/recruitment-posts/${postId}/applications/${applicationId}/withdraw`),
 };

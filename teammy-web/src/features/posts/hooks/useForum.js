@@ -98,6 +98,7 @@ export const useForum = () => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailPostId, setDetailPostId] = useState(null);
   const [applyLoadingId, setApplyLoadingId] = useState(null);
+  const [withdrawingId, setWithdrawingId] = useState(null);
   const [applyPost, setApplyPost] = useState(null);
 
   // Nhóm của mình (để biết vai trò và nhóm còn chỗ không), dùng chung bộ đệm với các trang nhóm.
@@ -256,22 +257,44 @@ export const useForum = () => {
     if (!id) return;
     setApplyLoadingId(id);
     try {
-      const res = await groupApi.applyViaPost(id, payload);
-      const newStatus = String(res?.data?.status || "").toLowerCase() || "pending";
+      await groupApi.applyViaPost(id, payload);
       updatePostEverywhere(id, (item) => ({
         ...item,
         hasApplied: true,
-        myApplicationStatus: newStatus,
-        myApplicationId: res?.data?.id || item?.myApplicationId || null,
+        myApplicationStatus: "pending",
         applicationsCount: (item.applicationsCount || 0) + 1,
       }));
       notify.success("Đã gửi yêu cầu tham gia nhóm!");
       setDetailOpen(false);
+      await queryClient.invalidateQueries({ queryKey: postKeys.all() });
     } catch {
       notify.error("Gửi lời mời thất bại.");
     } finally {
       setApplyLoadingId(null);
       setApplyPost(null);
+    }
+  };
+
+  const withdrawApplication = async (post) => {
+    if (!post?.id || !post.myApplicationId || post.myApplicationStatus !== "pending" || withdrawingId) return;
+    setWithdrawingId(post.id);
+    try {
+      const accepted = await confirm({
+        title: "Rút đơn ứng tuyển?",
+        content: `Nhóm sẽ không còn thấy đơn của bạn trong danh sách chờ duyệt cho bài “${post.title}”.`,
+        okText: "Rút đơn",
+        cancelText: "Hủy",
+        danger: true,
+      });
+      if (!accepted) return;
+      await recruitmentPostApi.withdrawApplication(post.id, post.myApplicationId);
+      updatePostEverywhere(post.id, (item) => ({ ...item, myApplicationStatus: "withdrawn" }));
+      notify.success("Đã rút đơn ứng tuyển.");
+    } catch (error) {
+      notify.error(getErrorMessage(error, "Không thể rút đơn ứng tuyển."));
+    } finally {
+      setWithdrawingId(null);
+      await queryClient.invalidateQueries({ queryKey: postKeys.all() });
     }
   };
 
@@ -359,6 +382,8 @@ export const useForum = () => {
     openApply: (post) => post?.id && setApplyPost(post),
     closeApply: () => setApplyPost(null),
     submitApply,
+    withdrawingId,
+    withdrawApplication,
     invite,
     goProfile: (userObj = {}) => {
       const id = typeof userObj === "string" ? userObj : resolveUserId(userObj);
