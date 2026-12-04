@@ -9,6 +9,29 @@ const DONE_TITLE = /done|hoàn thành|xong|complete/i;
 /** Cột "đã xong": cờ isDone của cột, hoặc tên cột mang nghĩa hoàn thành. */
 export const isDoneColumn = (meta) => Boolean(meta?.isDone) || DONE_TITLE.test(meta?.title || "");
 
+export function useWorkspaceReadSummary(board) {
+  return useMemo(() => {
+    const today = dayjs().startOf("day");
+    const tasks = Object.entries(board.columns ?? {}).flatMap(([columnId, items]) =>
+      items.map((task) => ({ ...task, done: isDoneColumn(board.columnMeta?.[columnId]) })),
+    );
+    const done = tasks.filter((task) => task.done).length;
+    const dated = tasks.filter((task) => !task.done && task.dueDate && dayjs(task.dueDate).isValid());
+    dated.sort((a, b) => dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf());
+    return {
+      total: tasks.length,
+      done,
+      progress: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
+      overdue: dated.filter((task) => dayjs(task.dueDate).isBefore(today)).length,
+      nextTasks: dated.slice(0, 5).map((task) => ({
+        task,
+        dueLabel: dayjs(task.dueDate).format("DD/MM/YYYY"),
+        overdue: dayjs(task.dueDate).isBefore(today),
+      })),
+    };
+  }, [board.columns, board.columnMeta]);
+}
+
 const personId = (p) => String(p?.id || p?.userId || p?.memberId || "");
 
 /**

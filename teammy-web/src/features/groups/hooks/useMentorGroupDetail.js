@@ -82,7 +82,7 @@ export const useMentorGroupDetail = () => {
     const storedTab = readStorage(`mentor-group:tab:${id}`);
     const storedWorkspaceTab = readStorage(`mentor-group:workspaceTab:${id}`);
     setActiveTab(MENTOR_GROUP_TABS.includes(storedTab) ? storedTab : "overview");
-    setActiveWorkspaceTab(MENTOR_WORKSPACE_TABS.includes(storedWorkspaceTab) ? storedWorkspaceTab : "kanban");
+    setActiveWorkspaceTab(MENTOR_WORKSPACE_TABS.includes(storedWorkspaceTab) ? storedWorkspaceTab : "overview");
   }, [id, loading]);
   useEffect(() => {
     if (id) writeStorage(`mentor-group:tab:${id}`, activeTab);
