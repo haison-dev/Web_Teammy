@@ -44,12 +44,20 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         var members = await db.GroupMembers
             .Where(m => m.GroupId == sourceGroupId && ActiveStatuses.Contains(m.Status))
             .ToListAsync(ct);
+        // Dòng pending chưa phải thành viên: không chuyển, chỉ đóng cùng nhóm nguồn để không vượt sĩ số.
         foreach (var member in members)
         {
+            if (member.Status == "pending")
+            {
+                member.Status = "removed";
+                member.LeftAt = now;
+                continue;
+            }
             member.GroupId = keepGroupId;
             member.Status = "member";
         }
         await db.SaveChangesAsync(ct);
+        members = members.Where(m => m.Status == "member").ToList();
 
         var movedTasks = await MoveWorkspaceAsync(sourceGroupId, keepGroupId, ct);
         var (topicMoved, released) = await MoveOrReleaseTopicAsync(source, keep, ct);
@@ -146,6 +154,8 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         if (keep.TopicId is not null)
             return (false, await ReleaseTopicAsync(source, ct));
 
+        // Khóa dòng đề tài để không nhóm nào khác giành được nó trong lúc nhả tạm.
+        await db.Topics.FromSqlInterpolated($"SELECT * FROM teammy.topics WITH (UPDLOCK, HOLDLOCK) WHERE topic_id = {topicId}").AsNoTracking().SingleAsync(ct);
         // Trigger chỉ cho gắn đề tài đang mở, nên nhả tạm rồi đóng lại sau khi gắn vào nhóm giữ lại.
         source.TopicId = null;
         await db.SaveChangesAsync(ct);
@@ -209,6 +219,9 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         var postIds = db.RecruitmentPosts.Where(p => p.GroupId == groupId).Select(p => p.PostId);
         await db.Candidates.Where(c => postIds.Contains(c.PostId) && c.Status == "pending")
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "rejected").SetProperty(c => c.UpdatedAt, now), ct);
+        // Đơn và lời mời do chính nhóm này gửi đi (qua bài hồ sơ của sinh viên) cũng phải rút.
+        await db.Candidates.Where(c => c.ApplicantGroupId == groupId && c.Status == "pending")
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "withdrawn").SetProperty(c => c.UpdatedAt, now), ct);
         await db.SaveChangesAsync(ct);
         return invitations.Select(i => (i.InvitationId, i.InviteeUserId)).ToList();
     }
