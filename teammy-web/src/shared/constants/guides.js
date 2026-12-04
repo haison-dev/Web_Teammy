@@ -3,6 +3,14 @@
 // Mỗi mục: { title, intro?, steps: (string | { title, text })[], tip? }
 
 export const GUIDES = {
+  announcements: {
+    title: "Thông báo",
+    steps: [
+      "Mở mục Thông báo đã nhận để xem nội dung và người gửi.",
+      "Mentor chọn một nhóm mình hướng dẫn để gửi thông báo. Quản trị viên gửi thông báo toàn hệ thống.",
+      "Kiểm tra phạm vi người nhận trong hộp thoại xác nhận trước khi gửi.",
+    ],
+  },
   mentorGroupDetail: {"title":"Chi tiết nhóm hướng dẫn","steps":["Tổng quan: đề tài, tiến độ, thành viên và hoạt động gần đây của nhóm.","Đánh giá: điểm đóng góp của từng thành viên theo công việc đã giao.","Không gian làm việc: xem bảng công việc, backlog và cột mốc của nhóm (chỉ xem).","Phản hồi: gửi nhận xét định kỳ; khi nhóm xin đóng, xác nhận hoặc từ chối ở dải thông báo trên cùng."]},
   semesterStudents: {"title":"Sinh viên theo học kỳ","steps":["Chọn học kỳ để xem danh sách sinh viên đủ điều kiện và trạng thái tài khoản.","Tải mẫu Excel, điền email, họ tên, mã sinh viên rồi bấm Nhập danh sách. Người chưa có tài khoản được tạo tài khoản kèm mật khẩu tạm trong tệp kết quả.","Sinh viên đã có tài khoản thì tìm và thêm ở mục Thêm sinh viên đã có tài khoản. Sinh viên mất mật khẩu tạm thì bấm Cấp lại mật khẩu tạm."],"tip":"Tệp mật khẩu tạm chỉ tải được một lần. Gửi riêng cho từng sinh viên rồi xóa tệp."},
   topicManagement: {"title":"Quản lý đề tài","steps":["Thêm đề tài, nhập email mentor phụ trách (nhiều mentor ngăn cách bằng dấu phẩy).","Nhập nhiều đề tài cùng lúc bằng gói Excel ở nút Nhập Excel.","Đề tài đã có nhóm nhận thì không xóa được; muốn đổi đề tài của nhóm, dùng trang Giám sát nhóm."]},

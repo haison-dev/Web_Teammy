@@ -29,6 +29,7 @@ const MENUS = {
     { key: "topics", label: "Đề tài", path: "/discover", Icon: BookOpen },
     { key: "mentors", label: "Mentor", path: "/mentors", Icon: GraduationCap },
     { key: "forum", label: "Diễn đàn", path: "/forum", Icon: Newspaper },
+    { key: "announcements", label: "Thông báo", path: "/announcements", Icon: BellRing },
     { key: "messages", label: "Tin nhắn", path: "/messages", Icon: MessageSquare },
   ],
   mentor: [
@@ -37,6 +38,7 @@ const MENUS = {
     { key: "groups", label: "Nhóm hướng dẫn", path: "/mentor/my-groups", Icon: Users },
     { key: "topics", label: "Đề tài", path: "/mentor/my-topics", Icon: BookOpen },
     { key: "discover", label: "Tìm nhóm", path: "/mentor/discover", Icon: Compass },
+    { key: "announcements", label: "Thông báo", path: "/mentor/announcements", Icon: BellRing },
     { key: "messages", label: "Tin nhắn", path: "/mentor/messages", Icon: MessageSquare },
   ],
   moderator: [
@@ -57,7 +59,7 @@ const MENUS = {
       ],
     },
     { key: "semesters", label: "Học kỳ", path: "/moderator/semesters", Icon: CalendarDays, permission: ["semesters.manage", "semesters.policy"] },
-    { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
+    { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing, match: ["/moderator/notifications", "/moderator/announcements"] },
     { key: "moderation", label: "Kiểm duyệt", path: "/moderator/reports/moderation", Icon: ShieldCheck, permission: ["reports.moderate", "reports.manage_terms"] },
     // end: trang Kiểm duyệt nằm dưới /moderator/reports/moderation nhưng là mục riêng.
     { key: "reports", label: "Báo cáo", path: "/moderator/reports", end: true, Icon: FileBarChart, permission: "reports.export" },
@@ -68,6 +70,7 @@ const MENUS = {
     { key: "roles", label: "Phân quyền", path: "/admin/roles", Icon: KeyRound, permission: "roles.manage_permissions" },
     { key: "moderation", label: "Kiểm duyệt", path: "/admin/moderation", Icon: ShieldCheck, permission: ["reports.moderate", "reports.manage_terms"] },
     { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History, permission: "system.audit_logs" },
+    { key: "announcements", label: "Thông báo", path: "/admin/announcements", Icon: BellRing },
     // Trang nghiệp vụ của điều phối viên ở chế độ chỉ đọc (business.view): nút sửa bị ẩn theo quyền, API ghi vẫn từ chối.
     {
       key: "business",
