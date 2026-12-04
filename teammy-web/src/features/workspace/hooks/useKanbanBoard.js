@@ -270,13 +270,16 @@ export function useKanbanBoard(groupId, options = {}) {
       setTimeout(() => handleRealtimeChange(changes), 800);
       return;
     }
-    const boardChanged = changes.some((c) => c.entity !== "comment");
+    const boardChanged = changes.some((c) => c.entity !== "comment" || c.action === "COMMENT_DELETED");
     if (boardChanged) await fetchBoard({ showLoading: false });
     const taskIds = new Set();
     changes.forEach((c) => {
       if (c.entity === "*") return;
       if (c.entity === "comment" && c.action === "COMMENT_ADDED" && c.entityId) taskIds.add(c.entityId);
-      if (c.entity === "comment" && c.action === "COMMENT_DELETED" && selectedTaskRef.current?.id) taskIds.add(selectedTaskRef.current.id);
+      // Khi sửa hoặc xóa, sự kiện mang ID bình luận. Tải lại bình luận của công việc đang mở.
+      if (c.entity === "comment" && ["COMMENT_UPDATED", "COMMENT_DELETED"].includes(c.action) && selectedTaskRef.current?.id) {
+        taskIds.add(selectedTaskRef.current.id);
+      }
     });
     if (changes.some((c) => c.entity === "*") && selectedTaskRef.current?.id) taskIds.add(selectedTaskRef.current.id);
     await Promise.all([...taskIds].map((taskId) => loadTaskComments(taskId, { fresh: true })));

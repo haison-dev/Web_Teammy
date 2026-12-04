@@ -66,11 +66,15 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
       priority: task.priority || "",
       description: task.description || "",
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task, columnMeta]);
+
+  // Giữ nội dung đang soạn khi một tab khác cập nhật công việc hoặc bình luận.
+  useEffect(() => {
     setCommentText("");
     setEditingCommentId(null);
     setEditingContent("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task, columnMeta]);
+  }, [task?.id]);
 
   // Tệp đính kèm của task (lưu đệm theo task; mở lại task không tải lại). Lỗi thì coi như chưa có tệp.
   const filesKey = workspaceKeys.taskFiles(groupId, task?.id);
@@ -107,7 +111,8 @@ export const useTaskDetail = ({ task, members = [], groupDetail = null, columnMe
   /** Lưu một trường văn bản khi rời ô (title, description). */
   const saveField = (field) => {
     if (!task || readOnly) return;
-    board.updateTaskFields(task.id, { [field]: form[field] || "" });
+    const value = form[field] || "";
+    if (value !== (task[field] || "")) board.updateTaskFields(task.id, { [field]: value });
   };
 
   const changeDueDate = (value) => {

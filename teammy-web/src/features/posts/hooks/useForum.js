@@ -160,9 +160,8 @@ export const useForum = () => {
     ),
   );
 
-  // Diễn đàn realtime: người khác đăng, sửa hoặc xóa bài thì danh sách tự tải lại nền (dồn nhiều sự kiện thành một lần tải).
+  // Tự tải lại danh sách khi có bài thay đổi, kể cả thao tác từ tab khác của cùng tài khoản.
   // Kết quả tìm kiếm nằm ở bộ đệm riêng nên không bị đè.
-  const myUserId = useAuthStore((state) => state.userInfo?.userId);
   useEffect(() => {
     let timer = null;
     const refresh = () => {
@@ -170,10 +169,7 @@ export const useForum = () => {
       timer = setTimeout(() => queryClient.invalidateQueries({ queryKey: postKeys.all() }), 600);
     };
     realtimeClient.joinForum();
-    const offChanged = realtimeClient.on("ForumChanged", (change) => {
-      if (change?.actorId && change.actorId === myUserId) return;
-      refresh();
-    });
+    const offChanged = realtimeClient.on("ForumChanged", refresh);
     const offReconnected = realtimeClient.on("Reconnected", refresh);
     return () => {
       clearTimeout(timer);
@@ -181,7 +177,7 @@ export const useForum = () => {
       offReconnected();
       realtimeClient.leaveForum();
     };
-  }, [queryClient, myUserId]);
+  }, [queryClient]);
 
   useEffect(() => {
     setPage(1);
