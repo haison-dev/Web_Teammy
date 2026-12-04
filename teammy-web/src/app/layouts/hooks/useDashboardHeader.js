@@ -4,7 +4,7 @@ import { authQueries } from "@/features/auth/api/authQueries";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { useActivityInbox } from "./useGroupActivityNotifications";
 import { realtimeClient } from "@/shared/realtime/realtimeClient";
-import { moderationKeys } from "@/features/posts/api/moderationApi";
+import { moderationKeys } from "@/features/posts/api/moderationQueries";
 import { todoKeys } from "@/features/todos/api/todoQueries";
 import { useGroupStatusNotifications } from "./useGroupStatusNotifications";
 
@@ -32,7 +32,7 @@ export const useDashboardHeader = () => {
       title: "Có báo cáo vi phạm mới", message: "Mở trang kiểm duyệt để xem nội dung.", time: "vừa xong",
     }, ...prev]);
     setUnreadCount((prev) => prev + 1);
-    void queryClient.invalidateQueries({ queryKey: moderationKeys.reports });
+    void queryClient.invalidateQueries({ queryKey: moderationKeys.reports() });
     void queryClient.invalidateQueries({ queryKey: todoKeys.all() });
   }), [queryClient, role]);
 

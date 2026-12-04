@@ -1,5 +1,5 @@
 ﻿import { useQuery } from "@tanstack/react-query";
-import { moderationApi } from "@/features/posts/api/moderationApi";
+import { moderationQueries } from "@/features/posts/api/moderationQueries";
 import PostReportButton from "@/features/posts/components/PostReportButton";
 import Avatar from "@/shared/components/Avatar";
 import { useState } from "react";
@@ -136,10 +136,7 @@ export default function PostCard({ post, forum, currentUserId }) {
     };
   }
 
-  const removal = useQuery({ queryKey: ["moderation", "removal", post.id],
-    enabled: Boolean(author.isOwner && post.status === "removed"),
-    queryFn: async () => (await moderationApi.removalReason(post.id)).data,
-  });
+  const removal = useQuery({ ...moderationQueries.removal(post.id), enabled: Boolean(author.isOwner && post.status === "removed") });
   const positions = isGroupPost ? toArrayPositions(post) : [];
   // Kỹ năng của bài cá nhân có thể là CSV hoặc chuỗi JSON.
   const skills = isGroupPost ? toList(post.required_skills || post.requiredSkills) : toArraySkills(post);
