@@ -7,7 +7,7 @@ import { AdminPage, Badge, EmptyBlock, Panel, SearchInput, SelectFilter, Toolbar
 
 const STATUS = {
   open: { label: "Đang mở", tone: "emerald" },
-  closed: { label: "Đã đóng", tone: "rose" },
+  closed: { label: "Đã đóng", tone: "slate" },
   block: { label: "Bị khóa", tone: "amber" },
 };
 const statusOf = (s) => {

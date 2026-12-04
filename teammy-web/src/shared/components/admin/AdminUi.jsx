@@ -60,7 +60,7 @@ export function StatCard({ icon, label, value, tone = "blue", hint }) {
 }
 
 export function Badge({ tone = "slate", children }) {
-  return <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold ${TONES[tone]?.chip || TONES.slate.chip}`}>{children}</span>;
+  return <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-bold ${TONES[tone]?.chip || TONES.slate.chip}`}>{children}</span>;
 }
 
 export function EmptyBlock({ icon, title, children }) {
@@ -122,7 +122,7 @@ export function Field({ label, error, hint, children }) {
 }
 
 /** Nút chọn tệp Excel để import: dùng inputProps từ useExcelImport. */
-export function ImportButton({ inputProps, importing, label = "Import Excel" }) {
+export function ImportButton({ inputProps, importing, label = "Nhập Excel" }) {
   return (
     <label className={`btn-outline cursor-pointer px-4 py-2 text-sm ${importing ? "pointer-events-none opacity-60" : ""}`}>
       <Upload size={15} /> {importing ? "Đang nhập..." : label}

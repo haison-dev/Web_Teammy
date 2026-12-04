@@ -8,7 +8,7 @@ import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 
 // Quản lý đề tài (điều phối viên): danh sách, lọc, xem chi tiết, thêm/sửa/xóa, import. Logic: useTopicManagement, useTopicForm, useTopicDetail.
 
-const STATUS_LABEL = { open: "Mở", closed: "Đóng", available: "Mở" };
+const STATUS_LABEL = { open: "Đang mở", closed: "Đã đóng", available: "Đang mở" };
 
 function TopicFormModal({ open, topic, onClose, onSuccess }) {
   const t = useTopicForm({ open, topic, onClose, onSuccess });
@@ -62,8 +62,8 @@ function TopicFormModal({ open, topic, onClose, onSuccess }) {
           </Field>
           <Field label="Trạng thái" error={form.errors.status}>
             <select className={FIELD_CLASS} value={form.values.status ?? "open"} onChange={(e) => form.setFieldValue("status", e.target.value)}>
-              <option value="open">Mở</option>
-              <option value="closed">Đóng</option>
+              <option value="open">Đang mở</option>
+              <option value="closed">Đã đóng</option>
             </select>
           </Field>
         </div>
@@ -92,7 +92,7 @@ function TopicDetailModal({ open, onClose, topicId, topic }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-xl font-bold text-ink">{s.title}</h3>
-            <Badge tone={s.isOpen ? "emerald" : "rose"}>{s.isOpen ? "Mở" : "Đóng"}</Badge>
+            <Badge tone={s.isOpen ? "emerald" : "slate"}>{s.isOpen ? "Đang mở" : "Đã đóng"}</Badge>
           </div>
           <p className="whitespace-pre-line text-sm leading-6 text-ink-soft dark:text-ink-faint">{s.description}</p>
           <dl className="divide-y divide-line rounded-xl border border-line text-sm dark:divide-line">
@@ -139,7 +139,7 @@ export default function TopicManagementPage() {
     { key: "mentorName", header: "Mentor", render: (t) => t.mentorName || <span className="text-ink-faint">—</span> },
     { key: "groupName", header: "Nhóm", render: (t) => (t.groupName ? <Badge tone="amber">{t.groupName}</Badge> : <span className="text-ink-faint">Chưa có</span>) },
     { key: "createdAt", header: "Ngày tạo", className: "whitespace-nowrap" },
-    { key: "status", header: "Trạng thái", render: (t) => <Badge tone={t.status === "closed" ? "rose" : "emerald"}>{STATUS_LABEL[t.status] || t.status}</Badge> },
+    { key: "status", header: "Trạng thái", render: (t) => <Badge tone={t.status === "closed" ? "slate" : "emerald"}>{STATUS_LABEL[t.status] || t.status}</Badge> },
     {
       key: "actions",
       header: "",
@@ -163,7 +163,7 @@ export default function TopicManagementPage() {
       actions={
         <>
           <button type="button" onClick={p.goToImport} className="btn-outline px-4 py-2 text-sm">
-            <Upload size={15} /> Import
+            <Upload size={15} /> Nhập Excel
           </button>
           <button type="button" onClick={p.openCreate} className="btn-primary px-4 py-2 text-sm">
             <Plus size={16} /> Thêm đề tài
@@ -172,13 +172,13 @@ export default function TopicManagementPage() {
       }
     >
       <Toolbar>
-        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm theo tên, mentor, chuyên ngành..." />
+        <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm đề tài, mentor..." />
         <SelectFilter
           value={p.filters.status === ALL_STATUS ? "" : p.filters.status}
           onChange={(v) => p.setFilter("status", v || ALL_STATUS)}
           options={[
-            { value: "open", label: "Mở" },
-            { value: "closed", label: "Đóng" },
+            { value: "open", label: "Đang mở" },
+            { value: "closed", label: "Đã đóng" },
           ]}
           placeholder="Mọi trạng thái"
         />

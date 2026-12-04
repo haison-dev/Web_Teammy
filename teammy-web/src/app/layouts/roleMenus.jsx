@@ -7,6 +7,7 @@
   FileBarChart,
   GraduationCap,
   History,
+  KeyRound,
   Home,
   Library,
   MailOpen,
@@ -57,12 +58,13 @@ const MENUS = {
     { key: "semesters", label: "Học kỳ", path: "/moderator/semesters", Icon: CalendarDays, permission: ["semesters.manage", "semesters.policy"] },
     { key: "announcements", label: "Thông báo", path: "/moderator/notifications", Icon: BellRing },
     { key: "moderation", label: "Kiểm duyệt", path: "/moderator/reports/moderation", Icon: ShieldCheck, permission: ["reports.moderate", "reports.manage_terms"] },
-    { key: "reports", label: "Báo cáo", path: "/moderator/reports", Icon: FileBarChart, permission: "reports.export" },
+    // end: trang Kiểm duyệt nằm dưới /moderator/reports/moderation nhưng là mục riêng.
+    { key: "reports", label: "Báo cáo", path: "/moderator/reports", end: true, Icon: FileBarChart, permission: "reports.export" },
   ],
   admin: [
     { key: "dashboard", label: "Tổng quan", path: "/admin/dashboard", Icon: Home },
     { key: "users", label: "Người dùng", path: "/admin/users", Icon: Users, match: ["/admin/users", "/admin/import-users"], permission: "users.view" },
-    { key: "roles", label: "Phân quyền", path: "/admin/roles", Icon: ShieldCheck, permission: "roles.manage_permissions" },
+    { key: "roles", label: "Phân quyền", path: "/admin/roles", Icon: KeyRound, permission: "roles.manage_permissions" },
     { key: "moderation", label: "Kiểm duyệt", path: "/admin/moderation", Icon: ShieldCheck, permission: ["reports.moderate", "reports.manage_terms"] },
     { key: "logs", label: "Nhật ký", path: "/admin/logs", Icon: History, permission: "system.audit_logs" },
   ],

@@ -89,12 +89,17 @@
   }
 }
 
-/* Nút: dạng viên thuốc. Padding và cỡ chữ do nơi dùng quyết định. */
+/* Nút: dạng viên thuốc. Mặc định cao bằng field-input (px-4 py-2.5 text-sm) để đứng cạnh ô nhập không lệch;
+   nơi dùng ghi px-*, py-*, text-* để đổi cỡ. */
 @utility btn-base {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: --spacing(1.5);
+  padding-inline: --spacing(4);
+  padding-block: --spacing(2.5);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
   border-radius: 9999px;
   cursor: pointer;
   font-weight: 600;
@@ -152,6 +157,7 @@
 /* Nút tròn chỉ có icon (chuông, đóng...). Kích thước do nơi dùng quyết định. */
 @utility btn-icon {
   @apply btn-base text-ink-soft hover:bg-sunken hover:text-ink;
+  padding: 0;
 }
 
 /* Thẻ: bo lớn, viền mảnh, bóng mềm. */

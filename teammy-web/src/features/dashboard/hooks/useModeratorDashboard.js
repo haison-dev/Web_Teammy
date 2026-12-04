@@ -7,15 +7,15 @@ import { useQueryError } from "@/shared/hooks/useQueryError";
 import { notify } from "@/shared/feedback/feedbackStore";
 
 export const MODERATOR_STAT_CARDS = [
-  { key: "totalGroups", title: "Tổng Nhóm", field: "totalGroups" },
-  { key: "groupsMissingTopic", title: "Nhóm Thiếu Chủ Đề", field: "groupsWithoutTopic" },
-  { key: "groupsMissingMember", title: "Nhóm Thiếu Thành Viên", field: "groupsWithoutMember" },
-  { key: "studentsWithoutGroup", title: "Sinh Viên Không Có Nhóm", field: "studentsWithoutGroup" },
+  { key: "totalGroups", title: "Tổng số nhóm", field: "totalGroups" },
+  { key: "groupsMissingTopic", title: "Nhóm chưa có đề tài", field: "groupsWithoutTopic" },
+  { key: "groupsMissingMember", title: "Nhóm thiếu thành viên", field: "groupsWithoutMember" },
+  { key: "studentsWithoutGroup", title: "Sinh viên chưa có nhóm", field: "studentsWithoutGroup" },
 ];
 
-/** Trạng thái nhóm/đề tài → loại hiển thị ("success" | "warning" | "error" | "default"). */
-export const GROUP_STATUS_TONE = { recruiting: "warning", active: "success", closed: "error" };
-export const TOPIC_STATUS_TONE = { open: "success", closed: "error" };
+/** Trạng thái nhóm/đề tài → loại hiển thị ("success" | "info" | "warning" | "default"). */
+export const GROUP_STATUS_TONE = { recruiting: "success", active: "info", pending_close: "warning", closed: "default" };
+export const TOPIC_STATUS_TONE = { open: "success", closed: "default" };
 
 const RECENT_TOPICS_PARAMS = { pageSize: 5 };
 
@@ -30,7 +30,7 @@ export const useModeratorDashboard = () => {
   });
 
   const statsQuery = useQuery(dashboardQueries.moderator(selectedSemesterId));
-  useQueryError(statsQuery.error, () => notify.error("Lỗi", "Failed to load dashboard statistics"));
+  useQueryError(statsQuery.error, () => notify.error("Lỗi", "Không tải được số liệu tổng quan."));
   // Danh sách nhóm dùng chung bộ đệm với trang Quản lý nhóm.
   const groupsQuery = useQuery({ ...groupQueries.list(), select: (list) => list.slice(0, 5) });
   const topicsQuery = useQuery({ ...topicQueries.list(RECENT_TOPICS_PARAMS), select: (list) => list.slice(0, 5) });

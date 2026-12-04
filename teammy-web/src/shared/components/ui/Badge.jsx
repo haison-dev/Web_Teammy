@@ -4,6 +4,8 @@ const TONES = {
   neutral: "bg-sunken text-ink-soft",
   brand: "bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200",
   green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  // Tên khác của green: Panel và StatCard dùng "emerald", nhiều trang ghi theo.
+  emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   amber: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300",
   rose: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
   blue: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",

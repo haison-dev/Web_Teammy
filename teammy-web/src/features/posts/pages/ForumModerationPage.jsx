@@ -5,6 +5,7 @@ import { moderationApi, moderationKeys } from "@/features/posts/api/moderationAp
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import Field from "@/shared/components/ui/Field";
 import PageHeader from "@/shared/components/ui/PageHeader";
+import { GUIDES } from "@/shared/constants/guides";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 
@@ -45,18 +46,22 @@ function TermsPanel() {
         <Field label="Ngôn ngữ"><select className="field-input" value={term.language} onChange={(e) => patch("language", e.target.value)}><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select></Field>
         <Field label="Cách xử lý"><select className="field-input" value={term.severity} onChange={(e) => patch("severity", e.target.value)}><option value="flag">Đánh dấu</option><option value="block">Chặn đăng</option></select></Field>
         <div className="flex items-center gap-2">
-          <label className="flex gap-2 text-sm"><input type="checkbox" checked={term.isActive} onChange={(e) => patch("isActive", e.target.checked)} /> Áp dụng</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={term.isActive} onChange={(e) => patch("isActive", e.target.checked)} /> Áp dụng</label>
           <button className="btn-primary" disabled={saving || !term.term.trim()}>Lưu</button>
         </div>
       </form>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => run(event, true)}>
-        <Field label="Nhập Excel" hint="Cột Term, Language (vi/en), Severity (flag/block).">
-          <input type="file" accept=".xlsx" className="field-input" onChange={(e) => setFile(e.target.files?.[0])} />
-        </Field>
-        <button className="btn-outline" disabled={saving || !file}>Nhập từ ngữ</button>
+      {/* Gợi ý đặt dưới cả hàng để nút thẳng hàng với ô chọn tệp. */}
+      <form onSubmit={(event) => run(event, true)}>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Nhập Excel">
+            <input type="file" accept=".xlsx" className="field-input" onChange={(e) => setFile(e.target.files?.[0])} />
+          </Field>
+          <button className="btn-outline" disabled={saving || !file}>Nhập từ ngữ</button>
+        </div>
+        <p className="mt-1 text-xs text-ink-faint">Cột Term, Language (vi/en), Severity (flag/block).</p>
       </form>
-      {isError && <p role="alert">Không tải được danh sách từ ngữ.</p>}
-      <ul className="divide-y divide-line">{data?.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2 text-sm">
+      {isError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Không tải được danh sách từ ngữ.</p>}
+      <ul className="divide-y divide-line">{data?.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
         <span>{item.term} · {item.language} · {item.severity === "block" ? "Chặn đăng" : "Đánh dấu"}{!item.isActive && " · Tắt"}</span>
         <button type="button" className="btn-outline" onClick={() => setTerm(item)}>Sửa</button>
       </li>)}</ul>
@@ -90,7 +95,7 @@ function SanctionsPanel({ userId }) {
       {data?.length === 0 && <p className="text-sm">Chưa có cảnh cáo hoặc lệnh khóa.</p>}
       <ul className="divide-y divide-line">{data?.map((item) => {
         const active = item.type === "lock" && !item.revokedAt && (!item.endsAt || new Date(item.endsAt) > new Date());
-        return <li key={item.id} className="flex justify-between gap-3 py-2 text-sm">
+        return <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
           <span>{item.type === "lock" ? "Khóa" : "Cảnh cáo"} · {item.reason}
             {item.endsAt && ` · Đến ${new Date(item.endsAt).toLocaleString("vi-VN")}`}
             {item.revokedAt && " · Đã mở khóa"}</span>
@@ -140,7 +145,7 @@ export default function ForumModerationPage() {
   }
   return (
     <div className="space-y-5">
-      <PageHeader title="Kiểm duyệt diễn đàn" />
+      <PageHeader title="Kiểm duyệt diễn đàn" description="Xử lý báo cáo vi phạm, xem lịch sử tài khoản và quản lý từ ngữ kiểm duyệt." guide={GUIDES.forumModeration} />
       {!canModerate && !canManageTerms && <p role="alert">Bạn không có quyền kiểm duyệt.</p>}
       {canModerate && <>
         <section className="card-raised space-y-4 p-5">
@@ -151,12 +156,12 @@ export default function ForumModerationPage() {
             <Field label="Nguồn"><select className="field-input" value={filter.source} onChange={(e) => updateFilter("source", e.target.value)}>
               <option value="">Tất cả</option><option value="auto">Tự động</option><option value="user">Sinh viên</option>
             </select></Field>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={filter.repeatOnly} onChange={(e) => updateFilter("repeatOnly", e.target.checked)} /> Tái phạm</label>
+            <label className="flex h-10.5 items-center gap-2 text-sm"><input type="checkbox" checked={filter.repeatOnly} onChange={(e) => updateFilter("repeatOnly", e.target.checked)} /> Tái phạm</label>
             {userId && <button className="btn-outline" onClick={() => { setUserId(null); updateFilter("page", 1); }}>Bỏ lọc tài khoản</button>}
           </div>
-          {reports.isPending && <p role="status">Đang tải báo cáo…</p>}
-          {reports.isError && <p role="alert">Không tải được báo cáo.</p>}
-          {reports.data?.length === 0 && <p>Không có báo cáo phù hợp.</p>}
+          {reports.isPending && <p role="status" className="text-sm text-ink-soft">Đang tải báo cáo…</p>}
+          {reports.isError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Không tải được báo cáo.</p>}
+          {reports.data?.length === 0 && <p className="text-sm text-ink-soft">Không có báo cáo phù hợp.</p>}
           <ul className="divide-y divide-line">{reports.data?.map((item) => <li key={item.id} className="space-y-2 py-4">
             <p className="text-sm text-ink-soft">{item.targetName ?? "Chưa xác định tác giả"} · {STATUSES[item.status] ?? item.status} · {item.source === "auto" ? "Tự động" : "Sinh viên báo cáo"}{item.repeatCount >= 3 && " · Tái phạm"}</p>
             <p className="font-medium">{item.reason}</p>

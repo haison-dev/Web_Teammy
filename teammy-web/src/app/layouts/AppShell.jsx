@@ -110,7 +110,10 @@ function AccountMenu({ userInfo, role, profilePath, onSignOut }) {
 }
 
 export default function AppShell({ menus, homePath, profilePath, userInfo, role, bell, onSignOut, children }) {
-  const nav = menus.map((item) => (item.children ? <NavMenu key={item.key} item={item} /> : <NavItem key={item.key} item={item} />));
+  const compact = menus.length > 7;
+  const nav = menus.map((item) =>
+    item.children ? <NavMenu key={item.key} item={item} compact={compact} /> : <NavItem key={item.key} item={item} compact={compact} />,
+  );
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">

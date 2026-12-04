@@ -42,7 +42,8 @@ export default function ManageRolesPage() {
                       const reason = page.lockReason(permission, role.key);
                       return (
                         <td key={role.key} className="p-4 text-center">
-                          <span className="inline-flex items-center gap-1" title={reason || undefined}>
+                          {/* Ổ khóa đặt tuyệt đối để ô tích luôn nằm giữa cột như các ô khác. */}
+                          <span className="relative inline-flex items-center" title={reason || undefined}>
                             <input
                               type="checkbox"
                               className="h-4 w-4"
@@ -51,7 +52,7 @@ export default function ManageRolesPage() {
                               disabled={Boolean(reason) || Boolean(page.pendingRole)}
                               onChange={() => page.toggle(role.key, permission)}
                             />
-                            {reason && <Lock size={12} className="text-ink-soft" aria-hidden="true" />}
+                            {reason && <Lock size={12} className="absolute left-full ml-1 text-ink-soft" aria-hidden="true" />}
                           </span>
                         </td>
                       );

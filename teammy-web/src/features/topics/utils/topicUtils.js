@@ -57,11 +57,11 @@ export const openFileLink = (url, fileName) => {
   document.body.removeChild(link);
 };
 
-/** Nhãn trạng thái đề tài: "open" → Open, còn lại → Closed. */
+/** Nhãn trạng thái đề tài: "open" → Đang mở, còn lại → Đã đóng. */
 export const getStatusLabel = (status) =>
   String(status || "").toLowerCase() === "open"
-    ? "Mở"
-    : "Đóng";
+    ? "Đang mở"
+    : "Đã đóng";
 
 const MAJOR_TONES = [
   "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-300",

@@ -3,6 +3,7 @@
 // Mỗi mục: { title, intro?, steps: (string | { title, text })[], tip? }
 
 export const GUIDES = {
+  forumModeration: {"title":"Kiểm duyệt diễn đàn","steps":["Lọc báo cáo theo trạng thái, nguồn hoặc chỉ xem tài khoản tái phạm. Bấm Xử lý để bỏ qua, gỡ bài, cảnh cáo hoặc khóa tài khoản, kèm lý do.","Lịch sử tài khoản cho thấy các lần cảnh cáo và lệnh khóa; lệnh khóa còn hiệu lực có thể mở sớm.","Từ ngữ kiểm duyệt: mức Chặn đăng từ chối bài ngay, mức Đánh dấu vẫn cho đăng nhưng tạo báo cáo để xem lại. Có thể nhập nhiều từ bằng tệp Excel."]},
   forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
   messages: {"title":"Sử dụng tin nhắn","steps":["Chọn cuộc trò chuyện ở danh sách bên trái. Dùng bộ lọc để đổi giữa tin cá nhân và nhóm.","Mở hồ sơ người dùng để bắt đầu một cuộc trò chuyện mới."]},
   profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn và ít nhất ba kỹ năng."]},

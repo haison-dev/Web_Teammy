@@ -31,7 +31,7 @@ export default function PostReportButton({ post }) {
 
   return (
     <>
-      <button type="button" className="btn-outline" disabled={reported} onClick={() => setOpen(true)}>
+      <button type="button" className="btn-outline px-3 py-1.5 text-xs" disabled={reported} onClick={() => setOpen(true)}>
         <Flag size={14} />{reported ? "Đã báo cáo" : "Báo cáo bài này"}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Báo cáo bài đăng" description={post.title}

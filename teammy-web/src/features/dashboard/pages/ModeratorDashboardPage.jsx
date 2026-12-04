@@ -13,9 +13,9 @@ const CARD_STYLES = {
   studentsWithoutGroup: { icon: <AlertCircle size={20} />, tone: "rose" },
 };
 
-const BADGE_TONE = { success: "emerald", warning: "amber", error: "rose", default: "slate" };
-const GROUP_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng" };
-const TOPIC_LABEL = { open: "Mở", closed: "Đóng" };
+const BADGE_TONE = { success: "emerald", info: "blue", warning: "amber", error: "rose", default: "slate" };
+const GROUP_LABEL = { recruiting: "Đang tuyển", active: "Đang làm đồ án", pending_close: "Chờ đóng nhóm", closed: "Đã đóng" };
+const TOPIC_LABEL = { open: "Đang mở", closed: "Đã đóng" };
 
 export default function ModeratorDashboardPage() {
   const p = useModeratorDashboard();

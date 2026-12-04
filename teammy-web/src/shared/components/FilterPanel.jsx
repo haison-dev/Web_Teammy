@@ -26,9 +26,9 @@ export function FilterRow({ active, onClick, icon, label, count }) {
       }`}
     >
       {icon && <span className={`flex w-5 shrink-0 justify-center ${active ? "text-brand-600 dark:text-brand-300" : "text-ink-faint"}`}>{icon}</span>}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 break-words leading-5">{label}</span>
       {count !== undefined && (
-        <span className={`min-w-[1.5rem] rounded-full px-2 text-center text-xs font-bold leading-5 ${active ? "bg-brand-500 text-white" : "bg-sunken text-ink-faint"}`}>
+        <span className={`min-w-[1.5rem] shrink-0 rounded-full px-2 text-center text-xs font-bold leading-5 ${active ? "bg-brand-500 text-white" : "bg-sunken text-ink-faint"}`}>
           {count}
         </span>
       )}
