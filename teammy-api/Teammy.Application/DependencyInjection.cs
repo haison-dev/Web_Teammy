@@ -18,7 +18,7 @@ using Teammy.Application.Reports.Services;
 using Teammy.Application.Semesters.Services;
 using Teammy.Application.Skills.Services;
 using Teammy.Application.Todos.Services;
-using Teammy.Application.Moderation;
+using Teammy.Application.Moderation.Services;
 using Teammy.Application.Topics.Services;
 using Teammy.Application.Users.Services;
 
@@ -46,7 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupMonitoringService, GroupMonitoringService>();
         services.AddScoped<IGroupMembershipService, GroupMembershipService>();
         services.AddScoped<IGroupInterventionService, GroupInterventionService>();
-        services.AddScoped<GroupTopicMentorService>();
+        services.AddScoped<IGroupTopicMentorService, GroupTopicMentorService>();
         services.AddScoped<IWorkspaceWriteService, WorkspaceWriteService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IKanbanService, KanbanService>();
@@ -61,7 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ISemesterStudentService, SemesterStudentService>();
         services.AddScoped<ISkillDictionaryService, SkillDictionaryService>();
         services.AddScoped<ITodoService, TodoService>();
-        services.AddScoped<ForumModerationService>();
+        services.AddScoped<IForumModerationService, ForumModerationService>();
         services.AddScoped<ITopicService, TopicService>();
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<IUserProfileService, UserProfileService>();

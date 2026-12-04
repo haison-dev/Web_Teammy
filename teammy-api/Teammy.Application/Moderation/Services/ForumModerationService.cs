@@ -3,11 +3,9 @@ using Teammy.Application.Activity.Services;
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
-using Teammy.Application.Common.Utils;
-using Teammy.Application.Invitations.Dtos;
 using Teammy.Domain.Authorization;
 
-namespace Teammy.Application.Moderation;
+namespace Teammy.Application.Moderation.Services;
 
 public sealed class ForumModerationService(
     IForumModerationRepository reports,
@@ -25,7 +23,7 @@ public sealed class ForumModerationService(
     IRecruitmentPostRepository posts,
     ISpreadsheetService spreadsheets,
     IForumNotifier forumNotifier,
-    Microsoft.Extensions.Logging.ILogger<ForumModerationService> logger)
+    Microsoft.Extensions.Logging.ILogger<ForumModerationService> logger) : IForumModerationService
 {
     public Task<IReadOnlyList<ModerationReportDto>> ListReportsAsync(string? status, string? source,
         Guid? targetUserId, bool repeatOnly, int page, CancellationToken ct)

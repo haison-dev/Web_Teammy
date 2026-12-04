@@ -4,13 +4,13 @@ using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Dtos;
 using Microsoft.Extensions.Logging;
 using Teammy.Application.Posts.Dtos;
-using Teammy.Application.Moderation;
+using Teammy.Application.Moderation.Services;
 
 namespace Teammy.Application.Posts.Services;
 
 public sealed class ProfilePostService(
     IRecruitmentPostRepository repo,
-    ForumModerationService moderation,
+    IForumModerationService moderation,
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
     IGroupMembershipService membership,

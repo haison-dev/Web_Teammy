@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Posts.Dtos;
-using Teammy.Application.Moderation;
+using Teammy.Application.Moderation.Services;
 
 namespace Teammy.Application.Posts.Services;
 
@@ -18,7 +18,7 @@ public sealed class RecruitmentPostService(
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
     IGroupRepository groups,
-    ForumModerationService moderation,
+    IForumModerationService moderation,
     IGroupMembershipService membership,
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
