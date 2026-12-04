@@ -146,7 +146,7 @@ export const normalizeGroup = (group, idx = 0) => {
   return {
     id: String(group.groupId || group.id || `G-${idx + 1}`),
     title: group.name || group.title || `Group ${idx + 1}`,
-    description: group.description || "No description yet.",
+    description: group.description || "",
     status: (group.status || "recruiting").toLowerCase(),
     field:
       group.field ||
@@ -161,7 +161,6 @@ export const normalizeGroup = (group, idx = 0) => {
       group.majorID ||
       "",
     role,
-    displayRole: group.role || "Member",  
     isLeader: role === "leader",
     members: membersCount,
     maxMembers: Number(group.maxMembers ?? 5),

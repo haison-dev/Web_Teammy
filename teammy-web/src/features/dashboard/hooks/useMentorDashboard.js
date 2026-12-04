@@ -28,7 +28,11 @@ const FEEDBACK_COUNT_PARAMS = { page: 1, pageSize: 1 };
 export const useMentorDashboard = () => {
   const navigate = useNavigate();
   const mineQuery = useQuery(groupQueries.mine());
-  const groups = useMemo(() => mineQuery.data ?? [], [mineQuery.data]);
+  // Nhóm đã đóng không còn "đang hướng dẫn"; vẫn xem lại được ở trang Nhóm hướng dẫn.
+  const groups = useMemo(
+    () => (mineQuery.data ?? []).filter((g) => String(g.status || "").toLowerCase() !== "closed"),
+    [mineQuery.data],
+  );
 
   const progress = useQueries({
     queries: groups.map((g) => ({ ...groupQueries.project(g.id), select: (r) => r?.project?.completionPercent ?? 0 })),
@@ -41,7 +45,7 @@ export const useMentorDashboard = () => {
     return {
       id: g.id,
       name: g.name || "Nhóm không tên",
-      topic: g.topic?.title || "Chưa có topic",
+      topic: g.topic?.title || "Chưa có đề tài",
       members: g.currentMembers || 0,
       progress: progress[i]?.data ?? 0,
       lastUpdate: formatDate(latest?.createdAt || g.updatedAt),

@@ -18,13 +18,15 @@ const initials = (name = "") =>
     .join("")
     .toUpperCase() || "?";
 
-/** Gợi ý bước tiếp theo theo bước hiện tại của lộ trình. */
-const nextStepHint = (key, group) => {
-  const missing = Math.max(0, group.maxMembers - group.members);
+/** Gợi ý bước tiếp theo theo bước hiện tại của lộ trình. minMembers: sĩ số tối thiểu để xác nhận nhóm. */
+const nextStepHint = (key, group, minMembers) => {
+  if (group.status === "closed")
+    return { text: "Nhóm đã đóng. Bảng công việc chỉ còn để xem lại.", to: `/my-group/${group.id}/workspace`, cta: "Xem bảng việc" };
+  const missing = Math.max(0, minMembers - group.members);
   switch (key) {
     case "members":
       return group.isLeader
-        ? { text: `Mời thêm ${missing} thành viên để đủ ${group.maxMembers} người.`, to: `/my-group/${group.id}?invite=1`, cta: "Mời thành viên" }
+        ? { text: `Mời thêm ${missing} thành viên để đủ tối thiểu ${minMembers} người.`, to: `/my-group/${group.id}?invite=1`, cta: "Mời thành viên" }
         : { text: `Nhóm còn thiếu ${missing} thành viên. Trưởng nhóm đang tuyển thêm.` };
     case "topic":
       return group.isLeader
@@ -51,8 +53,10 @@ export default function GroupCard({ group, roleLabel, onView, onLeave }) {
     hasTopic: Boolean(group.topicTitle),
     hasMentor: Boolean(group.mentor),
   });
-  const hint = nextStepHint(journey.steps[journey.currentIndex].key, group);
-  const description = group.description === "No description yet." ? "" : group.description;
+  const hint = nextStepHint(journey.steps[journey.currentIndex].key, group, minMembers);
+  // Backend không cho rời nhóm đang hoạt động; nhóm đã đóng chỉ còn để lưu lịch sử.
+  const canLeave = !["active", "pending_close", "closed"].includes(group.status);
+  const { description } = group;
 
   return (
     <article className="card-raised overflow-hidden">
@@ -105,11 +109,13 @@ export default function GroupCard({ group, roleLabel, onView, onLeave }) {
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wider text-ink-faint">Thành viên</dt>
             <dd className="mt-2 flex items-center gap-2">
-              <span className="flex -space-x-2">
-                {group.memberPreview.slice(0, 5).map((m) => (
-                  <Avatar key={m.id} name={m.name} url={m.avatar || undefined} size="sm" className="ring-2 ring-surface" />
-                ))}
-              </span>
+              {group.memberPreview.length > 0 && (
+                <span className="flex -space-x-2">
+                  {group.memberPreview.slice(0, 5).map((m) => (
+                    <Avatar key={m.id} name={m.name} url={m.avatar || undefined} size="sm" className="ring-2 ring-surface" />
+                  ))}
+                </span>
+              )}
               <span className="text-sm font-semibold text-ink">
                 {group.members}/{group.maxMembers}
               </span>
@@ -137,9 +143,11 @@ export default function GroupCard({ group, roleLabel, onView, onLeave }) {
         <Link to={`/my-group/${group.id}/workspace`} className="btn-outline px-4 py-2 text-sm">
           <LayoutDashboard size={15} /> Bảng công việc
         </Link>
-        <button type="button" onClick={onLeave} className="btn-ghost ml-auto px-3 py-2 text-sm hover:text-rose-600">
-          <LogOut size={15} /> Rời nhóm
-        </button>
+        {canLeave && (
+          <button type="button" onClick={onLeave} className="btn-ghost ml-auto px-3 py-2 text-sm hover:text-rose-600">
+            <LogOut size={15} /> Rời nhóm
+          </button>
+        )}
       </div>
     </article>
   );

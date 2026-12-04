@@ -5,6 +5,7 @@ import ReadOnlyWorkspace from "@/features/workspace/components/ReadOnlyWorkspace
 import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
+import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
 import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
@@ -18,10 +19,6 @@ const TABS = [
   { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
   { key: "feedback", label: "Phản hồi", icon: MessageSquareText },
 ];
-
-
-const STATUS_TONE = { recruiting: "amber", active: "emerald", closed: "rose", pending_close: "violet" };
-const STATUS_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng", pending_close: "Chờ đóng" };
 
 const progressTone = (v) => (v >= 60 ? "emerald" : v >= 30 ? "blue" : "amber");
 
@@ -112,7 +109,7 @@ export default function MentorGroupDetailPage() {
   const status = String(p.groupStatus || "").toLowerCase();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-white to-white p-6 dark:from-amber-950/20">
         <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
           <ArrowLeft size={15} /> Nhóm của tôi
@@ -124,7 +121,7 @@ export default function MentorGroupDetailPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl font-bold text-ink">{p.groupName}</h1>
-              <Badge tone={STATUS_TONE[status] || "slate"}>{STATUS_LABEL[status] || p.groupStatus}</Badge>
+              <GroupStatusBadge status={status} />
             </div>
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-medium">
               {p.overview.field && (

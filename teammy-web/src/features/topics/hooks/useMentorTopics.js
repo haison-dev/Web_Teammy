@@ -58,7 +58,7 @@ export const useMentorTopics = () => {
 
   const formatSemesterLabel = useCallback((value) => formatSemesterValue(value) || "Đang cập nhật", []);
 
-  const topicsQuery = useQuery(topicQueries.ownedOpen());
+  const topicsQuery = useQuery(topicQueries.owned());
   const topics = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data]);
   const loading = topicsQuery.isLoading;
 
