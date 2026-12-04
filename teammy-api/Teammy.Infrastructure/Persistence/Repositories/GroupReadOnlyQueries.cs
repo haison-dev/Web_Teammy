@@ -138,21 +138,10 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
                 .Where(s => s.UserId == userId && s.IsCurrent)
                 .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
-        if (!semId.HasValue)
-        {
-            semId = await db.StudentSemesters.AsNoTracking()
-                .Where(s => s.UserId == userId && s.IsCurrent)
-                .Select(s => (Guid?)s.SemesterId)
-                .FirstOrDefaultAsync(ct);
-        }
-
-        if (!semId.HasValue)
-        {
-            semId = await db.Semesters.AsNoTracking()
+            semId ??= await db.Semesters.AsNoTracking()
                 .Where(s => s.IsActive)
                 .Select(s => (Guid?)s.SemesterId)
                 .FirstOrDefaultAsync(ct);
-        }
         }
 
         var activeStatuses = new[] { "member", "leader" };
@@ -165,7 +154,8 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             memberGroups = await (
                 from m in db.GroupMembers.AsNoTracking()
                 join g in db.Groups.AsNoTracking() on m.GroupId equals g.GroupId
-                where m.UserId == userId && g.SemesterId == semId.Value
+                // Dòng đã rời hoặc bị loại chỉ còn để lưu lịch sử, không phải nhóm của người dùng.
+                where m.UserId == userId && g.SemesterId == semId.Value && activeStatuses.Contains(m.Status)
                 select new MyGroupDto(
                     g.GroupId,
                     g.SemesterId,
