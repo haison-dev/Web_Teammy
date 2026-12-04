@@ -60,13 +60,11 @@ export const useFeedbackForm = ({ open, initialValues = null, onSubmit, onClose 
 
 /** Form nhóm cập nhật trạng thái một phản hồi: { status, note }. */
 export const useFeedbackStatusForm = ({ feedback, onUpdateStatus }) => {
-  const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const form = useFormState({
-    initialValues: { status: undefined, note: "" },
+    initialValues: { status: feedback?.status === "submitted" ? "" : feedback?.status || "", note: feedback?.acknowledgedNote || "" },
     rules: {
       status: [{ required: true, message: "Vui lòng chọn trạng thái" }],
-      note: [{ required: true, message: "Bắt buộc" }],
     },
   });
 
@@ -84,9 +82,7 @@ export const useFeedbackStatusForm = ({ feedback, onUpdateStatus }) => {
     }
     setSubmitting(true);
     try {
-      await onUpdateStatus?.(feedbackId, values);
-      setOpen(false);
-      form.resetFields();
+      await onUpdateStatus(feedbackId, values);
     } catch {
       // Lỗi đã được thông báo ở useFeedbackTab.
     } finally {
@@ -94,5 +90,5 @@ export const useFeedbackStatusForm = ({ feedback, onUpdateStatus }) => {
     }
   };
 
-  return { open, openForm: () => setOpen(true), close: () => setOpen(false), form, submitting, submit };
+  return { form, submitting, submit };
 };

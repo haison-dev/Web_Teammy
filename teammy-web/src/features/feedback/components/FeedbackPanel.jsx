@@ -1,11 +1,12 @@
 ﻿import { useState } from "react";
 import { MessageSquareText, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useFeedbackTab } from "@/features/feedback/hooks/useFeedbackTab";
-import { useFeedbackForm } from "@/features/feedback/hooks/useFeedbackForms";
-import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES, getFeedbackCategoryKey, getFeedbackId, getFeedbackStatus } from "@/features/feedback/utils/feedbackUtils";
+import { useFeedbackForm, useFeedbackStatusForm } from "@/features/feedback/hooks/useFeedbackForms";
+import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES, FEEDBACK_UPDATE_STATUSES, getFeedbackCategoryKey, getFeedbackId, getFeedbackStatus } from "@/features/feedback/utils/feedbackUtils";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, EmptyBlock, Field, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import FormField from "@/shared/components/ui/Field";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 
@@ -97,9 +98,41 @@ function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title
   );
 }
 
-export default function FeedbackPanel({ groupId, isMentor, groupDetail }) {
+function FeedbackStatusModal({ feedback, onUpdateStatus, onClose }) {
+  const { form, submitting, submit } = useFeedbackStatusForm({
+    feedback,
+    onUpdateStatus: async (id, values) => {
+      await onUpdateStatus(id, values);
+      onClose();
+    },
+  });
+  return (
+    <Modal open title="Cập nhật trạng thái phản hồi" onClose={submitting ? undefined : onClose} footer={
+      <>
+        <button type="button" className={BUTTON_SECONDARY} onClick={onClose} disabled={submitting}>Hủy</button>
+        <button type="button" className={BUTTON_PRIMARY} onClick={submit} disabled={submitting}>Lưu</button>
+      </>
+    }>
+      <div className="space-y-4">
+        <p className="text-sm font-semibold">{feedback.summary}</p>
+        <FormField label="Trạng thái" error={form.errors.status}>
+          <select className={FIELD_CLASS} {...form.bind("status")}>
+            <option value="">Chọn trạng thái</option>
+            {FEEDBACK_UPDATE_STATUSES.map((status) => <option key={status} value={status}>{STATUS[status].label}</option>)}
+          </select>
+        </FormField>
+        <FormField label="Ghi chú của nhóm">
+          <textarea rows={3} className={FIELD_CLASS} {...form.bind("note")} />
+        </FormField>
+      </div>
+    </Modal>
+  );
+}
+
+export default function FeedbackPanel({ groupId, isMentor, groupDetail, canUpdateStatus = false }) {
   const f = useFeedbackTab({ groupId, isMentor, groupDetail });
   const [expanded, setExpanded] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
   const lastPage = Math.max(1, Math.ceil(f.totalItems / f.pageSize));
 
   return (
@@ -175,9 +208,14 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail }) {
                           ))}
                       </dl>
                     )}
-                    <button type="button" onClick={() => setExpanded(open ? null : id)} className="mt-2 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
-                      {open ? "Thu gọn" : "Xem chi tiết"}
-                    </button>
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs font-semibold text-brand-700 dark:text-brand-300">
+                      <button type="button" onClick={() => setExpanded(open ? null : id)} className="hover:underline">
+                        {open ? "Thu gọn" : "Xem chi tiết"}
+                      </button>
+                      {canUpdateStatus && (
+                        <button type="button" onClick={() => setStatusTarget(item)} className="hover:underline">Cập nhật trạng thái</button>
+                      )}
+                    </div>
                   </div>
                   {f.canSendFeedback && (
                     <span className="flex gap-1">
@@ -212,6 +250,9 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail }) {
 
       <FeedbackFormModal open={f.sendOpen} title="Gửi phản hồi cho nhóm" onSubmit={f.sendFeedback} onClose={f.closeSend} submitting={f.submitting} />
       <FeedbackFormModal open={Boolean(f.editingFeedback)} initial={f.editingFeedback} title="Sửa phản hồi" onSubmit={f.updateFeedback} onClose={f.closeEdit} submitting={f.submitting} />
+      {canUpdateStatus && statusTarget && (
+        <FeedbackStatusModal feedback={statusTarget} onUpdateStatus={f.updateStatus} onClose={() => setStatusTarget(null)} />
+      )}
     </section>
   );
 }

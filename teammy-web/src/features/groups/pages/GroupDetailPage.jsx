@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/authStore";
+import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
 import { useGroupDetailPage } from "@/features/groups/hooks/useGroupDetailPage";
 import GroupHeader from "@/features/groups/components/detail/GroupHeader";
 import GroupChecklist from "@/features/groups/components/detail/GroupChecklist";
@@ -11,7 +12,7 @@ import { CloseGroupModal, EditGroupModal, InviteMemberModal } from "@/features/g
 // Đầu trang + lộ trình (trưởng nhóm, nhóm chưa kích hoạt) + tab Tổng quan / Thành viên / Lời mời mentor.
 // ?invite=1 mở sẵn hộp thoại mời thành viên (từ trang Việc cần làm). Logic: useGroupDetailPage.
 
-const TAB_LABELS = { overview: "Tổng quan", members: "Thành viên", invitations: "Lời mời mentor" };
+const TAB_LABELS = { overview: "Tổng quan", members: "Thành viên", invitations: "Lời mời mentor", feedback: "Phản hồi" };
 
 function DetailSkeleton() {
   return (
@@ -85,6 +86,9 @@ export default function GroupDetailPage() {
         {activeTab === "overview" && <OverviewTab page={page} members={members} />}
         {activeTab === "members" && <MembersTab page={page} members={members} currentEmail={(userInfo?.email || "").toLowerCase()} />}
         {activeTab === "invitations" && <MentorInvitationsTab page={page} />}
+        {activeTab === "feedback" && (
+          <FeedbackPanel key={group.id} groupId={group.id} groupDetail={group} canUpdateStatus={page.isLeader && !page.isReadOnly} />
+        )}
       </div>
 
       <InviteMemberModal
