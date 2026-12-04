@@ -15,7 +15,7 @@ export default function GroupChecklist({ page, memberCount, onInvite }) {
   const guide = useGuide();
   const hasTopic = Boolean(group.topicId);
   const hasMentor = group.mentors.length > 0;
-  const minMembers = useActivationMinimum(group.maxMembers);
+  const minMembers = useActivationMinimum(group.maxMembers, group.semesterId);
   const enough = memberCount >= minMembers;
   const isFull = memberCount >= group.maxMembers;
   const journey = getGroupJourney({ status: group.status, members: memberCount, maxMembers: group.maxMembers, minMembers, hasTopic, hasMentor });

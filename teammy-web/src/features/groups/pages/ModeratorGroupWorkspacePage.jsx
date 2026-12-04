@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { groupQueries } from "@/features/groups/api/groupQueries";
 import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
@@ -19,7 +19,9 @@ const TABS = [
 ];
 
 function GroupWorkspace({ groupId, group }) {
-  const [tab, setTab] = useState("workspace");
+  // ?tab=members: việc cần làm của moderator dẫn thẳng tới tab cần xử lý.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => (TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "workspace"));
   const [workspaceTab, setWorkspaceTab] = useState("kanban");
   const board = useKanbanBoard(tab === "workspace" ? groupId : null, { groupStatus: group.status, includeClosed: true });
 

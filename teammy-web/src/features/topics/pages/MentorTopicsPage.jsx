@@ -2,6 +2,7 @@
 import { useMentorTopics } from "@/features/topics/hooks/useMentorTopics";
 import Modal from "@/shared/components/Modal";
 import { AdminPage, Badge, EmptyBlock, Panel, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Đề tài của mentor: lọc theo học kỳ, chuyên ngành, trạng thái; xem chi tiết. Logic: useMentorTopics.
 
@@ -65,7 +66,7 @@ export default function MentorTopicsPage() {
   const p = useMentorTopics();
 
   return (
-    <AdminPage tone="violet" icon={<BookOpen size={22} />} title="Đề tài của tôi" description="Các đề tài bạn phụ trách.">
+    <AdminPage guide={GUIDES.mentorTopics} tone="violet" icon={<BookOpen size={22} />} title="Đề tài của tôi" description="Các đề tài bạn phụ trách.">
       <Toolbar>
         <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm đề tài, kỹ năng..." />
         <SelectFilter

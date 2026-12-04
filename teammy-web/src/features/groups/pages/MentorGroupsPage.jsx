@@ -2,6 +2,7 @@
 import { useMentorGroups } from "@/features/groups/hooks/useMentorGroups";
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, EmptyBlock, Panel, ProgressBar, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Các nhóm mentor đang hướng dẫn: thẻ nhóm kèm tiến độ, thành viên, hạn. Logic: useMentorGroups.
 
@@ -11,7 +12,7 @@ export default function MentorGroupsPage() {
   const p = useMentorGroups();
 
   return (
-    <AdminPage tone="amber" icon={<UsersRound size={22} />} title="Nhóm của tôi" description="Các nhóm bạn đang hướng dẫn và tiến độ dự án.">
+    <AdminPage guide={GUIDES.mentorGroups} tone="amber" icon={<UsersRound size={22} />} title="Nhóm của tôi" description="Các nhóm bạn đang hướng dẫn và tiến độ dự án.">
       <Toolbar>
         <SearchInput value={p.searchText} onChange={p.setSearchText} placeholder="Tìm theo tên nhóm, đề tài, chuyên ngành..." />
         <SelectFilter

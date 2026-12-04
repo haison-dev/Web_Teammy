@@ -9,6 +9,9 @@ import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
 import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
+import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
+import { useGuide } from "@/shared/hooks/useGuide";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), phản hồi; duyệt yêu cầu đóng nhóm.
 // Logic: useMentorGroupDetail. Tái dùng các thành phần workspace ở chế độ chỉ xem.
@@ -102,6 +105,7 @@ function Contributions({ p }) {
 
 export default function MentorGroupDetailPage() {
   const p = useMentorGroupDetail();
+  const guide = useGuide();
 
   if (p.loading && !p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Đang tải nhóm...</p>;
   if (!p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Không tìm thấy nhóm.</p>;
@@ -110,10 +114,13 @@ export default function MentorGroupDetailPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-white to-white p-6 dark:from-amber-950/20">
-        <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
-          <ArrowLeft size={15} /> Nhóm của tôi
-        </Link>
+      <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-surface to-surface p-6 dark:from-amber-950/20">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <ArrowLeft size={15} /> Nhóm của tôi
+          </Link>
+          <GuideButton guide={guide} />
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <span className="icon-tile h-14 w-14 bg-amber-500 text-white dark:bg-amber-600">
             <UserRound size={24} />
@@ -135,6 +142,7 @@ export default function MentorGroupDetailPage() {
             </p>
           </div>
         </div>
+        <GuidePanel guide={guide} content={GUIDES.mentorGroupDetail} className={guide.open ? "mt-4" : ""} />
       </header>
 
       {p.canResolveClose && (

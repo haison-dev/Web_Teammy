@@ -47,6 +47,7 @@ function GroupAlerts({ overview }) {
                 <li>Thiếu nhận xét trong {feedbackStaleDays} ngày · Nhận xét gần nhất: {formatDate(group.lastFeedbackAt)}</li>
               )}
               {group.understaffedWithTopic && <li>Nhóm đã giữ đề tài và thiếu thành viên.</li>}
+              {group.inactiveMembers > 0 && <li>{group.inactiveMembers} tài khoản bị vô hiệu hóa vẫn chiếm chỗ trong nhóm.</li>}
               {group.awaitingActivation && (
                 <li>Chưa kích hoạt sau hạn chọn đề tài · {group.currentMembers}/{group.maxMembers} thành viên
                   {!group.hasTopic && " · Chưa có đề tài"}{!group.hasMentor && " · Chưa có mentor"}

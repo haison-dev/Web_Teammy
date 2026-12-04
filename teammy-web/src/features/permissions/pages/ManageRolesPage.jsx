@@ -1,6 +1,7 @@
 ﻿import { Lock } from "lucide-react";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import { useManageRoles } from "@/features/permissions/hooks/useManageRoles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Phân quyền theo vai trò (admin). Logic: useManageRoles.
 export default function ManageRolesPage() {
@@ -8,7 +9,7 @@ export default function ManageRolesPage() {
 
   return (
     <section className="space-y-6">
-      <PageHeader
+      <PageHeader guide={GUIDES.manageRoles}
         title="Phân quyền"
         description="Tích chọn những việc mỗi vai trò được làm. Thay đổi có hiệu lực ngay khi lưu, người dùng không cần đăng nhập lại."
       />

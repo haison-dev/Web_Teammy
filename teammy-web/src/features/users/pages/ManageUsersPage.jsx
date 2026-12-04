@@ -6,6 +6,7 @@ import Modal,{ BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Moda
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, Panel, RowAction, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Quản lý người dùng (admin): bảng có lọc, xem chi tiết, thêm, sửa, khóa tài khoản. Logic: useManageUsers, useUserAddForm, useUserEditForm.
 
@@ -224,7 +225,7 @@ export default function ManageUsersPage() {
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.manageUsers}
       tone="blue"
       icon={<Users size={22} />}
       title="Quản lý người dùng"

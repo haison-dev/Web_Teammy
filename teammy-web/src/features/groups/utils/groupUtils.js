@@ -170,6 +170,7 @@ export const normalizeGroup = (group, idx = 0) => {
     topicId: group.topicId || group.topic?.id || "",
     topicTitle: group.topic?.title || group.topicTitle || "",
     semesterLabel: formatSemester(group.semester || {}),
+    semesterId: group.semesterId || group.semester?.semesterId || "",
     progress: Number.isNaN(progress)
       ? 0
       : Math.min(100, Math.max(0, progress)),

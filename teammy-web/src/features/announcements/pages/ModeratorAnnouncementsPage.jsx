@@ -3,6 +3,7 @@ import { RECIPIENT_TYPES, useModeratorAnnouncements } from "@/features/announcem
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, EmptyBlock, Field, Panel, SelectFilter } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Gửi thông báo nhắc nhở (điều phối viên) tới nhóm chưa có đề tài, nhóm thiếu thành viên hoặc sinh viên chưa có nhóm. Logic: useModeratorAnnouncements.
 
@@ -17,7 +18,7 @@ export default function ModeratorAnnouncementsPage() {
   const allSelected = p.recipients.length > 0 && p.selectedCount === p.recipients.length;
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.moderatorAnnouncements}
       tone="rose"
       icon={<BellRing size={22} />}
       title="Thông báo nhắc nhở"

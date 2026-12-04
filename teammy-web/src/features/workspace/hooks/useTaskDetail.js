@@ -5,6 +5,7 @@ import { boardApi } from "@/features/workspace/api/boardApi";
 import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
+import { API_BASE_URL } from "@/shared/config/env";
 
 const normalizeStatusKey = (value = "") => value.toLowerCase().replace(/[\s_]+/g, "");
 
@@ -16,7 +17,8 @@ const toFile = (file, fallback = {}, taskId) => ({
   name: file.fileName || file.name || fallback.name || "Unknown",
   size: file.fileSize || file.size || fallback.size || 0,
   type: file.fileType || file.type || fallback.type,
-  url: file.fileURI || file.url || file.fileUrl,
+  // downloadPath tương đối với gốc API; mở bằng thẻ <a> nên cookie đăng nhập được gửi kèm.
+  url: file.downloadPath ? new URL(file.downloadPath, new URL(API_BASE_URL.endsWith("/") ? API_BASE_URL : `${API_BASE_URL}/`, window.location.origin)).href : file.url,
   taskId: file.taskId || taskId,
 });
 

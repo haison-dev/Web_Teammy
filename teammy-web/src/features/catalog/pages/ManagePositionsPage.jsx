@@ -3,6 +3,7 @@ import { useManagePositions } from "@/features/catalog/hooks/useManagePositions"
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, ImportButton, Panel, RowAction, SearchInput, SelectFilter, TemplateButton, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Quản lý vị trí công việc theo chuyên ngành (admin). Logic: useManagePositions.
 export default function ManagePositionsPage() {
@@ -37,7 +38,7 @@ export default function ManagePositionsPage() {
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.catalogPositions}
       tone="violet"
       icon={<Briefcase size={22} />}
       title="Quản lý vị trí"

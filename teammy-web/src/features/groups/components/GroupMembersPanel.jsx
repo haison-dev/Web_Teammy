@@ -16,7 +16,7 @@ export default function GroupMembersPanel({ groupId, group }) {
   const context = { groupId, groupName: group.name, semesterId: group.semester?.semesterId,
     majorId: group.major?.majorId, primaryMentorId: group.mentor?.userId,
     mentorIds: (group.mentors ?? []).map((mentor) => mentor.userId) };
-  const minMembers = useActivationMinimum(group.maxMembers);
+  const minMembers = useActivationMinimum(group.maxMembers, group.semester?.semesterId);
   const locked = group.status === "closed";
 
   return (

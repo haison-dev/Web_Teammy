@@ -44,7 +44,7 @@ const nextStepHint = (key, group, minMembers) => {
 };
 
 export default function GroupCard({ group, roleLabel, onView, onLeave }) {
-  const minMembers = useActivationMinimum(group.maxMembers);
+  const minMembers = useActivationMinimum(group.maxMembers, group.semesterId);
   const journey = getGroupJourney({
     status: group.status,
     members: group.members,

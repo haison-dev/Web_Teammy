@@ -2,6 +2,7 @@
 import { Clock, LayoutDashboard, MessageSquareText, TrendingUp, Users, UsersRound } from "lucide-react";
 import { useMentorDashboard } from "@/features/dashboard/hooks/useMentorDashboard";
 import { AdminPage, EmptyBlock, Panel, ProgressBar, StatCard } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Dashboard mentor: số nhóm đang hướng dẫn, tiến độ trung bình, phản hồi đã gửi và từng nhóm kèm hoạt động gần nhất. Logic: useMentorDashboard.
 
@@ -11,7 +12,7 @@ export default function MentorDashboardPage() {
   const p = useMentorDashboard();
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.mentorDashboard}
       tone="amber"
       icon={<LayoutDashboard size={22} />}
       title="Bảng điều khiển"

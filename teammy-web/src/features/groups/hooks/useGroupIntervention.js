@@ -4,6 +4,7 @@ import { groupApi } from "@/features/groups/api/groupApi";
 import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { topicKeys, topicQueries } from "@/features/topics/api/topicQueries";
 import { mentorKeys, mentorQueries } from "@/features/mentors/api/mentorQueries";
+import { semesterQueries } from "@/features/semesters/api/semesterQueries";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 import { useFormState } from "@/shared/hooks/useFormState";
@@ -67,6 +68,9 @@ const isOpenGroup = (group) => group.status !== "closed" && group.currentMembers
  *   transfer / remove / leader: groupId = nhóm hiện tại, user = thành viên (userId, displayName).
  *   dissolve / merge: groupId và groupName của nhóm bị giải tán hoặc bị gộp; merge chọn nhóm giữ lại trong hộp thoại.
  */
+// Giai đoạn gợi ý nhóm (3) và gợi ý đề tài (5) của SemesterPhase là lúc moderator dự kiến can thiệp.
+const SUGGESTING_PHASES = [3, 5, "TeamSuggesting", "TopicSuggesting"];
+
 export const useGroupIntervention = () => {
   const queryClient = useQueryClient();
   const [request, setRequest] = useState(null);
@@ -76,6 +80,12 @@ export const useGroupIntervention = () => {
     ...topicQueries.list({ semesterId: request?.semesterId, status: "open" }),
     enabled: request?.type === "topic",
   });
+  // M3.2 (đã chốt): moderator can thiệp được mọi lúc, nhưng nhắc khi ngoài hai giai đoạn gợi ý.
+  const semesterQuery = useQuery({
+    ...(request?.semesterId ? semesterQueries.detail(request.semesterId) : semesterQueries.active()),
+    enabled: Boolean(request),
+  });
+  const phase = semesterQuery.data?.phase;
   const mentorsQuery = useQuery({
     ...mentorQueries.directory({ semesterId: request?.semesterId }),
     enabled: request?.type === "mentors",
@@ -156,6 +166,9 @@ export const useGroupIntervention = () => {
     title: request ? TITLES[request.type] : "",
     subject: request ? (request.user ? `Thành viên: ${request.user.displayName}` : `Nhóm: ${request.groupName}${request.mentorName ? ` · ${request.mentorName}` : ""}`) : "",
     warning: request ? WARNINGS[request.type] : undefined,
+    phaseNote: request && phase !== undefined && !SUGGESTING_PHASES.includes(phase)
+      ? "Học kỳ đang ngoài giai đoạn gợi ý nhóm và gợi ý đề tài. Thao tác vẫn thực hiện được; hãy chắc chắn sinh viên và mentor liên quan đã được trao đổi trước."
+      : undefined,
     form,
     targetGroups,
     topics: (topicsQuery.data ?? []).filter((topic) => !topic.majorId || topic.majorId === request?.majorId),
