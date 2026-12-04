@@ -265,9 +265,6 @@ export const useMilestones = ({ groupId, readOnly = false, groupStatus = "", inc
     /** Dữ liệu và thao tác quá hạn của milestone đang xem (xem useMilestoneOverdueActions). */
     overdue,
     /** Gọi sau khi chuyển mục quá hạn thành công. */
-    afterItemsMoved: () => {
-      overdue.fetchOverdueActions();
-      fetchMilestones();
-    },
+    afterItemsMoved: () => Promise.all([overdue.fetchOverdueActions(), fetchMilestones(), fetchBacklogOptions()]),
   };
 };
