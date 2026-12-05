@@ -6,6 +6,10 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class KanbanReadOnlyQueries(AppDbContext db) : IKanbanReadOnlyQueries
 {
+    // "To Do", "to_do" và "todo" quy về cùng một khóa.
+    private static string NormalizeStatus(string value)
+        => new([.. value.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+
 public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? page, int? pageSize, CancellationToken ct)
 {
     var board = await db.Boards.AsNoTracking()
@@ -26,8 +30,11 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
 
     if (!string.IsNullOrWhiteSpace(status))
     {
-        var normalized = status.Trim().ToLowerInvariant();
-        taskQuery = taskQuery.Where(t => t.Status != null && t.Status.ToLower() == normalized);
+        // Trạng thái hiển thị trên giao diện là tên cột, nên lọc theo cột ("to_do", "todo" và "To Do" cùng một cột).
+        // Không lọc theo tasks.status vì trường này là chữ tự do, có thể trống hoặc lệch với cột.
+        var wanted = NormalizeStatus(status);
+        var matchingColumnIds = cols.Where(c => NormalizeStatus(c.ColumnName) == wanted).Select(c => c.ColumnId).ToArray();
+        taskQuery = taskQuery.Where(t => Enumerable.Contains<Guid>(matchingColumnIds, t.ColumnId));
     }
 
     taskQuery = taskQuery
