@@ -7,6 +7,8 @@ import Badge from "@/shared/components/ui/Badge";
 import { GUIDES } from "@/shared/constants/guides";
 import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
+import ProfilePreviewModal from "@/features/profile/components/ProfilePreviewModal";
+import { useProfilePreviewTarget } from "@/features/profile/hooks/useProfilePreviewTarget";
 
 // Nội dung các tab của trang chi tiết nhóm. page: kết quả useGroupDetailPage.
 
@@ -117,8 +119,10 @@ export function OverviewTab({ page, members }) {
 /** Tab Thành viên: danh sách đầy đủ, trưởng nhóm được chuyển quyền và mời ra khỏi nhóm. */
 export function MembersTab({ page, members, currentEmail }) {
   const canManage = page.group.canEdit && !page.isReadOnly;
+  const preview = useProfilePreviewTarget();
   return (
     <section className="card-raised overflow-hidden">
+      <ProfilePreviewModal open={Boolean(preview.target)} userId={preview.target?.userId} fallback={preview.target ?? {}} onClose={preview.hide} />
       <ul className="divide-y divide-line">
         {members.map((m) => {
           const leader = isLeaderMember(m);
@@ -128,7 +132,9 @@ export function MembersTab({ page, members, currentEmail }) {
               <Avatar name={m.name} url={m.avatarUrl} size="lg" />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                  {m.name || m.email}
+                  <button type="button" className="hover:underline" onClick={() => preview.show({ userId: m.id, name: m.name, email: m.email, avatarUrl: m.avatarUrl })}>
+                    {m.name || m.email}
+                  </button>
                   {isMe && <Badge tone="blue">Bạn</Badge>}
                   {leader && (
                     <Badge tone="amber" icon={<Crown size={11} />}>

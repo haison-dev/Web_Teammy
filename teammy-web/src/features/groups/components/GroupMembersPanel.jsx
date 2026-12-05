@@ -5,11 +5,14 @@ import GroupInterventionModal from "@/features/groups/components/GroupInterventi
 import { useActivationMinimum } from "@/features/groups/hooks/useActivationMinimum";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import { getErrorMessage } from "@/shared/api/apiError";
+import ProfilePreviewModal from "@/features/profile/components/ProfilePreviewModal";
+import { useProfilePreviewTarget } from "@/features/profile/hooks/useProfilePreviewTarget";
 
 // Danh sách thành viên của nhóm cho moderator, kèm thao tác chuyển nhóm và loại thành viên.
 export default function GroupMembersPanel({ groupId, group }) {
   const members = useQuery(groupQueries.members(groupId));
   const intervention = useGroupIntervention();
+  const preview = useProfilePreviewTarget();
   const canIntervene = usePermission("groups.intervene");
   const canAssign = usePermission("groups.assign_topic_mentor");
   const canChangeStatus = usePermission("groups.lifecycle_override");
@@ -62,7 +65,8 @@ export default function GroupMembersPanel({ groupId, group }) {
         {members.data?.map((member) => (
           <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
             <span>
-              <span className="font-semibold text-ink">{member.displayName}</span>
+              <button type="button" className="font-semibold text-ink hover:underline"
+                onClick={() => preview.show({ userId: member.userId, name: member.displayName, email: member.email })}>{member.displayName}</button>
               <span className="ml-2 text-ink-soft">{member.email} · {member.role === "leader" ? "Trưởng nhóm" : "Thành viên"}</span>
             </span>
             {canIntervene && !locked && member.role !== "leader" && (
@@ -76,6 +80,7 @@ export default function GroupMembersPanel({ groupId, group }) {
         ))}
       </ul>
       <GroupInterventionModal intervention={intervention} />
+      <ProfilePreviewModal open={Boolean(preview.target)} userId={preview.target?.userId} fallback={preview.target ?? {}} onClose={preview.hide} />
     </section>
   );
 }
