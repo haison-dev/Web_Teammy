@@ -88,6 +88,11 @@ public sealed class TodoService(
         foreach (var group in overview.Groups.Where(g => g.AwaitingActivation || g.UnderstaffedWithTopic))
             items.Add(new TodoItemDto("group_stalled", "high", $"Cần điều phối nhóm {group.Name}",
                 $"{group.CurrentMembers}/{group.MaxMembers} thành viên", group.GroupId, group.Name, null, null, null));
+        // Tài khoản bị admin vô hiệu hóa vẫn chiếm chỗ trong nhóm; moderator quyết định có loại khỏi nhóm hay không.
+        foreach (var group in overview.Groups.Where(g => g.InactiveMembers > 0))
+            items.Add(new TodoItemDto("inactive_member", "normal", $"Nhóm {group.Name} có tài khoản bị vô hiệu hóa",
+                $"{group.InactiveMembers} thành viên không còn đăng nhập được nhưng vẫn chiếm chỗ trong nhóm.",
+                group.GroupId, group.Name, null, null, group.InactiveMembers));
 
         if (semester.Policy is { } policy && DateOnly.FromDateTime(DateTime.UtcNow) >= policy.TeamSelfSelectEnd.AddDays(-7))
         {
@@ -138,14 +143,16 @@ public sealed class TodoService(
         var detail = await groupQueries.GetGroupAsync(group.GroupId, ct);
         if (detail is null) return;
 
-        // Cùng điều kiện với GroupService.EvaluateActivationReadinessAsync: có đề tài, mentor đã nhận, đủ thành viên.
+        // Cùng điều kiện với GroupService.EvaluateActivationReadinessAsync: có đề tài, mentor đã nhận, đạt sĩ số tối thiểu.
         var hasMentor = detail.TopicId is not null && await groupQueries.GetMentorAsync(group.GroupId, ct) is not null;
-        var missingMembers = group.MaxMembers - group.CurrentMembers;
+        var policy = await semesters.GetPolicyAsync(detail.SemesterId, ct);
+        var minimum = Math.Min(policy?.DesiredGroupSizeMin ?? group.MaxMembers, group.MaxMembers);
+        var missingMembers = minimum - group.CurrentMembers;
         if (missingMembers > 0)
         {
             // Đã có đề tài và mentor thì thiếu người là thứ duy nhất chặn kích hoạt, nên nâng mức ưu tiên.
             items.Add(new TodoItemDto("recruit", hasMentor ? "high" : "normal", "Mời thêm thành viên",
-                $"Nhóm đang có {group.CurrentMembers}/{group.MaxMembers} người, cần đủ người mới xác nhận được nhóm.",
+                $"Nhóm đang có {group.CurrentMembers}/{group.MaxMembers} người, cần ít nhất {minimum} người mới xác nhận được nhóm.",
                 group.GroupId, group.Name, null, null, missingMembers));
         }
 

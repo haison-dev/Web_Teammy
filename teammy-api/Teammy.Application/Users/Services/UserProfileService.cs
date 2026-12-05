@@ -1,6 +1,7 @@
 ﻿using Teammy.Application.Common.Exceptions;
 using System.Text.Json;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Matching;
 using Teammy.Application.Users.Dtos;
 
 namespace Teammy.Application.Users.Services;
@@ -57,6 +58,9 @@ public sealed class UserProfileService(
         var current = await read.GetProfileAsync(userId, ct) ?? throw new NotFoundException("Không tìm thấy người dùng.");
 
         var skillsJson = NormalizeJson(request.Skills);
+        // Không gửi SkillLevels thì giữ cấp độ đã lưu của các kỹ năng còn chọn.
+        var skillLevelsJson = SkillData.SerializeLevels(
+            SkillData.ParseTokens(skillsJson), request.SkillLevels ?? current.SkillLevels);
 
         var normalizedGender = request.Gender is null
             ? null
@@ -83,6 +87,7 @@ public sealed class UserProfileService(
                 normalizedGender,
                 current.MajorId,
                 skillsJson,
+                skillLevelsJson,
                 request.SkillsCompleted,
                 NormalizePortfolio(request.PortfolioUrl),
                 ct);

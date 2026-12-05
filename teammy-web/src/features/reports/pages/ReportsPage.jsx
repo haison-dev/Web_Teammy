@@ -2,6 +2,7 @@
 import { useReports } from "@/features/reports/hooks/useReports";
 import { AdminPage, EmptyBlock, Field, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Báo cáo (admin): chọn chuyên ngành, học kỳ, khoảngày; xem các chỉ số và xuất Excel. Logic: useReports.
 
@@ -12,7 +13,7 @@ export default function ReportsPage() {
   const max = Math.max(1, ...p.reportMetrics.map((m) => Number(m.count) || 0));
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.reports}
       tone="amber"
       icon={<BarChart3 size={22} />}
       title="Báo cáo"

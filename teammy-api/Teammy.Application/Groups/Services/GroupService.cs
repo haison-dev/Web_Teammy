@@ -22,8 +22,6 @@ public sealed class GroupService(
     ITopicReadOnlyQueries topicQueries,
     IUnitOfWork unitOfWork) : IGroupService
 {
-    private const int MinimumLifecycleMembers = 4;
-
     private readonly Dictionary<Guid, SemesterPolicyDto?> _semesterPolicyCache = new();
     private readonly Dictionary<Guid, SemesterDetailDto?> _semesterDetailCache = new();
 
@@ -129,8 +127,8 @@ public sealed class GroupService(
             TargetUserId = userId,
             Message = "Thành viên đã rời nhóm."
         }, ct);
+        await WarnIfBelowMinimumAsync(groupId, userId, ct);
     }
-
 
     public async Task ConfirmActiveAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
@@ -217,7 +215,7 @@ public sealed class GroupService(
             if (semester is null || DateOnly.FromDateTime(DateTime.UtcNow) > semester.EndDate)
                 throw new ConflictException("Học kỳ của nhóm đã kết thúc hoặc không tồn tại.");
 
-            var readiness = await EvaluateActivationReadinessAsync(detail, ct, MinimumLifecycleMembers);
+            var readiness = await EvaluateActivationReadinessAsync(detail, ct);
             if (!readiness.Ready)
                 throw new ConflictException(readiness.ErrorMessage ?? "Nhóm chưa đủ điều kiện kích hoạt.");
 
@@ -239,7 +237,6 @@ public sealed class GroupService(
             if (status is not ("active" or "pending_close"))
                 throw new ConflictException("Chỉ nhóm đang hoạt động hoặc đang chờ đóng mới được đóng thay mentor.");
 
-            await EnsureMinimumToCloseAsync(groupId, ct);
             await repo.CloseGroupAsync(groupId, ct);
             await postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
             return status;
@@ -267,13 +264,6 @@ public sealed class GroupService(
             await groupStatusNotifier.NotifyGroupStatusAsync(groupId, userId, status, statusAction, ct);
     }
 
-    private async Task EnsureMinimumToCloseAsync(Guid groupId, CancellationToken ct)
-    {
-        var (_, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
-        if (activeCount < MinimumLifecycleMembers)
-            throw new ConflictException($"Cần ít nhất {MinimumLifecycleMembers} thành viên để đóng nhóm. Hiện có {activeCount}.");
-    }
-
     private static string RequireLifecycleReason(string? reason)
         => string.IsNullOrWhiteSpace(reason) ? throw new BadRequestException("Vui lòng nhập lý do can thiệp.") : reason.Trim();
 
@@ -296,8 +286,6 @@ public sealed class GroupService(
                 throw new ConflictException("Nhóm chưa được phân công mentor.");
             if (!detail.TopicId.HasValue)
                 throw new ConflictException("Nhóm chưa chọn đề tài.");
-            await EnsureMinimumToCloseAsync(groupId, ct);
-
             await repo.SetStatusAsync(groupId, "pending_close", ct);
             return mentor;
         }, ct);
@@ -327,7 +315,6 @@ public sealed class GroupService(
             if (status != "pending_close")
                 throw new ConflictException("Nhóm không ở trạng thái chờ đóng.");
 
-            await EnsureMinimumToCloseAsync(groupId, ct);
             await repo.CloseGroupAsync(groupId, ct);
             await postRepo.CloseAllOpenPostsForGroupAsync(groupId, ct);
         }, ct);
@@ -433,14 +420,17 @@ public sealed class GroupService(
         if (targetIsLeader)
             throw new ConflictException("Không thể xóa trưởng nhóm. Hãy chuyển quyền trưởng nhóm trước.");
 
-        var detail = await queries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
-        if (string.Equals(detail.Status, "active", StringComparison.OrdinalIgnoreCase))
-            throw new ConflictException("Không thể xóa thành viên khi nhóm đang hoạt động.");
+        // Kiểm tra lại trạng thái sau khi khóa nhóm: nhóm có thể vừa được kích hoạt hoặc gửi yêu cầu đóng.
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            var status = await repo.LockGroupStatusAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+            if (status is "active" or "pending_close" or "closed")
+                throw new ConflictException("Chỉ loại được thành viên khi nhóm đang tuyển thành viên.");
+            if (!await repo.LeaveGroupAsync(groupId, targetUserId, ct, removed: true))
+                throw new NotFoundException("Không tìm thấy thành viên.");
+        }, ct);
 
-        var ok = await repo.LeaveGroupAsync(groupId, targetUserId, ct, removed: true);
-        if (ok)
-            await groupStatusNotifier.RevokeGroupAccessAsync(groupId, [targetUserId], ct);
-        if (!ok) throw new NotFoundException("Không tìm thấy thành viên.");
+        await groupStatusNotifier.RevokeGroupAccessAsync(groupId, [targetUserId], ct);
         await LogAsync(new ActivityLogCreateRequest(leaderUserId, "group", "GROUP_MEMBER_REMOVED")
         {
             GroupId = groupId,
@@ -449,7 +439,36 @@ public sealed class GroupService(
             TargetUserId = targetUserId,
             Message = "Trưởng nhóm đã xóa một thành viên khỏi nhóm."
         }, ct);
+        await WarnIfBelowMinimumAsync(groupId, leaderUserId, ct);
+    }
 
+    /// <summary>
+    /// M3.5: nhóm đã giữ đề tài mà tụt dưới sĩ số tối thiểu thì báo chuông cho trưởng nhóm.
+    /// Moderator thấy nhóm này ở trang giám sát và việc cần làm (UnderstaffedWithTopic).
+    /// </summary>
+    private async Task WarnIfBelowMinimumAsync(Guid groupId, Guid actorId, CancellationToken ct)
+    {
+        var detail = await queries.GetGroupAsync(groupId, ct);
+        if (detail is null || !detail.TopicId.HasValue || !string.Equals(detail.Status, "recruiting", StringComparison.OrdinalIgnoreCase))
+            return;
+        var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(groupId, ct);
+        var policy = await GetSemesterPolicyAsync(detail.SemesterId, ct);
+        var minimum = Math.Min(policy?.DesiredGroupSizeMin ?? maxMembers, maxMembers);
+        if (activeCount >= minimum)
+            return;
+
+        var leader = (await queries.ListActiveMembersAsync(groupId, ct))
+            .FirstOrDefault(m => string.Equals(m.Role, "leader", StringComparison.OrdinalIgnoreCase));
+        if (leader is null)
+            return;
+        await LogAsync(new ActivityLogCreateRequest(actorId, "group", "GROUP_BELOW_MINIMUM")
+        {
+            GroupId = groupId,
+            EntityId = groupId,
+            Message = $"Nhóm đã có đề tài nhưng chỉ còn {activeCount}/{minimum} thành viên tối thiểu. Hãy tuyển thêm người.",
+            Metadata = new { activeCount, minimum },
+            NotifyUserIds = [leader.UserId]
+        }, ct);
     }
     public async Task<IReadOnlyList<GroupMemberRoleDto>> ListMemberRolesAsync(Guid groupId, Guid currentUserId, Guid memberUserId, CancellationToken ct)
     {
@@ -518,7 +537,7 @@ public sealed class GroupService(
 
     private sealed record ActivationReadinessResult(bool Ready, string? ErrorMessage);
 
-    private async Task<ActivationReadinessResult> EvaluateActivationReadinessAsync(GroupDetailDto detail, CancellationToken ct, int? requiredMembers = null)
+    private async Task<ActivationReadinessResult> EvaluateActivationReadinessAsync(GroupDetailDto detail, CancellationToken ct)
     {
         if (!detail.TopicId.HasValue)
             return new ActivationReadinessResult(false, "Nhóm phải chọn đề tài và mentor trước khi xác nhận.");
@@ -526,21 +545,21 @@ public sealed class GroupService(
         if (mentor is null)
             return new ActivationReadinessResult(false, "Mentor chưa xác nhận nhóm này.");
         var (maxMembers, activeCount) = await queries.GetGroupCapacityAsync(detail.Id, ct);
-        var minimum = Math.Max(MinimumLifecycleMembers, requiredMembers ?? maxMembers);
+        // Đạt sĩ số tối thiểu của học kỳ là kích hoạt được; không cần đủ sĩ số tối đa.
+        var policy = await GetSemesterPolicyAsync(detail.SemesterId, ct);
+        var minimum = Math.Min(policy?.DesiredGroupSizeMin ?? maxMembers, maxMembers);
         if (activeCount < minimum)
-            return new ActivationReadinessResult(false, requiredMembers.HasValue
-                ? $"Cần ít nhất {minimum} thành viên để kích hoạt nhóm. Hiện có {activeCount}."
-                : $"Cần thêm {minimum - activeCount} thành viên để kích hoạt nhóm.");
+            return new ActivationReadinessResult(false, $"Cần ít nhất {minimum} thành viên để kích hoạt nhóm. Hiện có {activeCount}.");
         return new ActivationReadinessResult(true, null);
     }
 
     private async Task AutoActivateGroupAsync(GroupSummaryDto group, DateOnly today, CancellationToken ct)
     {
-        if (group.Status != "recruiting" || group.Topic is null || group.Mentor is null || group.CurrentMembers < group.MaxMembers)
+        if (group.Status != "recruiting" || group.Topic is null || group.Mentor is null)
             return;
 
         var policy = await GetSemesterPolicyAsync(group.Semester.SemesterId, ct);
-        if (policy is not null && today > policy.TeamSelfSelectEnd)
+        if (policy is not null && today > policy.TeamSelfSelectEnd && group.CurrentMembers >= Math.Min(policy.DesiredGroupSizeMin, group.MaxMembers))
             await ActivateGroupInternalAsync(group.Id, null, ct);
     }
 

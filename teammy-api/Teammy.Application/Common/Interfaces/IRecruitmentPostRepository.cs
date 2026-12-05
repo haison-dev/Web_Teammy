@@ -20,6 +20,9 @@ public interface IRecruitmentPostRepository
     Task UpdatePostAsync(Guid postId, string? title, string? description, string? positionNeeded, string? status, string? requiredSkillsJson, DateTime? applicationDeadline, CancellationToken ct);
     Task DeletePostAsync(Guid postId, CancellationToken ct);
 
+    /// <summary>Ghi cấu hình yêu cầu kỹ năng (JSON) của bài tuyển; null để xóa.</summary>
+    Task SetRequiredSkillSpecsAsync(Guid postId, string? specsJson, CancellationToken ct);
+
     Task UpdateApplicationStatusAsync(Guid applicationId, string newStatus, CancellationToken ct);
     Task ExpireOpenPostsAsync(DateTime utcNow, CancellationToken ct);
 

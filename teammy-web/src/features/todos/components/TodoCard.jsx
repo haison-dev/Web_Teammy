@@ -11,6 +11,7 @@ import {
   Power,
   ShieldCheck,
   UserPlus,
+  UserX,
   Users,
 } from "lucide-react";
 
@@ -37,7 +38,8 @@ const KINDS = {
   activate: { Icon: ShieldCheck, tone: "green", cta: "Xác nhận nhóm", to: (t) => `/my-group/${t.groupId}` },
   task_due: { Icon: CalendarClock, tone: "rose", cta: "Mở bảng việc", to: (t) => `/my-group/${t.groupId}/workspace` },
   report_pending: { Icon: ShieldCheck, tone: "rose", cta: "Xử lý báo cáo", to: (_, role) => role === "admin" ? "/admin/moderation" : "/moderator/reports/moderation" },
-  group_stalled: { Icon: Users, tone: "rose", cta: "Mở nhóm", to: (t) => `/moderator/group/${t.groupId}/workspace` },
+  group_stalled: { Icon: Users, tone: "rose", cta: "Điều phối nhóm", to: (t) => `/moderator/group/${t.groupId}/workspace?tab=members` },
+  inactive_member: { Icon: UserX, tone: "neutral", cta: "Xem thành viên", to: (t) => `/moderator/group/${t.groupId}/workspace?tab=members` },
   students_unassigned: { Icon: UserPlus, tone: "brand", cta: "Xem sinh viên", to: () => "/moderator/group/monitoring" },
   mentors_at_capacity: { Icon: GraduationCap, tone: "violet", cta: "Xem tải hướng dẫn", to: () => "/moderator/group/monitoring" },
   close_request: { Icon: Power, tone: "rose", cta: "Xem nhóm", to: (t) => `/mentor/my-groups/${t.groupId}` },

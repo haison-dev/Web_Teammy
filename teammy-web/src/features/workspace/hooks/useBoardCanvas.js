@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "kanban_zoom";
 export const MIN_ZOOM = 0.5;

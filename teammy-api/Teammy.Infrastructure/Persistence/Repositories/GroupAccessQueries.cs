@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Domain.Authorization;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -11,18 +12,20 @@ public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
 
     public Task<bool> CanViewWorkspaceAsync(Guid groupId, Guid userId, CancellationToken ct)
     {
-        var moderators = Moderators();
+        var monitors = Monitors();
         return db.Groups.AsNoTracking().AnyAsync(group => group.GroupId == groupId
             && (group.GroupMembers.Any(member => member.UserId == userId && (member.Status == "member" || member.Status == "leader"))
                 || group.Mentors.Any(mentor => mentor.UserId == userId)
-                || moderators.Any(user => user.UserId == userId)), ct);
+                || monitors.Any(user => user.UserId == userId)), ct);
     }
 
-    public Task<bool> IsModeratorAsync(Guid userId, CancellationToken ct)
-        => Moderators().AnyAsync(user => user.UserId == userId, ct);
+    public Task<bool> CanMonitorAllGroupsAsync(Guid userId, CancellationToken ct)
+        => Monitors().AnyAsync(user => user.UserId == userId, ct);
 
-    private IQueryable<Models.User> Moderators()
-        => db.Users.AsNoTracking().Where(user => user.IsActive && user.UserRoles.Any(link => link.Role.Name == "moderator"));
+    // Xem mọi nhóm theo quyền đã tích cho vai trò (M3.10), không theo tên vai trò.
+    private IQueryable<Models.User> Monitors()
+        => db.Users.AsNoTracking().Where(user => user.IsActive && user.UserRoles.Any(link => link.Role.RolePermissions
+            .Any(permission => permission.PermissionKey == Permissions.Groups.Monitor || permission.PermissionKey == Permissions.Business.View)));
 
     public Task<bool> IsMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
         => db.GroupMembers.AsNoTracking()

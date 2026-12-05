@@ -58,7 +58,7 @@ export const useModeratorAnnouncements = () => {
   const semesterId = semester?.semesterId || overview?.semesterId;
   const templateContext = {
     semesterLabel: overview?.semesterLabel || (semester?.season && semester?.year ? `${semester.season} ${semester.year}` : "this semester"),
-    majorLabel: overview?.majorName || "this major",
+    majorLabel: overview?.majorName || "",
     semester,
   };
 
@@ -103,10 +103,10 @@ export const useModeratorAnnouncements = () => {
     if (
       isDirty &&
       !(await confirm({
-        title: "Reset to template?",
-        content: "Your current edits will be overwritten by the default template.",
-        okText: "Reset",
-        cancelText: "Cancel",
+        title: "Dùng lại nội dung mẫu?",
+        content: "Nội dung bạn đang sửa sẽ bị thay bằng nội dung mẫu.",
+        okText: "Dùng mẫu",
+        cancelText: "Hủy",
       }))
     ) {
       return;
@@ -118,9 +118,9 @@ export const useModeratorAnnouncements = () => {
   };
 
   const send = async () => {
-    if (!selectedIds.length) return notify.info("Vui lòng chọn ít nhất một sinh viên hoặc nhóm để thông báo");
-    if (!title.trim()) return notify.info("Vui lòng nhập tiêu đề backlog.");
-    if (!msg.trim()) return notify.info("Nội dung là bắt buộc");
+    if (!selectedIds.length) return notify.info("Vui lòng chọn ít nhất một sinh viên hoặc nhóm để thông báo.");
+    if (!title.trim()) return notify.info("Vui lòng nhập tiêu đề thông báo.");
+    if (!msg.trim()) return notify.info("Vui lòng nhập nội dung thông báo.");
 
     setSending(true);
     try {

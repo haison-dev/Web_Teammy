@@ -53,6 +53,6 @@ public partial class Group
 
     public virtual Topic? Topic { get; set; }
 
-    public virtual ICollection<GroupFeedback> GroupFeedbacks { get; set; } = new List<GroupFeedback>();
+    public virtual ICollection<MentorRequest> MentorRequests { get; set; } = new List<MentorRequest>();
 
 }

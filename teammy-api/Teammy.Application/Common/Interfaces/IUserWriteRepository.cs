@@ -40,6 +40,7 @@ public interface IUserWriteRepository
         string? gender,
         Guid? majorId,
         string? skillsJson,
+        string? skillLevelsJson,
         bool skillsCompleted,
         string? portfolioUrl,
         CancellationToken ct);

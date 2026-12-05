@@ -43,7 +43,7 @@ public sealed class SemestersController(ISemesterService service) : BaseApiContr
         => Success(await service.GetActiveSemesterAsync(ct));
 
     [HttpGet("{id:guid}/policy")]
-    [HasPermission(Permissions.Semesters.Policy)]
+    [HasPermission(Permissions.Semesters.Policy, Permissions.Business.View)]
     public async Task<ActionResult<ResponseData<SemesterPolicyDto>>> GetPolicy([FromRoute] Guid id, CancellationToken ct)
         => Success(await service.GetPolicyAsync(id, ct));
 

@@ -11,7 +11,7 @@ import { formatSeason } from "@/features/topics/utils/topicUtils";
 export const useTopicDetail = ({ open, topicId, topicDetails }) => {
   const enabled = Boolean(open && topicId);
   const query = useQuery({ ...topicQueries.detail(topicId), enabled });
-  useQueryError(query.error, () => notify.error("Không thể tải chi tiết chủ đề"));
+  useQueryError(query.error, () => notify.error("Không thể tải chi tiết đề tài"));
   // Chưa tải xong hoặc lỗi thì dùng dữ liệu đang có.
   const detailData = (enabled && query.data) || topicDetails;
   const loading = enabled && query.isLoading;

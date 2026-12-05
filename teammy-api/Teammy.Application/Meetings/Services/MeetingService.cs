@@ -1,0 +1,209 @@
+﻿using Teammy.Application.Activity.Dtos;
+using Teammy.Application.Activity.Services;
+using Teammy.Application.Common.Exceptions;
+using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Common.Utils;
+using Teammy.Application.Meetings.Dtos;
+
+namespace Teammy.Application.Meetings.Services;
+
+public sealed class MeetingService(
+    IMeetingQueries queries,
+    IMeetingRepository repository,
+    IMentorQueries mentors,
+    IGroupReadOnlyQueries groupQueries,
+    IGroupAccessQueries groupAccess,
+    IActivityLogService activityLog) : IMeetingService
+{
+    private const int MaxTopicLength = 200;
+    private const int MaxLocationLength = 200;
+    private const int MaxLinkLength = 500;
+    private const int MaxSlotsPerWeek = 7 * 24;
+
+    private static readonly string[] MeetingTypes = ["in_person", "online"];
+
+    private static bool IsActive(string status) => status is "pending" or "confirmed";
+
+    public async Task<MentorWeekDto> GetMentorWeekAsync(Guid mentorId, Guid currentUserId, DateTime weekStart, CancellationToken ct)
+    {
+        if (!await mentors.IsActiveMentorAsync(mentorId, ct))
+            throw new NotFoundException("Không tìm thấy mentor.");
+
+        var from = UtcTime.ToUtc(weekStart);
+        var to = from.AddDays(7);
+        var viewerGroupId = mentorId == currentUserId ? null : await queries.GetViewerGroupIdAsync(mentorId, currentUserId, ct);
+
+        var role = mentorId == currentUserId ? "mentor"
+            : viewerGroupId is not null ? "group"
+            : await groupAccess.CanMonitorAllGroupsAsync(currentUserId, ct) ? "observer"
+            : throw new ForbiddenException("Bạn chỉ xem được lịch của mentor đang hướng dẫn nhóm của mình.");
+
+        var starts = await queries.ListAvailabilityAsync(mentorId, from, to, ct);
+        var meetings = await queries.ListMeetingsAsync(mentorId, from, to, ct);
+        var active = meetings.Where(m => IsActive(m.Status)).ToDictionary(m => m.StartUtc);
+
+        var slots = starts.Select(start => new MeetingSlotDto(start, start.AddHours(1),
+            !active.TryGetValue(start, out var meeting) ? "free" : meeting.GroupId == viewerGroupId ? "mine" : "booked")).ToList();
+
+        // Nhóm chỉ thấy chi tiết lịch của chính mình; nhóm khác chỉ hiện "đã kín" ở slots.
+        var visible = role == "group" ? meetings.Where(m => m.GroupId == viewerGroupId).ToList() : meetings.Where(m => IsActive(m.Status)).ToList();
+        return new MentorWeekDto(mentorId, await queries.GetUserNameAsync(mentorId, ct), from, to, role, viewerGroupId, slots, visible);
+    }
+
+    public Task<IReadOnlyList<MeetingDto>> ListUpcomingAsync(Guid currentUserId, CancellationToken ct)
+        => queries.ListUpcomingAsync(currentUserId, DateTime.UtcNow, ct);
+
+    public async Task SaveAvailabilityAsync(Guid mentorId, SaveAvailabilityRequest req, CancellationToken ct)
+    {
+        var from = UtcTime.ToUtc(req.WeekStart);
+        var to = from.AddDays(7);
+        var slots = (req.Slots ?? []).Select(UtcTime.ToUtc).Distinct().ToList();
+
+        if (slots.Count > MaxSlotsPerWeek)
+            throw new BadRequestException("Số khung giờ rảnh vượt quá giới hạn của một tuần.");
+        if (slots.Any(s => s < from || s >= to || s != s.Date.AddHours(s.Hour)))
+            throw new BadRequestException("Giờ rảnh phải nằm trong tuần đã chọn và bắt đầu đúng giờ tròn.");
+
+        var existing = (await queries.ListAvailabilityAsync(mentorId, from, to, ct)).ToHashSet();
+        var now = DateTime.UtcNow;
+        if (slots.Any(s => !existing.Contains(s) && s <= now))
+            throw new BadRequestException("Không thể thêm giờ rảnh trong quá khứ.");
+
+        var booked = (await queries.ListMeetingsAsync(mentorId, from, to, ct)).Where(m => IsActive(m.Status)).Select(m => m.StartUtc);
+        if (booked.Any(start => !slots.Contains(start)))
+            throw new ConflictException("Không thể bỏ giờ rảnh đã có lịch hẹn. Hãy hủy lịch hẹn trước.");
+
+        await repository.ReplaceAvailabilityAsync(mentorId, from, to, slots, ct);
+    }
+
+    public async Task<Guid> CreateAsync(Guid groupId, Guid currentUserId, CreateMeetingRequest req, CancellationToken ct)
+    {
+        var (topic, type, location, link) = ValidateDetails(req.Topic, req.MeetingType, req.Location, req.MeetingLink);
+        var start = UtcTime.ToUtc(req.StartUtc);
+        if (start <= DateTime.UtcNow)
+            throw new BadRequestException("Không thể đặt lịch trong quá khứ.");
+
+        var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
+        if (group.Status == "closed")
+            throw new ConflictException("Nhóm đã đóng, không thể đặt lịch hẹn.");
+        if (!await groupAccess.IsLeaderAsync(groupId, currentUserId, ct))
+            throw new ForbiddenException("Chỉ trưởng nhóm mới được đặt lịch hẹn.");
+        if (!await groupAccess.IsMentorAsync(groupId, req.MentorId, ct))
+            throw new ForbiddenException("Chỉ được đặt lịch với mentor đang hướng dẫn nhóm.");
+
+        if (!await queries.HasAvailabilityAsync(req.MentorId, start, ct))
+            throw new ConflictException("Mentor không nhận lịch hẹn ở khung giờ này.");
+        if (await queries.MentorHasActiveMeetingAsync(req.MentorId, start, ct))
+            throw new ConflictException("Khung giờ vừa được đặt, vui lòng chọn khung giờ khác.");
+        if (await queries.GroupHasActiveMeetingAsync(groupId, start, ct))
+            throw new ConflictException("Nhóm đã có lịch hẹn khác ở khung giờ này.");
+
+        var id = await repository.CreateAsync(new MeetingCreateModel(groupId, req.MentorId, start, topic, type, location, link), ct);
+        await Notify(currentUserId, "MEETING_REQUESTED", groupId, id, $"đã gửi yêu cầu đặt lịch hẹn: {topic}.", [req.MentorId], ct);
+        return id;
+    }
+
+    public async Task UpdateAsync(Guid bookingId, Guid currentUserId, UpdateMeetingRequest req, CancellationToken ct)
+    {
+        var meeting = await GetActiveAsync(bookingId, ct);
+        await EnsureParticipantAsync(meeting, currentUserId, ct);
+        var (topic, type, location, link) = ValidateDetails(req.Topic, req.MeetingType, req.Location, req.MeetingLink);
+        await repository.UpdateDetailsAsync(bookingId, topic, type, location, link, ct);
+        await Notify(currentUserId, "MEETING_UPDATED", meeting.GroupId, bookingId, $"đã cập nhật thông tin lịch hẹn: {topic}.", OtherSide(meeting, currentUserId), ct);
+    }
+
+    public async Task ConfirmAsync(Guid bookingId, Guid mentorId, CancellationToken ct)
+    {
+        var meeting = await GetPendingForMentorAsync(bookingId, mentorId, ct);
+        if (meeting.StartUtc <= DateTime.UtcNow)
+            throw new ConflictException("Lịch hẹn đã quá giờ, không thể xác nhận.");
+        await repository.UpdateStatusAsync(bookingId, "confirmed", ct);
+        await Notify(mentorId, "MEETING_CONFIRMED", meeting.GroupId, bookingId, $"đã xác nhận lịch hẹn: {meeting.Topic}.", null, ct);
+    }
+
+    public async Task RejectAsync(Guid bookingId, Guid mentorId, CancellationToken ct)
+    {
+        var meeting = await GetPendingForMentorAsync(bookingId, mentorId, ct);
+        await repository.UpdateStatusAsync(bookingId, "rejected", ct);
+        await Notify(mentorId, "MEETING_REJECTED", meeting.GroupId, bookingId, $"đã từ chối lịch hẹn: {meeting.Topic}.", null, ct);
+    }
+
+    public async Task CancelAsync(Guid bookingId, Guid currentUserId, CancellationToken ct)
+    {
+        var meeting = await GetActiveAsync(bookingId, ct);
+        await EnsureParticipantAsync(meeting, currentUserId, ct);
+        await repository.UpdateStatusAsync(bookingId, "cancelled", ct);
+        await Notify(currentUserId, "MEETING_CANCELLED", meeting.GroupId, bookingId, $"đã hủy lịch hẹn: {meeting.Topic}.", OtherSide(meeting, currentUserId), ct);
+    }
+
+    private async Task<MeetingDto> GetActiveAsync(Guid bookingId, CancellationToken ct)
+    {
+        var meeting = await queries.GetAsync(bookingId, ct) ?? throw new NotFoundException("Không tìm thấy lịch hẹn.");
+        if (!IsActive(meeting.Status))
+            throw new ConflictException("Lịch hẹn đã kết thúc hoặc bị hủy.");
+        if (meeting.EndUtc <= DateTime.UtcNow)
+            throw new ConflictException("Lịch hẹn đã diễn ra, không thể thay đổi.");
+        return meeting;
+    }
+
+    private async Task<MeetingDto> GetPendingForMentorAsync(Guid bookingId, Guid mentorId, CancellationToken ct)
+    {
+        var meeting = await queries.GetAsync(bookingId, ct) ?? throw new NotFoundException("Không tìm thấy lịch hẹn.");
+        if (meeting.MentorId != mentorId)
+            throw new ForbiddenException("Chỉ mentor của lịch hẹn mới được thực hiện.");
+        if (meeting.Status != "pending")
+            throw new ConflictException("Lịch hẹn không còn ở trạng thái chờ xác nhận.");
+        return meeting;
+    }
+
+    // Mentor của lịch hoặc trưởng nhóm đã đặt lịch mới được sửa hoặc hủy.
+    private async Task EnsureParticipantAsync(MeetingDto meeting, Guid userId, CancellationToken ct)
+    {
+        if (meeting.MentorId != userId && !await groupAccess.IsLeaderAsync(meeting.GroupId, userId, ct))
+            throw new ForbiddenException("Chỉ mentor hoặc trưởng nhóm mới được thực hiện.");
+    }
+
+    // null nghĩa là báo cho cả nhóm (mentor là người thực hiện).
+    private static IReadOnlyCollection<Guid>? OtherSide(MeetingDto meeting, Guid actorId)
+        => actorId == meeting.MentorId ? null : [meeting.MentorId];
+
+    private Task Notify(Guid actorId, string action, Guid groupId, Guid bookingId, string message, IReadOnlyCollection<Guid>? userIds, CancellationToken ct)
+        => activityLog.LogAsync(new ActivityLogCreateRequest(actorId, "meeting", action)
+        {
+            GroupId = groupId,
+            EntityId = bookingId,
+            Message = message,
+            NotifyUserIds = userIds,
+            NotifyGroup = userIds is null
+        }, ct);
+
+    private static (string Topic, string Type, string? Location, string? Link) ValidateDetails(string? topic, string? type, string? location, string? link)
+    {
+        topic = topic?.Trim();
+        if (string.IsNullOrEmpty(topic))
+            throw new BadRequestException("Vui lòng nhập chủ đề buổi họp.");
+        if (topic.Length > MaxTopicLength)
+            throw new BadRequestException($"Chủ đề không được quá {MaxTopicLength} ký tự.");
+
+        type = type?.Trim().ToLowerInvariant();
+        if (type is null || !MeetingTypes.Contains(type))
+            throw new BadRequestException("Hình thức họp phải là trực tiếp hoặc trực tuyến.");
+
+        location = location?.Trim();
+        link = link?.Trim();
+        if (type == "in_person")
+        {
+            if (string.IsNullOrEmpty(location))
+                throw new BadRequestException("Vui lòng nhập địa điểm họp.");
+            if (location.Length > MaxLocationLength)
+                throw new BadRequestException($"Địa điểm không được quá {MaxLocationLength} ký tự.");
+            return (topic, type, location, null);
+        }
+
+        if (string.IsNullOrEmpty(link) || !link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            throw new BadRequestException("Link họp phải bắt đầu bằng https://.");
+        if (link.Length > MaxLinkLength)
+            throw new BadRequestException($"Link họp không được quá {MaxLinkLength} ký tự.");
+        return (topic, type, null, link);
+    }
+}

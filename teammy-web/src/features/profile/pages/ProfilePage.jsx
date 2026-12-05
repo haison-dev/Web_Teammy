@@ -198,7 +198,7 @@ export default function ProfilePage() {
     : [ROLE_LABELS[profile.role] || profile.role, profile.major].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-5xl">
       {/* Đầu trang */}
       <header className="card-raised flex flex-wrap items-center gap-6 p-6 sm:p-8">
         <Avatar name={profile.name} url={profile.photoURL} size="xl" />

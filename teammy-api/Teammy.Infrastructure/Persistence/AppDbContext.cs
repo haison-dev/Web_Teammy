@@ -36,7 +36,11 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<GroupMember> GroupMembers { get; set; }
     public virtual DbSet<GroupMemberRole> GroupMemberRoles { get; set; }
-    public virtual DbSet<GroupFeedback> GroupFeedbacks { get; set; }
+    public virtual DbSet<MentorRequest> MentorRequests { get; set; }
+    public virtual DbSet<RequestSubmission> RequestSubmissions { get; set; }
+    public virtual DbSet<RequestSubmissionFile> RequestSubmissionFiles { get; set; }
+    public virtual DbSet<MentorAvailability> MentorAvailabilities { get; set; }
+    public virtual DbSet<MeetingBooking> MeetingBookings { get; set; }
 
     public virtual DbSet<Invitation> Invitations { get; set; }
 
@@ -71,6 +75,8 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<StudentSemester> StudentSemesters { get; set; }
 
     public virtual DbSet<TaskItem> Tasks { get; set; }
+
+    public virtual DbSet<TaskFile> TaskFiles { get; set; }
 
     public virtual DbSet<TaskAssignment> TaskAssignments { get; set; }
 
@@ -317,6 +323,27 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("columns_board_id_fkey");
         });
 
+        modelBuilder.Entity<TaskFile>(entity =>
+        {
+            entity.HasKey(e => e.FileId).HasName("task_files_pkey");
+            entity.ToTable("task_files", "teammy");
+            entity.HasIndex(e => e.TaskId, "ix_task_files_task");
+            entity.Property(e => e.FileId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.StorageKey).HasMaxLength(200);
+            entity.Property(e => e.FileName).HasMaxLength(255);
+            entity.Property(e => e.ContentType).HasMaxLength(100);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Tệp đi theo công việc (xóa dây chuyền cùng bảng công việc của nhóm); người tải lên chỉ bị vô hiệu hóa, không bị xóa.
+            entity.HasOne(d => d.Task).WithMany()
+                .HasForeignKey(d => d.TaskId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("task_files_task_id_fkey");
+            entity.HasOne(d => d.Uploader).WithMany()
+                .HasForeignKey(d => d.UploadedBy)
+                .HasConstraintName("task_files_uploaded_by_fkey");
+        });
+
         modelBuilder.Entity<Comment>(entity =>
         {
             entity.HasKey(e => e.CommentId).HasName("comments_pkey");
@@ -436,39 +463,123 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("group_member_roles_assigned_by_fkey");
         });
 
-        modelBuilder.Entity<GroupFeedback>(entity =>
+        modelBuilder.Entity<MentorRequest>(entity =>
         {
-            entity.HasKey(e => e.FeedbackId).HasName("group_feedback_pkey");
+            entity.HasKey(e => e.RequestId).HasName("mentor_requests_pkey");
 
-            entity.ToTable("group_feedback", "teammy");
+            entity.ToTable("mentor_requests", "teammy");
 
-            entity.HasIndex(e => new { e.GroupId, e.CreatedAt }, "ix_group_feedback_group").IsDescending(false, true);
-            entity.HasIndex(e => new { e.MentorId, e.CreatedAt }, "ix_group_feedback_mentor").IsDescending(false, true);
+            entity.HasIndex(e => new { e.GroupId, e.CreatedAt }, "ix_mentor_requests_group").IsDescending(false, true);
+            entity.HasIndex(e => new { e.MentorId, e.Status }, "ix_mentor_requests_mentor");
 
-            entity.Property(e => e.FeedbackId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.RequestId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(4000);
+            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("open");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
-            entity.Property(e => e.Status).HasDefaultValue("submitted");
 
-            entity.HasOne(d => d.Group).WithMany(p => p.GroupFeedbacks)
+            entity.HasOne(d => d.Group).WithMany(p => p.MentorRequests)
                 .HasForeignKey(d => d.GroupId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("group_feedback_group_id_fkey");
+                .HasConstraintName("mentor_requests_group_id_fkey");
 
-            entity.HasOne(d => d.Mentor).WithMany(p => p.GroupFeedbackmentorUsers)
+            entity.HasOne(d => d.Mentor).WithMany()
                 .HasForeignKey(d => d.MentorId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("group_feedback_mentor_id_fkey");
+                .HasConstraintName("mentor_requests_mentor_id_fkey");
+        });
 
-            entity.HasOne(d => d.Semester).WithMany(p => p.GroupFeedbacks)
-                .HasForeignKey(d => d.SemesterId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("group_feedback_semester_id_fkey");
+        modelBuilder.Entity<RequestSubmission>(entity =>
+        {
+            entity.HasKey(e => e.SubmissionId).HasName("request_submissions_pkey");
 
-            entity.HasOne(d => d.AcknowledgedByNavigation).WithMany(p => p.GroupFeedbackacknowledgedBies)
-                .HasForeignKey(d => d.AcknowledgedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("group_feedback_acknowledged_by_fkey");
+            entity.ToTable("request_submissions", "teammy");
+
+            entity.HasIndex(e => new { e.RequestId, e.Version }, "ux_request_submissions_version").IsUnique();
+
+            entity.Property(e => e.SubmissionId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.Note).HasMaxLength(2000);
+            entity.Property(e => e.LinkUrl).HasMaxLength(500);
+            entity.Property(e => e.Decision).HasMaxLength(32);
+            entity.Property(e => e.ReviewComment).HasMaxLength(4000);
+            entity.Property(e => e.SubmittedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.Submissions)
+                .HasForeignKey(d => d.RequestId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("request_submissions_request_id_fkey");
+
+            entity.HasOne(d => d.Submitter).WithMany()
+                .HasForeignKey(d => d.SubmittedBy)
+                .HasConstraintName("request_submissions_submitted_by_fkey");
+
+            entity.HasOne(d => d.Reviewer).WithMany()
+                .HasForeignKey(d => d.ReviewedBy)
+                .HasConstraintName("request_submissions_reviewed_by_fkey");
+        });
+
+        modelBuilder.Entity<RequestSubmissionFile>(entity =>
+        {
+            entity.HasKey(e => e.FileId).HasName("request_submission_files_pkey");
+
+            entity.ToTable("request_submission_files", "teammy");
+
+            entity.HasIndex(e => e.SubmissionId, "ix_request_submission_files_submission");
+
+            entity.Property(e => e.FileId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.StorageKey).HasMaxLength(200);
+            entity.Property(e => e.FileName).HasMaxLength(255);
+            entity.Property(e => e.ContentType).HasMaxLength(100);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Submission).WithMany(p => p.Files)
+                .HasForeignKey(d => d.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("request_submission_files_submission_id_fkey");
+        });
+
+        modelBuilder.Entity<MentorAvailability>(entity =>
+        {
+            entity.HasKey(e => e.AvailabilityId).HasName("mentor_availability_pkey");
+
+            entity.ToTable("mentor_availability", "teammy");
+
+            entity.HasIndex(e => new { e.MentorId, e.StartUtc }, "ux_mentor_availability_start").IsUnique();
+
+            entity.Property(e => e.AvailabilityId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Mentor).WithMany()
+                .HasForeignKey(d => d.MentorId)
+                .HasConstraintName("mentor_availability_mentor_id_fkey");
+        });
+
+        modelBuilder.Entity<MeetingBooking>(entity =>
+        {
+            entity.HasKey(e => e.BookingId).HasName("meeting_bookings_pkey");
+
+            entity.ToTable("meeting_bookings", "teammy");
+
+            entity.HasIndex(e => new { e.GroupId, e.StartUtc }, "ix_meeting_bookings_group");
+            entity.HasIndex(e => new { e.MentorId, e.StartUtc }, "ix_meeting_bookings_mentor");
+
+            entity.Property(e => e.BookingId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.Topic).HasMaxLength(200);
+            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("pending");
+            entity.Property(e => e.MeetingType).HasMaxLength(32);
+            entity.Property(e => e.Location).HasMaxLength(200);
+            entity.Property(e => e.MeetingLink).HasMaxLength(500);
+
+            entity.HasOne(d => d.Group).WithMany()
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("meeting_bookings_group_id_fkey");
+
+            entity.HasOne(d => d.Mentor).WithMany()
+                .HasForeignKey(d => d.MentorId)
+                .HasConstraintName("meeting_bookings_mentor_id_fkey");
         });
 
         modelBuilder.Entity<Invitation>(entity =>

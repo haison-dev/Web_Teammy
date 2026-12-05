@@ -1,16 +1,10 @@
-﻿import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { semesterKeys } from "@/features/semesters/api/semesterQueries";
-import { groupKeys } from "@/features/groups/api/groupQueries";
-import { mentorKeys } from "@/features/mentors/api/mentorQueries";
-import { notify } from "@/shared/feedback/feedbackStore";
-import { notifyError } from "@/shared/utils/notifyError";
-import { Link } from "react-router-dom";
+﻿import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { useGroupMonitoring } from "@/features/groups/hooks/useGroupMonitoring";
 import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
+import { useMentorLimitForm } from "@/features/groups/hooks/useMentorLimitForm";
 import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
+import TeamFormationPanel from "@/features/groups/components/TeamFormationPanel";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import Field from "@/shared/components/ui/Field";
@@ -44,9 +38,10 @@ function GroupAlerts({ overview }) {
                 <li>{group.overdueTasks} việc quá hạn · {group.slippedMilestones} cột mốc trễ</li>
               )}
               {group.feedbackIsStale && (
-                <li>Thiếu nhận xét trong {feedbackStaleDays} ngày · Nhận xét gần nhất: {formatDate(group.lastFeedbackAt)}</li>
+                <li>Mentor chưa giao yêu cầu nào trong {feedbackStaleDays} ngày · Gần nhất: {formatDate(group.lastFeedbackAt)}</li>
               )}
               {group.understaffedWithTopic && <li>Nhóm đã giữ đề tài và thiếu thành viên.</li>}
+              {group.inactiveMembers > 0 && <li>{group.inactiveMembers} tài khoản bị vô hiệu hóa vẫn chiếm chỗ trong nhóm.</li>}
               {group.awaitingActivation && (
                 <li>Chưa kích hoạt sau hạn chọn đề tài · {group.currentMembers}/{group.maxMembers} thành viên
                   {!group.hasTopic && " · Chưa có đề tài"}{!group.hasMentor && " · Chưa có mentor"}
@@ -97,28 +92,13 @@ function UnassignedStudents({ page, intervention }) {
 }
 
 function MentorLimitForm({ semesterId, limit }) {
-  const client = useQueryClient();
-  const [value, setValue] = useState(String(limit));
-  const [saving, setSaving] = useState(false);
-  const submit = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await semesterApi.updateMentorLimit(semesterId, Number(value));
-      await Promise.all([groupKeys.lists(), semesterKeys.all(), mentorKeys.all()].map((queryKey) => client.invalidateQueries({ queryKey })));
-      notify.success("Đã cập nhật giới hạn số nhóm của mentor.");
-    } catch (error) {
-      notifyError(error, "Không cập nhật được giới hạn.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const form = useMentorLimitForm(semesterId, limit);
   return (
-    <form className="card-raised flex flex-wrap items-end gap-3 p-4" onSubmit={submit}>
+    <form className="card-raised flex flex-wrap items-end gap-3 p-4" onSubmit={form.submit}>
       <Field label="Số nhóm tối đa mỗi mentor trong kỳ">
-        <input className="field-input" type="number" required min="1" max={2147483647} value={value} onChange={(event) => setValue(event.target.value)} />
+        <input className="field-input" type="number" required min="1" max={2147483647} value={form.value} onChange={(event) => form.setValue(event.target.value)} />
       </Field>
-      <button className="btn-primary" disabled={saving || Number(value) === limit}>Lưu giới hạn</button>
+      <button className="btn-primary" disabled={form.saving || form.unchanged}>Lưu giới hạn</button>
     </form>
   );
 }
@@ -172,6 +152,7 @@ export default function GroupMonitoringPage() {
               </ul>
             </MonitoringSection>
           </div>
+          {!page.error && <TeamFormationPanel key={page.semesterId} semesterId={page.semesterId} />}
           {!page.error && <UnassignedStudents page={page} intervention={intervention} />}
         </>
       )}

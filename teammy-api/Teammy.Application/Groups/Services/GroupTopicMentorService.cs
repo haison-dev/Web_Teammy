@@ -17,7 +17,7 @@ public sealed class GroupTopicMentorService(
     IInvitationNotifier notifier,
     IGroupStatusNotifier groupStatus,
     IActivityLogService activity,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork) : IGroupTopicMentorService
 {
     public async Task SetTopicAsync(Guid groupId, Guid actorId, Guid? topicId, string? reason, CancellationToken ct)
     {

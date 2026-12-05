@@ -4,6 +4,7 @@ import { useManageSkills } from "@/features/catalog/hooks/useManageSkills";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, Badge, DataTable, EmptyBlock, Field, ImportButton, Panel, RowAction, SearchInput, SelectFilter, TemplateButton, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Quản lý từ điển kỹ năng (admin): token, vai trò, chuyên ngành và các tên gọi khác (alias). Logic: useManageSkills.
 
@@ -99,7 +100,7 @@ export default function ManageSkillsPage() {
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.catalogSkills}
       tone="amber"
       icon={<Lightbulb size={22} />}
       title="Quản lý kỹ năng"

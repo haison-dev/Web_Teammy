@@ -62,6 +62,19 @@ public sealed class InvitationRepository(AppDbContext db) : IInvitationRepositor
             if (await TryUpdatePendingStatusAsync(inv.InvitationId, "expired", utcNow, ct))
                 updated.Add((inv.InvitationId, inv.GroupId, inv.TopicId));
         }
+
+        // Lời mời vào nhóm còn chờ sau hạn tự lập nhóm không nhận được nữa. Lời mời mentor theo hạn của giai đoạn chọn đề tài.
+        var today = DateOnly.FromDateTime(utcNow);
+        var closedSemesterIds = db.SemesterPolicies.Where(sp => sp.TeamSelfSelectEnd < today).Select(sp => sp.SemesterId);
+        var lapsed = await db.Invitations
+            .Where(i => i.Status == "pending" && i.TopicId == null && closedSemesterIds.Contains(i.Group.SemesterId))
+            .Select(i => new { i.InvitationId, i.GroupId })
+            .ToListAsync(ct);
+        foreach (var inv in lapsed)
+        {
+            if (await TryUpdatePendingStatusAsync(inv.InvitationId, "expired", utcNow, ct))
+                updated.Add((inv.InvitationId, inv.GroupId, null));
+        }
         return updated;
     }
 

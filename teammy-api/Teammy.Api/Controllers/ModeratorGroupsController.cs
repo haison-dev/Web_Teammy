@@ -8,7 +8,7 @@ using Teammy.Application.Groups.Services;
 namespace Teammy.Api.Controllers;
 
 [Route("api/moderator/groups")]
-[HasPermission(Permissions.Groups.Monitor)]
+[HasPermission(Permissions.Groups.Monitor, Permissions.Business.View)]
 public sealed class ModeratorGroupsController(IGroupMonitoringService service) : BaseApiController
 {
     [HttpGet("overview")]

@@ -174,8 +174,8 @@ export const useManageSemesters = () => {
         beforeSemesterStart,
         follow("topicSelfSelectEnd", "Ngày bắt đầu gợi ý đề tài phải sau ngày kết thúc tự chọn đề tài.", true),
       ],
-      desiredGroupSizeMin: [{ required: true, message: "Please enter min size" }, { type: "number" }],
-      desiredGroupSizeMax: [{ required: true, message: "Please enter max size" }, { type: "number" }],
+      desiredGroupSizeMin: [{ required: true, message: "Vui lòng nhập sĩ số tối thiểu." }, { type: "number" }],
+      desiredGroupSizeMax: [{ required: true, message: "Vui lòng nhập sĩ số tối đa." }, { type: "number" }],
     },
   });
 
@@ -285,7 +285,7 @@ export const useManageSemesters = () => {
       policyForm.resetFields();
       fetchSemesters();
     } catch (error) {
-      const message = getErrorMessage(error, "An error occurred");
+      const message = getErrorMessage(error, "Đã có lỗi xảy ra.");
       const field =
         Object.entries(POLICY_ERROR_FIELDS).find(([, pattern]) => pattern.test(message))?.[0] || "teamSelfSelectStart";
       policyForm.setErrors({ [field]: message });

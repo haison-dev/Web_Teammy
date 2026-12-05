@@ -59,7 +59,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         String(item.topicId || item.id) !== String(currentTopicId),
     );
   };
-  const titleExists = "Tiêu đề chủ đề đã tồn tại trong học kỳ này";
+  const titleExists = "Tiêu đề đề tài đã tồn tại trong học kỳ này";
 
   const form = useFormState({
     initialValues: EMPTY,
@@ -123,7 +123,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
       if (!isEdit && !semesters.find((s) => s.semesterId === values.semesterId)?.isActive) {
         notify.error(
           "Học kỳ chưa được kích hoạt",
-          "Chỉ được tạo chủ đề trong học kỳ đang hoạt động.",
+          "Chỉ được tạo đề tài trong học kỳ đang hoạt động.",
         );
         return;
       }
@@ -145,10 +145,10 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
 
       if (isEdit) {
         await topicApi.update(topic.topicId, formData);
-        notify.success("Cập nhật chủ đề thành công");
+        notify.success("Cập nhật đề tài thành công");
       } else {
         await topicApi.create(formData);
-        notify.success("Tạo chủ đề thành công");
+        notify.success("Tạo đề tài thành công");
         resetForCreate();
       }
       queryClient.invalidateQueries({ queryKey: topicKeys.all() });
@@ -163,7 +163,7 @@ export const useTopicForm = ({ open, topic, onClose, onSuccess }) => {
         return;
       }
       notify.error(
-        isEdit ? "Không thể cập nhật chủ đề" : "Không thể tạo chủ đề",
+        isEdit ? "Không thể cập nhật đề tài" : "Không thể tạo đề tài",
         apiMessage,
       );
     } finally {

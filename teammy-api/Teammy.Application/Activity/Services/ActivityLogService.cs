@@ -8,7 +8,7 @@ public sealed class ActivityLogService(
     IActivityLogRepository repository,
     IActivityLogNotifier notifier,
     IGroupAccessQueries access,
-    IActivityInbox inbox,
+    IActivityInboxRepository inbox,
     IUnitOfWork unitOfWork) : IActivityLogService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);

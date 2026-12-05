@@ -4,16 +4,26 @@ using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Api.Hubs;
 
-public sealed class AnnouncementNotifier(IHubContext<NotificationHub> hubContext) : IAnnouncementNotifier
+public sealed class AnnouncementNotifier(
+    IHubContext<NotificationHub> notificationHub,
+    IHubContext<GroupChatHub> workspaceHub,
+    ILogger<AnnouncementNotifier> logger) : IAnnouncementNotifier
 {
-    public Task NotifyCreatedAsync(AnnouncementDto announcement, IReadOnlyList<AnnouncementRecipient> recipients, CancellationToken ct)
+    public async Task NotifyCreatedAsync(AnnouncementDto announcement, IReadOnlyList<AnnouncementRecipient> recipients, CancellationToken ct)
     {
         if (recipients.Count == 0)
-            return Task.CompletedTask;
+            return;
 
-        // Một lần gửi cho cả danh sách thay vì mỗi người một lần.
         var userIds = recipients.Select(recipient => recipient.UserId.ToString()).Distinct().ToList();
-        return hubContext.Clients.Users(userIds)
-            .SendAsync("AnnouncementCreated", announcement, cancellationToken: ct);
+        try
+        {
+            await Task.WhenAll(
+                notificationHub.Clients.Users(userIds).SendAsync("AnnouncementCreated", announcement, cancellationToken: ct),
+                workspaceHub.Clients.Users(userIds).SendAsync("AnnouncementCreated", new { announcement.Id }, cancellationToken: ct));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không gửi được sự kiện cho thông báo {AnnouncementId} đã lưu.", announcement.Id);
+        }
     }
 }

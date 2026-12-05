@@ -1,4 +1,4 @@
-// Hồ sơ giảng viên / cán bộ (mentor, điều phối viên, quản trị viên): khác hồ sơ sinh viên.
+﻿// Hồ sơ giảng viên / cán bộ (mentor, điều phối viên, quản trị viên): khác hồ sơ sinh viên.
 
 export const ROLE_LABELS = { student: "Sinh viên", mentor: "Giảng viên hướng dẫn", moderator: "Điều phối viên", admin: "Quản trị viên" };
 

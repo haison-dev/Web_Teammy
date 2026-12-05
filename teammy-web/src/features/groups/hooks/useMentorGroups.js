@@ -20,9 +20,18 @@ const initials = (name) =>
         .slice(0, 2)
     : "?";
 
+/** Nhãn trạng thái trên thẻ nhóm: ưu tiên trạng thái nhóm, sau đó tới tiến độ. */
+const progressStatus = (groupStatus, progress) => {
+  const status = String(groupStatus || "").toLowerCase();
+  if (status === "closed") return { status: "Đã đóng", statusTone: "neutral" };
+  if (status === "pending_close") return { status: "Chờ đóng nhóm", statusTone: "amber" };
+  if (status === "recruiting") return { status: "Đang tuyển", statusTone: "green" };
+  return progress >= 60 ? { status: "Đúng tiến độ", statusTone: "green" } : { status: "Cần chú ý", statusTone: "amber" };
+};
+
 /**
  * Nhóm mentor đang hướng dẫn: kèm tiến độ dự án, lọc theo học kỳ, tìm theo tên/đề tài/mô tả/chuyên ngành/học kỳ.
- * status: "Đúng tiến độ" khi tiến độ ≥ 60%, ngược lại "Cần theo dõi".
+ * status: nhóm đã đóng hoặc chờ đóng hiện theo trạng thái; còn lại "Đúng tiến độ" khi tiến độ ≥ 60%, ngược lại "Cần chú ý".
  */
 export const useMentorGroups = () => {
   const navigate = useNavigate();
@@ -61,14 +70,14 @@ export const useMentorGroups = () => {
         const members = [g.leader, ...(g.members || [])].filter(Boolean);
         return {
           id: g.id,
-          name: g.name || "Nhóm Chưa Đặt Tên",
-          topic: g.topic?.title || "Chưa Có Chủ Đề",
-          topicDescription: g.topic?.description || g.description || "Không có mô tả",
-          description: g.description || "Không có mô tả",
+          name: g.name || "Nhóm chưa đặt tên",
+          topic: g.topic?.title || "Chưa có đề tài",
+          topicDescription: g.topic?.description || g.description || "Chưa có mô tả",
+          description: g.description || "Chưa có mô tả",
           members: g.currentMembers || 0,
           maxMembers: g.maxMembers || 5,
           progress: g.calculatedProgress || 0,
-          status: g.calculatedProgress >= 60 ? "Đúng tiến độ" : "Cần chú ý",
+          ...progressStatus(g.status, g.calculatedProgress),
           memberAvatars: members.slice(0, 4).map((m) => ({ name: m.displayName || "User", avatarUrl: m.avatarUrl, initials: initials(m.displayName) })),
           deadline: g.semester?.endDate ? new Date(g.semester.endDate).toLocaleDateString("vi-VN") : "N/A",
           semester: g.semester,
@@ -124,7 +133,7 @@ export const useMentorDiscoverGroups = () => {
   useQueryError(membersQuery.error, () => notify.warning("Không tải được danh sách thành viên"));
   const groupMembers = membersQuery.data ?? [];
   const ownedTopicsQuery = useQuery({ ...topicQueries.ownedOpen(), enabled: Boolean(requestingGroup) });
-  useQueryError(ownedTopicsQuery.error, () => notify.warning("Không tải được danh sách chủ đề"));
+  useQueryError(ownedTopicsQuery.error, () => notify.warning("Không tải được danh sách đề tài"));
   const ownedTopics = ownedTopicsQuery.data ?? [];
 
   const normalized = groups.map((g) => {
@@ -133,17 +142,17 @@ export const useMentorDiscoverGroups = () => {
     const skills = Array.isArray(g.skills) ? g.skills : [];
     return {
       id: g.id,
-      name: g.name || "Nhóm Chưa Đặt Tên",
-      topic: g.topic?.title || "Chưa Có Chủ Đề",
+      name: g.name || "Nhóm chưa đặt tên",
+      topic: g.topic?.title || "Chưa có đề tài",
       topicDescription: g.topic?.description || "",
-      description: g.description || "Không có mô tả",
+      description: g.description || "Chưa có mô tả",
       members: g.currentMembers || 0,
       maxMembers: g.maxMembers || 5,
       progress: typeof g.projectProgress === "number" ? g.projectProgress : 0,
       deadline: g.semester?.endDate ? new Date(g.semester.endDate).toLocaleDateString("vi-VN") : "N/A",
       // Hiện tối đa 3 kỹ năng, phần còn lại gộp thành "+n".
       skills: skills.length > 3 ? [...skills.slice(0, 3), `+${skills.length - 3}`] : skills,
-      expertiseNeeded: g.major?.majorName || "Không Cần Kỹ Năng Chuyên Môn",
+      expertiseNeeded: g.major?.majorName || "Chưa có chuyên ngành",
       topicSkills: Array.isArray(g.topic?.skills) ? g.topic.skills : [],
       mentorName,
       mentorAvatarUrl: (mentor ? mentor.avatarUrl || mentor.avatar || mentor.profilePicture || "" : "") || "",

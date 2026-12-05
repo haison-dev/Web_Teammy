@@ -63,7 +63,7 @@ function NoGroup({ onCreate }) {
           </span>
           <span className="mt-6 font-display text-2xl font-bold text-ink">Tìm nhóm có sẵn</span>
           <span className="mt-2 text-[15px] leading-7 text-ink-soft">
-            Ứng tuyển vào nhóm đang tuyển trên diễn đàn, hoặc đăng bài giới thiệu để trưởng nhómời bạn.
+            Ứng tuyển vào nhóm đang tuyển trên diễn đàn, hoặc đăng bài giới thiệu để trưởng nhóm mời bạn.
           </span>
           <span className="mt-6 flex items-center gap-1.5 text-sm font-bold text-ink">
             Đến diễn đàn <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
@@ -86,7 +86,8 @@ export default function MyGroupsPage() {
   const page = useMyGroupsPage();
   // Tạo xong thì mở trang nhóm vừa tạo; không lấy được mã nhóm thì tải lại danh sách.
   const create = useCreateGroup({ onCreated: (groupId) => (groupId ? navigate(`/my-group/${groupId}`) : page.reload()) });
-  const hasGroup = page.groups.some((g) => g.status !== "closed");
+  // Nhóm đã đóng vẫn tính: backend không cho tạo nhóm thứ hai trong cùng học kỳ.
+  const hasGroup = page.groups.length > 0;
   const isLeader = page.groups.some((g) => g.isLeader);
   const { openForm } = create;
 
@@ -99,7 +100,7 @@ export default function MyGroupsPage() {
   }, [wantsCreate, page.loading, hasGroup, openForm, setParams]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         eyebrow="Nhóm"
         title="Nhóm của tôi"

@@ -120,7 +120,13 @@ public sealed class GroupInterventionService(
         {
             // Khóa hai nhóm theo thứ tự cố định để hai lần gộp ngược chiều không khóa chéo nhau.
             foreach (var id in new[] { sourceGroupId, request.KeepGroupId }.OrderBy(id => id))
-                EnsureNotClosed(await groupRepository.LockGroupStatusAsync(id, ct));
+            {
+                var status = await groupRepository.LockGroupStatusAsync(id, ct);
+                EnsureNotClosed(status);
+                // Trạng thái có thể đổi sau lần kiểm tra ngoài transaction.
+                if (string.Equals(status, "pending_close", StringComparison.OrdinalIgnoreCase))
+                    throw new ConflictException("Không gộp nhóm đang chờ mentor xác nhận đóng.");
+            }
 
             var (_, sourceCount) = await groups.GetGroupCapacityAsync(sourceGroupId, ct);
             var (keepMax, keepCount) = await groups.GetGroupCapacityAsync(request.KeepGroupId, ct);

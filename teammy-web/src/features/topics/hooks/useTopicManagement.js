@@ -44,7 +44,7 @@ export const useTopicManagement = () => {
   // Đề tài và danh sách nhóm (để biết nhóm đã nhận đề tài) tải song song, dùng chung bộ đệm với trang khác.
   const topicsQuery = useQuery(topicQueries.list());
   const groupsQuery = useQuery(groupQueries.list());
-  useQueryError(topicsQuery.error || groupsQuery.error, () => notify.error("Không thể tải chủ đề"));
+  useQueryError(topicsQuery.error || groupsQuery.error, () => notify.error("Không thể tải đề tài"));
   const loading = topicsQuery.isLoading || groupsQuery.isLoading;
   const topics = useMemo(
     () => (topicsQuery.data ?? []).map((topic, idx) => toTopicRow(topic, idx, groupsQuery.data ?? [])),
@@ -64,8 +64,8 @@ export const useTopicManagement = () => {
   const remove = async (record) => {
     if (record.hasGroup) {
       notify.info(
-        "Không thể xóa chủ đề",
-        `Chủ đề đã được gán cho nhóm "${record.groupName}" nên không thể xóa.`,
+        "Không thể xóa đề tài",
+        `Đề tài đã được gán cho nhóm "${record.groupName}" nên không thể xóa.`,
       );
       return;
     }
@@ -79,10 +79,10 @@ export const useTopicManagement = () => {
     if (!ok) return;
     try {
       await topicApi.remove(record.key);
-      notify.success("Xóa chủ đề thành công");
+      notify.success("Xóa đề tài thành công");
       fetchTopics();
     } catch {
-      notify.error("Không thể xóa chủ đề");
+      notify.error("Không thể xóa đề tài");
     }
   };
 

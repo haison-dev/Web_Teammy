@@ -143,6 +143,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
         string? gender,
         Guid? majorId,
         string? skillsJson,
+        string? skillLevelsJson,
         bool skillsCompleted,
         string? portfolioUrl,
         CancellationToken ct)
@@ -157,6 +158,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
         entity.Gender = gender;
         entity.MajorId = majorId;
         entity.Skills = skillsJson;
+        entity.SkillLevels = skillLevelsJson;
         entity.SkillsCompleted = skillsCompleted;
         entity.PortfolioUrl = NormalizePortfolio(portfolioUrl);
         entity.UpdatedAt = DateTime.UtcNow;

@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { groupQueries } from "@/features/groups/api/groupQueries";
 import { useKanbanBoard } from "@/features/workspace/hooks/useKanbanBoard";
@@ -8,18 +8,20 @@ import TimelineTab from "@/features/workspace/components/TimelineTab";
 import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
 import ActivityTab from "@/features/workspace/components/ActivityTab";
 import GroupMembersPanel from "@/features/groups/components/GroupMembersPanel";
-import FeedbackPanel from"@/features/feedback/components/FeedbackPanel";
+import RequestsPanel from "@/features/requests/components/RequestsPanel";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { GUIDES } from "@/shared/constants/guides";
 
 const TABS = [
   ["workspace", "Công việc"], ["timeline", "Dòng thời gian"], ["performance", "Đánh giá"],
-  ["feedback", "Nhận xét"], ["members", "Thành viên"], ["activity", "Nhật ký"],
+  ["requests", "Yêu cầu"], ["members", "Thành viên"], ["activity", "Nhật ký"],
 ];
 
 function GroupWorkspace({ groupId, group }) {
-  const [tab, setTab] = useState("workspace");
+  // ?tab=members: việc cần làm của moderator dẫn thẳng tới tab cần xử lý.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => (TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "workspace"));
   const [workspaceTab, setWorkspaceTab] = useState("kanban");
   const board = useKanbanBoard(tab === "workspace" ? groupId : null, { groupStatus: group.status, includeClosed: true });
 
@@ -35,7 +37,7 @@ function GroupWorkspace({ groupId, group }) {
         tab={workspaceTab} onTabChange={setWorkspaceTab} includeClosed />}
       {tab === "timeline" && <TimelineTab page={{ groupId }} />}
       {tab === "performance" && <MemberPerformancePanel groupId={groupId} />}
-      {tab === "feedback" && <FeedbackPanel groupId={groupId} groupDetail={group} isMentor={false} />}
+      {tab === "requests" && <RequestsPanel groupId={groupId} groupDetail={group} />}
       {tab === "members" && <GroupMembersPanel groupId={groupId} group={group} />}
       {tab === "activity" &&<ActivityTab page={{ groupId }} />}
     </>

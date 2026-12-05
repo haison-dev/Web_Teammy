@@ -33,10 +33,10 @@ const URL_PATTERN = /^https?:\/\/\S+$/i;
 
 const checkRule = async (rule, value, values) => {
   if (rule.required && (isEmpty(value) || (rule.whitespace && typeof value === "string" && !value.trim()))) {
-    return rule.message || "This field is required";
+    return rule.message || "Vui lòng nhập trường này.";
   }
   if (rule.whitespace && typeof value === "string" && value.length > 0 && !value.trim()) {
-    return rule.message || "This field cannot be blank";
+    return rule.message || "Trường này không được để trống.";
   }
   if (isEmpty(value) && !rule.validator) return undefined;
 
@@ -51,23 +51,23 @@ const checkRule = async (rule, value, values) => {
     return rule.message || `Must be at most ${rule.max}`;
   }
   if (rule.pattern && typeof value === "string" && !rule.pattern.test(value)) {
-    return rule.message || "Invalid format";
+    return rule.message || "Sai định dạng.";
   }
   if (rule.type === "email" && typeof value === "string" && !isValidEmail(value)) {
-    return rule.message || "Invalid email";
+    return rule.message || "Email không hợp lệ.";
   }
   if (rule.type === "url" && typeof value === "string" && !URL_PATTERN.test(value.trim())) {
     return rule.message || "Invalid URL";
   }
   if (rule.type === "number" && Number.isNaN(Number(value))) {
-    return rule.message || "Must be a number";
+    return rule.message || "Phải là số.";
   }
   if (rule.validator) {
     try {
       const result = await rule.validator(value, values);
       if (typeof result === "string" && result) return result;
     } catch (error) {
-      return error?.message || rule.message || "Invalid value";
+      return error?.message || rule.message || "Giá trị không hợp lệ.";
     }
   }
   return undefined;
@@ -133,7 +133,7 @@ export const useFormState = ({ initialValues = {}, rules = {} } = {}) => {
     });
     const errorFields = Object.entries(found).map(([name, message]) => ({ name: [name], errors: [message] }));
     if (errorFields.length) {
-      const error = new Error("Validation failed");
+      const error = new Error("Dữ liệu chưa hợp lệ.");
       error.errorFields = errorFields;
       error.values = current;
       throw error;

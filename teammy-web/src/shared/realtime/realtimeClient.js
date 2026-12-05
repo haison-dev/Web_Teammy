@@ -15,6 +15,7 @@ export const REALTIME_EVENTS = Object.freeze([
   "WorkspaceChanged",
   "GroupActivityCreated",
   "GroupNotification",
+  "AnnouncementCreated",
   "ForumChanged",
   "ModerationReportCreated",
   "PermissionsChanged",

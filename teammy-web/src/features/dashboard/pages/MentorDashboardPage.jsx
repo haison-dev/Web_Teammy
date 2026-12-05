@@ -1,9 +1,11 @@
 ﻿import DashboardTodos from "@/features/todos/components/DashboardTodos";
-import { Clock, LayoutDashboard, MessageSquareText, TrendingUp, Users, UsersRound } from "lucide-react";
+import UpcomingMeetings from "@/features/meetings/components/UpcomingMeetings";
+import { Clock, LayoutDashboard, ClipboardList, TrendingUp, Users, UsersRound } from "lucide-react";
 import { useMentorDashboard } from "@/features/dashboard/hooks/useMentorDashboard";
 import { AdminPage, EmptyBlock, Panel, ProgressBar, StatCard } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
-// Dashboard mentor: số nhóm đang hướng dẫn, tiến độ trung bình, phản hồi đã gửi và từng nhóm kèm hoạt động gần nhất. Logic: useMentorDashboard.
+// Dashboard mentor: số nhóm đang hướng dẫn, tiến độ trung bình, bài nộp chờ duyệt và từng nhóm kèm hoạt động gần nhất. Logic: useMentorDashboard.
 
 const progressTone = (v) => (v >= 70 ? "emerald" : v >= 30 ? "blue" : "amber");
 
@@ -11,7 +13,7 @@ export default function MentorDashboardPage() {
   const p = useMentorDashboard();
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.mentorDashboard}
       tone="amber"
       icon={<LayoutDashboard size={22} />}
       title="Bảng điều khiển"
@@ -23,10 +25,11 @@ export default function MentorDashboardPage() {
       }
     >
       <DashboardTodos role="mentor" />
+      <UpcomingMeetings mentor />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon={<UsersRound size={20} />} tone="blue" label="Nhóm đang hướng dẫn" value={p.loading ? "…" : p.stats.totalGroups} />
         <StatCard icon={<TrendingUp size={20} />} tone="emerald" label="Tiến độ trung bình" value={p.loading ? "…" : `${p.stats.avgProgress}%`} />
-        <StatCard icon={<MessageSquareText size={20} />} tone="violet" label="Phản hồi đã gửi" value={p.loading ? "…" : p.stats.feedbackCount} />
+        <StatCard icon={<ClipboardList size={20} />} tone="violet" label="Bài nộp chờ duyệt" value={p.loading ? "…" : p.stats.pendingReviewCount} />
       </div>
 
       <Panel tone="amber" title="Nhóm của tôi" icon={<UsersRound size={16} />} padded={false}>

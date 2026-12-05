@@ -65,6 +65,9 @@ public sealed class SemesterStudentService(
                     throw new ConflictException("Danh sách có tài khoản không phải sinh viên đang hoạt động.");
                 if (await students.GetCurrentSemesterIdAsync(id, ct) == semesterId)
                     continue;
+                // Đổi kỳ hiện tại sẽ làm sinh viên mất quyền vào nhóm đang học ở kỳ khác.
+                if (await students.HasOpenGroupInOtherSemesterAsync(id, semesterId, ct))
+                    throw new ConflictException("Danh sách có sinh viên đang ở trong nhóm của học kỳ khác.");
 
                 await enrollment.SetCurrentSemesterAsync(id, semesterId, ct);
                 changed.Add(id);
@@ -117,6 +120,10 @@ public sealed class SemesterStudentService(
                         || (!string.IsNullOrEmpty(existing.StudentCode)
                             && !string.Equals(existing.StudentCode, code, StringComparison.OrdinalIgnoreCase)))
                         throw RowError(row, "Email hoặc mã sinh viên không khớp với tài khoản sinh viên hiện có.");
+
+                    if (await students.GetCurrentSemesterIdAsync(existingId, ct) != semesterId
+                        && await students.HasOpenGroupInOtherSemesterAsync(existingId, semesterId, ct))
+                        throw RowError(row, "Sinh viên đang ở trong nhóm của học kỳ khác.");
 
                     await enrollment.SetCurrentSemesterAsync(existingId, semesterId, ct);
                     continue;

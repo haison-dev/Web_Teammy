@@ -3,9 +3,35 @@
 // Mỗi mục: { title, intro?, steps: (string | { title, text })[], tip? }
 
 export const GUIDES = {
-  forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
-  messages: {"title":"Sử dụng tin nhắn","steps":["Chọn cuộc trò chuyện ở danh sách bên trái. Dùng bộ lọc để đổi giữa tin cá nhân và nhóm.","Mở hồ sơ người dùng để bắt đầu một cuộc trò chuyện mới."]},
-  profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn và ít nhất ba kỹ năng."]},
+  announcements: {
+    title: "Thông báo",
+    steps: [
+      "Mở mục Thông báo đã nhận để xem nội dung và người gửi.",
+      "Mentor chọn một nhóm mình hướng dẫn để gửi thông báo. Quản trị viên gửi thông báo toàn hệ thống.",
+      "Kiểm tra phạm vi người nhận trong hộp thoại xác nhận trước khi gửi.",
+    ],
+  },
+  mentorGroupDetail: {"title":"Chi tiết nhóm hướng dẫn","steps":["Tổng quan: đề tài, tiến độ, thành viên và hoạt động gần đây của nhóm.","Đánh giá: điểm đóng góp của từng thành viên theo công việc đã giao.","Không gian làm việc: xem bảng công việc, backlog và cột mốc của nhóm (chỉ xem).","Yêu cầu: giao việc cho nhóm (ví dụ viết SRS), duyệt bài nộp Đạt hoặc Cần sửa; khi nhóm xin đóng, xác nhận hoặc từ chối ở dải thông báo trên cùng."]},
+  semesterStudents: {"title":"Sinh viên theo học kỳ","steps":["Chọn học kỳ để xem danh sách sinh viên đủ điều kiện và trạng thái tài khoản.","Tải mẫu Excel, điền email, họ tên, mã sinh viên rồi bấm Nhập danh sách. Người chưa có tài khoản được tạo tài khoản kèm mật khẩu tạm trong tệp kết quả.","Sinh viên đã có tài khoản thì tìm và thêm ở mục Thêm sinh viên đã có tài khoản. Sinh viên mất mật khẩu tạm thì bấm Cấp lại mật khẩu tạm."],"tip":"Tệp mật khẩu tạm chỉ tải được một lần. Gửi riêng cho từng sinh viên rồi xóa tệp."},
+  topicManagement: {"title":"Quản lý đề tài","steps":["Thêm đề tài, nhập email mentor phụ trách (nhiều mentor ngăn cách bằng dấu phẩy).","Nhập nhiều đề tài cùng lúc bằng gói Excel ở nút Nhập Excel.","Đề tài đã có nhóm nhận thì không xóa được; muốn đổi đề tài của nhóm, dùng trang Giám sát nhóm."]},
+  mentorNotifications: {"title":"Thông báo của mentor","steps":["Xem các loại thông báo bạn nhận: lời mời hướng dẫn, công việc của nhóm và yêu cầu đóng nhóm.","Bấm chuông trên thanh điều hướng để xem thông báo mới nhất."]},
+  moderatorAnnouncements: {"title":"Gửi thông báo nhắc nhở","steps":["Chọn loại người nhận: nhóm chưa có đề tài, nhóm thiếu thành viên hoặc sinh viên chưa có nhóm.","Tích chọn người nhận ở cột trái, sửa tiêu đề và nội dung mẫu ở cột phải rồi bấm Gửi thông báo.","Bấm Dùng lại mẫu để thay nội dung đang sửa bằng nội dung mẫu."]},
+  catalogMajors: {"title":"Chuyên ngành","steps":["Thêm, sửa tên chuyên ngành hoặc nhập từ Excel.","Chuyên ngành dùng để xếp sinh viên, nhóm và đề tài; nhóm chỉ nhận thành viên cùng chuyên ngành."]},
+  catalogPositions: {"title":"Vị trí theo chuyên ngành","steps":["Mỗi vị trí thuộc một chuyên ngành, sinh viên chọn vị trí mong muốn trong hồ sơ.","Thêm, sửa hoặc nhập vị trí từ Excel."]},
+  catalogSkills: {"title":"Danh mục kỹ năng","steps":["Kỹ năng dùng cho hồ sơ sinh viên, nhóm, đề tài và bài tuyển.","Khai báo tên gọi khác để tìm kiếm khớp cả cách viết khác nhau."]},
+  adminDashboard: {"title":"Tổng quan hệ thống","steps":["Xem số tài khoản, tài khoản bị vô hiệu hóa hoặc bị khóa, lượt đăng nhập và lỗi API.","Mục Việc cần làm hiện các việc chờ admin xử lý."]},
+  adminSettings: {"title":"Cấu hình hệ thống","steps":["Xem các cấu hình đang áp dụng cho hệ thống."]},
+  mentorDashboard: {"title":"Bảng điều khiển của mentor","steps":["Việc cần làm hiện lời mời hướng dẫn và yêu cầu đóng nhóm đang chờ bạn.","Danh sách nhóm đang hướng dẫn kèm tiến độ và hoạt động gần nhất; bấm vào nhóm để xem chi tiết."]},
+  moderatorDashboard: {"title":"Tổng quan đào tạo","steps":["Chọn học kỳ để xem số nhóm, nhóm chưa có đề tài, nhóm thiếu thành viên và sinh viên chưa có nhóm.","Mục Việc cần làm hiện nhóm cần điều phối, báo cáo vi phạm và mentor đã đủ suất."]},
+  mentorGroups: {"title":"Nhóm hướng dẫn","steps":["Xem các nhóm bạn hướng dẫn, lọc theo học kỳ hoặc tìm theo tên nhóm, đề tài.","Bấm vào thẻ nhóm để xem tổng quan, đánh giá thành viên, không gian làm việc và gửi nhận xét."]},
+  manageRoles: {"title":"Phân quyền","steps":["Mỗi cột là một vai trò, mỗi dòng là một quyền. Tích chọn rồi bấm Lưu ở cột của vai trò đó.","Ô có ổ khóa không đổi được: quyền giữ an toàn cho admin hoặc quyền chỉ dành cho admin.","Khôi phục mặc định đưa quyền của vai trò về bộ quyền ban đầu."],"tip":"Thay đổi có hiệu lực ngay, người dùng không cần đăng nhập lại."},
+  auditLogs: {"title":"Nhật ký hệ thống","steps":["Lọc theo hành động, người thực hiện hoặc thời gian để tra cứu thao tác quan trọng.","Nhật ký mới xuất hiện tự động khi trang đang mở."]},
+  reports: {"title":"Xuất báo cáo","steps":["Chọn học kỳ, chuyên ngành và loại báo cáo rồi bấm Xuất Excel."]},
+  mentorTopics: {"title":"Đề tài của tôi","steps":["Xem các đề tài bạn phụ trách, kể cả đề tài đã có nhóm nhận.","Lọc theo học kỳ, chuyên ngành, trạng thái; bấm vào thẻ để xem chi tiết."]},
+  manageUsers: {"title":"Quản lý người dùng","steps":["Tìm và lọc tài khoản theo vai trò, trạng thái, chuyên ngành.","Thêm tài khoản cán bộ bằng form hoặc nhập Excel; mật khẩu tạm được tải về một lần.","Các nút trên mỗi dòng: xem, sửa, đăng xuất khỏi mọi thiết bị, vô hiệu hóa."]},
+  forumModeration: {"title":"Kiểm duyệt diễn đàn","steps":["Lọc báo cáo theo trạng thái, nguồn hoặc chỉ xem tài khoản tái phạm. Bấm Xử lý để bỏ qua, gỡ bài, cảnh cáo hoặc khóa tài khoản, kèm lý do.","Lịch sử tài khoản cho thấy các lần cảnh cáo và lệnh khóa; lệnh khóa còn hiệu lực có thể mở sớm.","Từ ngữ kiểm duyệt: mức Chặn đăng từ chối bài ngay, mức Đánh dấu vẫn cho đăng nhưng tạo báo cáo để xem lại. Có thể nhập nhiều từ bằng tệp Excel."]},
+  forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mục Gợi ý cho bạn liệt kê bài tuyển phù hợp kỹ năng của bạn. Khi đăng bài tuyển, có thể đặt mức tối thiểu, độ quan trọng và đánh dấu kỹ năng bắt buộc.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
+  profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn, ít nhất ba kỹ năng và mức thành thạo của từng kỹ năng (1–4). Mức thành thạo giúp hệ thống gợi ý bài tuyển, ứng viên và đề tài phù hợp."]},
   mentorInvitePage: {"title":"Xử lý lời mời hướng dẫn","steps":["Xem nhóm và đề tài trong thẻ lời mời trước khi chấp nhận hoặc từ chối.","Chỉ nhận lời mời khi còn suất hướng dẫn trong học kỳ."]},
   mentorDiscover: {"title":"Tìm nhóm hướng dẫn","steps":["Lọc nhóm đang tuyển, xem thành viên và tiến độ.","Chọn đề tài trong cùng học kỳ và gửi đề nghị hướng dẫn cho trưởng nhóm."]},
   semesterManage: {"title":"Quản lý học kỳ","steps":["Tạo học kỳ, đặt mốc tự lập nhóm và tự chọn đề tài, rồi kích hoạt kỳ phù hợp.","Dùng trang Sinh viên để ghi danh. Kích hoạt học kỳ không chuyển toàn bộ sinh viên sang kỳ mới."]},
@@ -17,7 +43,9 @@ export const GUIDES = {
     steps: [
       "Chọn học kỳ để xem các nhóm cần theo dõi, tình trạng mentor và sinh viên chưa có nhóm.",
       "Bấm tên nhóm để xem công việc, tiến độ, đánh giá, nhận xét và nhật ký.",
+      "Mục Gom nhóm: bấm Đề xuất gom nhóm để hệ thống chia sinh viên chưa có nhóm theo chuyên ngành, kỹ năng và vị trí Frontend/Backend. Sửa tên nhóm, đổi trưởng nhóm, bỏ nhóm không muốn tạo rồi bấm Tạo nhóm. Sinh viên chưa xếp được kèm lý do để bạn xử lý thủ công.",
     ],
+    tip: "Chỉ gom được từ mốc gợi ý nhóm của học kỳ. Hệ thống kiểm tra lại khi tạo nhóm nên sinh viên đã vào nhóm khác sẽ bị từ chối.",
   },
   today: {
     title: "Trang Việc cần làm hoạt động thế nào?",
@@ -149,6 +177,24 @@ export const GUIDES = {
     ],
   },
 
+  mentorSchedule: {
+    title: "Lịch hẹn của mentor",
+    steps: [
+      { title: "Đánh dấu giờ rảnh", text: "Bấm vào các ô trên bảng tuần để chọn giờ bạn nhận họp (mỗi ô 1 giờ), rồi bấm Lưu giờ rảnh. Mỗi lần lưu áp dụng cho cả tuần đang xem." },
+      { title: "Xử lý yêu cầu", text: "Trưởng nhóm của nhóm bạn hướng dẫn sẽ chọn một ô rảnh để gửi yêu cầu. Bấm Xác nhận hoặc Từ chối ở danh sách bên phải." },
+      { title: "Địa điểm và link", text: "Buổi họp diễn ra ngoài Teammy. Bấm Sửa thông tin để ghi địa điểm hoặc dán link Meet, Zoom, Teams." },
+    ],
+    tip: "Giờ đã có lịch hẹn không bỏ đánh dấu được; hãy hủy lịch hẹn trước.",
+  },
+  bookMentor: {
+    title: "Đặt lịch hẹn với mentor",
+    steps: [
+      { title: "Chọn giờ", text: "Ô xanh là giờ mentor đang rảnh. Ô xám \"Đã kín\" là giờ nhóm khác đã đặt; ô trống là giờ mentor không nhận họp." },
+      { title: "Gửi yêu cầu", text: "Trưởng nhóm bấm ô xanh, nhập chủ đề, chọn họp trực tiếp (ghi địa điểm) hoặc trực tuyến (dán link https://) rồi gửi." },
+      { title: "Chờ xác nhận", text: "Mentor xác nhận hoặc từ chối; bạn nhận thông báo ở chuông. Trưởng nhóm có thể sửa thông tin hoặc hủy lịch." },
+    ],
+    tip: "Chỉ đặt lịch được với mentor đang hướng dẫn nhóm của bạn.",
+  },
   mentors: {
     title: "Tìm và liên hệ mentor",
     intro: "Trao đổi trước với mentor giúp nhóm chọn đúng đề tài và tăng khả năng được nhận.",

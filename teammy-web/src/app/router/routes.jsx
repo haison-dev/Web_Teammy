@@ -13,6 +13,8 @@ const MentorInvitationsPage = lazy(() => import("@/features/invitations/pages/Me
 const MentorTopicsPage = lazy(() => import("@/features/topics/pages/MentorTopicsPage"));
 const MentorNotificationsPage = lazy(() => import("@/features/announcements/pages/MentorNotificationsPage"));
 const MentorGroupDetailPage = lazy(() => import("@/features/groups/pages/MentorGroupDetailPage"));
+const MentorSchedulePage = lazy(() => import("@/features/meetings/pages/MentorSchedulePage"));
+const AnnouncementsPage = lazy(() => import("@/features/announcements/pages/AnnouncementsPage"));
 
 // Admin
 const AdminDashboardPage = lazy(() => import("@/features/dashboard/pages/AdminDashboardPage"));
@@ -33,6 +35,7 @@ const HomePage = lazy(() => import("@/features/home/pages/HomePage"));
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"));
 const DiscoverTopicsPage = lazy(() => import("@/features/topics/pages/DiscoverTopicsPage"));
 const MentorDirectoryPage = lazy(() => import("@/features/mentors/pages/MentorDirectoryPage"));
+const BookMentorPage = lazy(() => import("@/features/meetings/pages/BookMentorPage"));
 const ForumPage = lazy(() => import("@/features/posts/pages/ForumPage"));
 const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePage"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
@@ -84,8 +87,10 @@ const routes = [
         element: <MainLayout requireProfile />,
         children: [
           { path: "/today", element: <TodayPage /> },
+          { path: "/announcements", element: <AnnouncementsPage /> },
           { path: "/discover", element: <DiscoverTopicsPage /> },
           { path: "/mentors", element: <MentorDirectoryPage /> },
+          { path: "/mentors/:mentorId/schedule", element: <BookMentorPage /> },
           { path: "/forum", element: <ForumPage /> },
           { path: "/my-group", element: <MyGroupsPage /> },
           { path: "/my-group/:id", element: <GroupDetailPage /> },
@@ -109,6 +114,7 @@ const routes = [
         children: [
           { index: true, element: <AdminDashboardPage /> },
           { path: "dashboard", element: <AdminDashboardPage /> },
+          { path: "announcements", element: <AnnouncementsPage scope="global" /> },
           { path: "users", element: <ManageUsersPage /> },
           { path: "logs", element: <AuditLogsPage /> },
           { path: "moderation", element: <ForumModerationPage /> },
@@ -137,7 +143,9 @@ const routes = [
           { path: "invitations", element: <MentorInvitationsPage /> },
           { path: "my-topics", element: <MentorTopicsPage /> },
           { path: "my-groups", element: <MentorGroupsPage /> },
+          { path: "schedule", element: <MentorSchedulePage /> },
           { path: "notifications", element: <MentorNotificationsPage /> },
+          { path: "announcements", element: <AnnouncementsPage scope="group" /> },
           { path: "my-groups/:id", element: <MentorGroupDetailPage /> },
           { path: "messages", element: <MessagesPage /> },
           { path: "messages/:userId", element: <MessagesPage /> },
@@ -150,7 +158,8 @@ const routes = [
   // Moderator
   {
     path: "/moderator",
-    element: <ProtectedRoute allowedRoles={["moderator"]} />,
+    // Admin có business.view xem các trang nghiệp vụ ở chế độ chỉ đọc; trang chỉ để ghi vẫn đòi quyền ghi.
+    element: <ProtectedRoute allowedRoles={["moderator", "admin"]} rolePermissions={{ admin: "business.view" }} />,
     children: [
       {
         element: <DashboardLayout role="moderator" />,
@@ -161,15 +170,30 @@ const routes = [
           { path: "group/monitoring", element: <GroupMonitoringPage /> },
           { path: "group/:id/workspace", element: <ModeratorGroupWorkspacePage /> },
           { path: "topic", element: <TopicManagementPage /> },
-          { path: "notifications", element: <ModeratorAnnouncementsPage /> },
-          { path: "import-topics", element: <ImportTopicsPage /> },
           { path: "semester-students", element: <SemesterStudentsPage /> },
-          { path: "majors", element: <ManageMajorsPage /> },
-          { path: "positions", element: <ManagePositionsPage /> },
-          { path: "skills", element: <ManageSkillsPage /> },
           { path: "semesters", element: <ManageSemestersPage /> },
           { path: "reports", element: <ReportsPage /> },
-          { path: "reports/moderation", element: <ForumModerationPage /> },
+          { path: "announcements", element: <AnnouncementsPage /> },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="announcements.any_scope" />,
+            children: [{ path: "notifications", element: <ModeratorAnnouncementsPage /> }],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="topics.manage" />,
+            children: [{ path: "import-topics", element: <ImportTopicsPage /> }],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission="catalog.manage" />,
+            children: [
+              { path: "majors", element: <ManageMajorsPage /> },
+              { path: "positions", element: <ManagePositionsPage /> },
+              { path: "skills", element: <ManageSkillsPage /> },
+            ],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission={["reports.moderate", "reports.manage_terms"]} />,
+            children: [{ path: "reports/moderation", element: <ForumModerationPage /> }],
+          },
         ],
       },
     ],

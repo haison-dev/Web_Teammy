@@ -181,7 +181,7 @@ export const useMyGroups = (navigate) => {
       else await groupApi.rejectJoinRequest(invitation.groupId, invitation.id, { type: "mentor_invitation" });
       dropPending(invitation.groupId, invitation.id);
       if (accept) {
-        notify.success("Chấp Nhận");
+        notify.success("Đã chấp nhận lời mời.");
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(invitation.groupId) });
       } else {
         notify.info("Từ chối");

@@ -5,6 +5,7 @@ export const topicKeys = {
   all: () => ["topics"],
   list: (params = {}) => ["topics", "list", params],
   ownedOpen: () => ["topics", "owned-open"],
+  owned: () => ["topics", "owned"],
   detail: (topicId) => ["topics", "detail", String(topicId)],
 };
 
@@ -16,6 +17,10 @@ export const topicQueries = {
   ownedOpen: () => ({
     queryKey: topicKeys.ownedOpen(),
     queryFn: async () => toList((await topicApi.listOwnedOpen())?.data),
+  }),
+  owned: () => ({
+    queryKey: topicKeys.owned(),
+    queryFn: async () => toList((await topicApi.listOwned())?.data),
   }),
   detail: (topicId) => ({
     queryKey: topicKeys.detail(topicId),

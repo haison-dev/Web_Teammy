@@ -87,8 +87,9 @@ public sealed class AnnouncementService(
             request.Pinned
         );
 
+        var recipients = await recipientQueries.ResolveRecipientsAsync(
+            command.Scope, command.SemesterId, command.TargetRole, null, targetGroupIds, targetUserIds, ct);
         var created = await repository.CreateAsync(command, ct);
-        var recipients = await ResolveRecipientsAsync(created, targetGroupIds, targetUserIds, ct);
 
         if (recipients.Count > 0)
         {
@@ -216,21 +217,5 @@ public sealed class AnnouncementService(
         if (pageSize <= 0)
             pageSize = 25;
         return (page, Math.Min(pageSize, MaxPreviewPageSize));
-    }
-
-    private Task<IReadOnlyList<AnnouncementRecipient>> ResolveRecipientsAsync(
-        AnnouncementDto announcement,
-        IReadOnlyList<Guid>? targetGroupIds,
-        IReadOnlyList<Guid>? targetUserIds,
-        CancellationToken ct)
-    {
-        return recipientQueries.ResolveRecipientsAsync(
-            announcement.Scope,
-            announcement.SemesterId,
-            announcement.TargetRole,
-            null,
-            targetGroupIds,
-            targetUserIds,
-            ct);
     }
 }

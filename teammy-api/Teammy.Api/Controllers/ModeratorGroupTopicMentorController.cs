@@ -8,7 +8,7 @@ namespace Teammy.Api.Controllers;
 
 [Route("api/moderator/groups/{groupId:guid}")]
 [HasPermission(Permissions.Groups.AssignTopicMentor)]
-public sealed class ModeratorGroupTopicMentorController(GroupTopicMentorService service) : BaseApiController
+public sealed class ModeratorGroupTopicMentorController(IGroupTopicMentorService service) : BaseApiController
 {
     public sealed record AssignTopicRequest(Guid TopicId, string? Reason);
     public sealed record SetMentorsRequest(IReadOnlyList<Guid>? MentorIds, string? Reason);

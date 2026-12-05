@@ -1,4 +1,4 @@
-import { GraduationCap, Search, X } from "lucide-react";
+﻿import { GraduationCap, Search, X } from "lucide-react";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import EmptyState from "@/shared/components/ui/EmptyState";
 import { GUIDES } from "@/shared/constants/guides";
@@ -13,7 +13,7 @@ const FIELD = "field-input";
 
 function GridSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-busy="true">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" aria-busy="true">
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <div key={i} className="space-y-3 card-raised p-5">
           <span className="block h-12 w-12 animate-pulse rounded-full bg-sunken" />
@@ -31,7 +31,7 @@ export default function MentorDirectoryPage() {
   const preview = page.previewMentor;
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto">
       <PageHeader
         eyebrow="Mentor"
         title="Tìm người hướng dẫn"
@@ -87,9 +87,15 @@ export default function MentorDirectoryPage() {
           description={page.filtering ? "Thử bỏ bớt bộ lọc hoặc tìm bằng từ khác." : undefined}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {page.mentors.map((mentor) => (
-            <MentorCard key={mentor.mentorId} mentor={mentor} onPreview={page.openPreview} onMessage={page.messageMentor} />
+            <MentorCard
+              key={mentor.mentorId}
+              mentor={mentor}
+              onPreview={page.openPreview}
+              onMessage={page.messageMentor}
+              onBook={page.canBook(mentor) ? page.bookMentor : undefined}
+            />
           ))}
         </div>
       )}

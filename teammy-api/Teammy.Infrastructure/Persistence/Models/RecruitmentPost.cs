@@ -30,6 +30,9 @@ public partial class RecruitmentPost
 
     public string? RequiredSkills { get; set; }
 
+    /// <summary>JSON dạng {"react":{"minLevel":3,"weight":3,"required":true}} cho các kỹ năng trong <see cref="RequiredSkills"/>.</summary>
+    public string? RequiredSkillSpecs { get; set; }
+
     public virtual ICollection<Candidate> Candidates { get; set; } = new List<Candidate>();
 
     public virtual Group? Group { get; set; }

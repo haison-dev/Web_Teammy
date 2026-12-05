@@ -1,10 +1,4 @@
-import { httpClient, toFileForm } from "@/shared/api/httpClient";
-
-export const moderationKeys = {
-  reports: ["moderation", "reports"],
-  sanctions: (id) => ["moderation", "sanctions", id],
-  terms: ["moderation", "terms"],
-};
+﻿import { httpClient, toFileForm } from "@/shared/api/httpClient";
 
 export const moderationApi = {
   removalReason: (id) => httpClient.get(`/moderation/posts/${id}/removal`),

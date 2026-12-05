@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertCircle, BookOpen, LayoutDashboard, UserMinus, Users, UsersRound } from "lucide-react";
 import { GROUP_STATUS_TONE, TOPIC_STATUS_TONE, useModeratorDashboard } from "@/features/dashboard/hooks/useModeratorDashboard";
 import { AdminPage, Badge, EmptyBlock, Panel, SelectFilter, StatCard } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Dashboard điều phối viên theo học kỳ: chỉ số, 5 nhóm và 5 đề tài gần đây. Logic: useModeratorDashboard.
 
@@ -13,15 +14,15 @@ const CARD_STYLES = {
   studentsWithoutGroup: { icon: <AlertCircle size={20} />, tone: "rose" },
 };
 
-const BADGE_TONE = { success: "emerald", warning: "amber", error: "rose", default: "slate" };
-const GROUP_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng" };
-const TOPIC_LABEL = { open: "Mở", closed: "Đóng" };
+const BADGE_TONE = { success: "emerald", info: "blue", warning: "amber", error: "rose", default: "slate" };
+const GROUP_LABEL = { recruiting: "Đang tuyển", active: "Đang làm đồ án", pending_close: "Chờ đóng nhóm", closed: "Đã đóng" };
+const TOPIC_LABEL = { open: "Đang mở", closed: "Đã đóng" };
 
 export default function ModeratorDashboardPage() {
   const p = useModeratorDashboard();
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.moderatorDashboard}
       tone="blue"
       icon={<LayoutDashboard size={22} />}
       title="Bảng điều khiển"

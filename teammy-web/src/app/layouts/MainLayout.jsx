@@ -35,9 +35,9 @@ function GuestShell({ children }) {
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <header className="border-b border-line">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[110rem] items-center justify-between px-4 sm:px-6 lg:px-10">
           <Link to="/" aria-label="Trang chủ">
-            <Logo className="h-6 w-24" />
+            <Logo className="h-9" />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -47,7 +47,7 @@ function GuestShell({ children }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-[110rem] px-4 py-8 sm:px-6 lg:px-10">{children}</main>
     </div>
   );
 }

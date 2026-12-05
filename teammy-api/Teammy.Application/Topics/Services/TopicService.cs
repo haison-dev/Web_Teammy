@@ -83,7 +83,7 @@ public sealed class TopicService(
         return mentorIds;
     }
 
-    // "me": chỉ lấy đề tài do chính người gọi tạo.
+    // "me": đề tài mà người gọi là mentor phụ trách. Đề tài do moderator tạo nên không lọc theo người tạo.
     private static Guid? ResolveOwner(string? ownedBy, Guid currentUserId)
         => ownedBy?.Trim().ToLowerInvariant() switch
         {

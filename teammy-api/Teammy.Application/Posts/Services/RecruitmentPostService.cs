@@ -5,11 +5,12 @@ using Teammy.Application.Common.Utils;
 using Teammy.Application.Groups.Dtos;
 using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Dtos;
+using Teammy.Application.Matching;
 using Microsoft.Extensions.Logging;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Posts.Dtos;
-using Teammy.Application.Moderation;
+using Teammy.Application.Moderation.Services;
 
 namespace Teammy.Application.Posts.Services;
 
@@ -18,7 +19,7 @@ public sealed class RecruitmentPostService(
     IRecruitmentPostReadOnlyQueries queries,
     IGroupReadOnlyQueries groupQueries,
     IGroupRepository groups,
-    ForumModerationService moderation,
+    IForumModerationService moderation,
     IGroupMembershipService membership,
     IInvitationRepository invitationRepo,
     ISemesterReadOnlyQueries semesterQueries,
@@ -27,6 +28,7 @@ public sealed class RecruitmentPostService(
     IActivityLogService activityLog,
     ILogger<RecruitmentPostService> logger,
     IUserReadOnlyQueries userQueries,
+    IMatchingQueries matching,
     IUnitOfWork unitOfWork) : IRecruitmentPostService
 {
     public async Task<Guid> CreateAsync(Guid currentUserId, CreateRecruitmentPostRequest req, CancellationToken ct)
@@ -56,6 +58,8 @@ public sealed class RecruitmentPostService(
         if (expiresAt <= DateTime.UtcNow)
             throw new BadRequestException("Thời hạn phải ở tương lai.");
         var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
+        // Kiểm tra cấp độ và trọng số trước khi mở transaction.
+        var skillSpecsJson = SkillData.SerializeSpecs(SkillData.ParseTokens(requiredSkillsJson), req.RequiredSkillSpecs);
 
         var content = await moderation.CheckPostAsync(currentUserId, semesterId, null, ct,
             req.Title, req.Description, req.PositionNeeded, requiredSkillsJson);
@@ -68,7 +72,7 @@ public sealed class RecruitmentPostService(
                 throw new ConflictException("Nhóm đã đóng không được tạo bài tuyển thành viên.");
 
             await repo.CloseAllOpenPostsForGroupAsync(req.GroupId, ct);
-            return await repo.CreateRecruitmentPostAsync(
+            var createdId = await repo.CreateRecruitmentPostAsync(
                 semesterId,
                 postType: "group_hiring",
                 groupId: req.GroupId,
@@ -80,6 +84,9 @@ public sealed class RecruitmentPostService(
                 requiredSkillsJson,
                 expiresAt,
                 ct);
+            if (skillSpecsJson is not null)
+                await repo.SetRequiredSkillSpecsAsync(createdId, skillSpecsJson, ct);
+            return createdId;
         }, ct);
 
         await moderation.FlagPostAsync(content, currentUserId, semesterId, postId, ct);
@@ -251,7 +258,8 @@ public sealed class RecruitmentPostService(
             throw new ConflictException("Không thể chỉnh sửa bài đăng ở trạng thái này.");
         var content = await moderation.CheckPostAsync(currentUserId, owner.SemesterId, postId, ct,
             req.Title, req.Description, req.PositionNeeded, SerializeSkills(req.RequiredSkills));
-        await EnsureOwner(postId, currentUserId, ct, () =>
+        var (replaceSpecs, skillSpecsJson) = await ResolveSkillSpecsAsync(postId, req, ct);
+        await EnsureOwner(postId, currentUserId, ct, async () =>
         {
             var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
             DateTime? expiresAt = null;
@@ -262,10 +270,21 @@ public sealed class RecruitmentPostService(
                     throw new BadRequestException("Thời hạn phải ở tương lai.");
                 expiresAt = normalized;
             }
-            return repo.UpdatePostAsync(postId, req.Title, req.Description, req.PositionNeeded, req.Status, requiredSkillsJson, expiresAt, ct);
+            await repo.UpdatePostAsync(postId, req.Title, req.Description, req.PositionNeeded, req.Status, requiredSkillsJson, expiresAt, ct);
+            if (replaceSpecs) await repo.SetRequiredSkillSpecsAsync(postId, skillSpecsJson, ct);
         });
         await moderation.FlagPostAsync(content, currentUserId, owner.SemesterId, postId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "updated", currentUserId), logger, ct);
+    }
+
+    // Đổi danh sách kỹ năng thì cấu hình cũ không còn đúng nên thay bằng cấu hình mới (hoặc xóa).
+    private async Task<(bool Replace, string? Json)> ResolveSkillSpecsAsync(Guid postId, UpdateRecruitmentPostRequest req, CancellationToken ct)
+    {
+        if (req.RequiredSkills is null && req.RequiredSkillSpecs is null) return (false, null);
+        var tokens = req.RequiredSkills is not null
+            ? SkillData.ParseTokens(SerializeSkills(req.RequiredSkills))
+            : SkillData.ParseTokens((await matching.GetPostRequirementAsync(postId, ct))?.RequiredSkills);
+        return (true, SkillData.SerializeSpecs(tokens, req.RequiredSkillSpecs));
     }
 
     public async Task DeleteAsync(Guid postId, Guid currentUserId, CancellationToken ct)

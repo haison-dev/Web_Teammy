@@ -64,6 +64,14 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task SetRequiredSkillSpecsAsync(Guid postId, string? specsJson, CancellationToken ct)
+    {
+        var post = await db.RecruitmentPosts.FirstOrDefaultAsync(x => x.PostId == postId, ct)
+            ?? throw new NotFoundException("Không tìm thấy bài đăng.");
+        post.RequiredSkillSpecs = specsJson;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task DeletePostAsync(Guid postId, CancellationToken ct)
     {
         var post = await db.RecruitmentPosts.FirstOrDefaultAsync(x => x.PostId == postId, ct)
@@ -74,18 +82,28 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
 
     public async Task ExpireOpenPostsAsync(DateTime utcNow, CancellationToken ct)
     {
-        var toExpire = await db.RecruitmentPosts
-            .Where(p => p.Status == "open" && p.ApplicationDeadline.HasValue && p.ApplicationDeadline <= utcNow)
-            .ToListAsync(ct);
-        if (toExpire.Count == 0) return;
+        // Qua hạn tự lập nhóm thì sinh viên không còn tự vào nhóm được nữa, nên bài đăng và đơn còn chờ cũng hết hiệu lực.
+        var today = DateOnly.FromDateTime(utcNow);
+        var closedSemesterIds = db.SemesterPolicies.Where(sp => sp.TeamSelfSelectEnd < today).Select(sp => sp.SemesterId);
 
-        foreach (var post in toExpire)
+        var toExpire = await db.RecruitmentPosts
+            .Where(p => p.Status == "open"
+                && ((p.ApplicationDeadline.HasValue && p.ApplicationDeadline <= utcNow) || closedSemesterIds.Contains(p.SemesterId)))
+            .ToListAsync(ct);
+        if (toExpire.Count > 0)
         {
-            post.Status = "expired";
-            post.UpdatedAt = utcNow;
+            foreach (var post in toExpire)
+            {
+                post.Status = "expired";
+                post.UpdatedAt = utcNow;
+            }
+
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
+        await db.Candidates
+            .Where(c => c.Status == "pending" && closedSemesterIds.Contains(c.Post.SemesterId))
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "expired").SetProperty(c => c.UpdatedAt, utcNow), ct);
     }
 
     public async Task UpdateApplicationStatusAsync(Guid applicationId, string newStatus, CancellationToken ct)

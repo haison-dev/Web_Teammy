@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CalendarDays, GraduationCap, LayoutDashboard, MoreHorizontal, Pencil, Power, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, CalendarPlus, GraduationCap, LayoutDashboard, MoreHorizontal, Pencil, Power, UserPlus, Users } from "lucide-react";
 import { useClickOutside } from "@/shared/hooks/useClickOutside";
 import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 
@@ -64,6 +64,11 @@ export default function GroupHeader({ page, memberCount, onInvite, canInvite }) 
           <Link to={page.workspacePath} className="btn-outline px-4 py-2.5 text-sm">
             <LayoutDashboard size={16} /> Bảng công việc
           </Link>
+          {page.mentor && !page.isMentor && !page.isReadOnly && (
+            <Link to={`/mentors/${page.mentor.userId}/schedule`} className="btn-outline px-4 py-2.5 text-sm">
+              <CalendarPlus size={16} /> Đặt lịch mentor
+            </Link>
+          )}
           {canEdit && (
             <div ref={menuRef} className="relative">
               <button type="button" aria-label="Tùy chọn nhóm" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="btn-outline size-10">
@@ -84,8 +89,6 @@ export default function GroupHeader({ page, memberCount, onInvite, canInvite }) 
                   {isActive && (
                     <button
                       type="button"
-                      disabled={memberCount < 4}
-                      title={memberCount < 4 ? "Cần tối thiểu 4 thành viên để đóng nhóm" : undefined}
                       onClick={() => {
                         setMenuOpen(false);
                         page.openCloseGroup();

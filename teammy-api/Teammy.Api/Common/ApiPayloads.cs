@@ -4,8 +4,6 @@
 
 public sealed record CreatedDto(Guid Id);
 
-public sealed record CreatedFeedbackDto(Guid FeedbackId);
-
 public sealed record CreatedPositionDto(Guid PositionId);
 
 public sealed record ChatSessionRefDto(Guid SessionId);

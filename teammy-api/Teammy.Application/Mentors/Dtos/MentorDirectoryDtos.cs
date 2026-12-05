@@ -1,4 +1,4 @@
-namespace Teammy.Application.Mentors.Dtos;
+﻿namespace Teammy.Application.Mentors.Dtos;
 
 /// <summary>Bộ lọc danh sách mentor. Không truyền học kỳ thì lấy học kỳ hiện tại của người xem, rồi tới học kỳ đang mở.</summary>
 public sealed class MentorDirectoryQuery

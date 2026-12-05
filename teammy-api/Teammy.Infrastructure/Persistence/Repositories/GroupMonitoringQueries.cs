@@ -13,7 +13,7 @@ public sealed class GroupMonitoringQueries(AppDbContext db) : IGroupMonitoringQu
             .Select(group => new GroupMonitoringSnapshot(group.GroupId, group.Name, group.Status, group.CreatedAt,
                 group.Tasks.Count(task => task.DueDate < utcNow && !task.Column.IsDone),
                 group.Milestones.Count(milestone => milestone.Status == "slipped"),
-                group.GroupFeedbacks.Max(feedback => (DateTime?)feedback.CreatedAt),
+                group.MentorRequests.Max(request => (DateTime?)request.CreatedAt),
                 group.GroupMembers.Count(member => member.Status == "member" || member.Status == "leader"),
                 group.MaxMembers, group.TopicId != null, group.Mentors.Any(),
                 group.GroupMembers.Count(member => (member.Status == "member" || member.Status == "leader") && !member.User.IsActive)))

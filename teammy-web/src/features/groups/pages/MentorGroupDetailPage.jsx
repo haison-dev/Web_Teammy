@@ -1,27 +1,27 @@
-﻿import { ArrowLeft, BookOpen, CalendarClock, Check, Crown, GraduationCap, KanbanSquare, LayoutGrid, MessageSquareText, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
+﻿import { ArrowLeft, BookOpen, CalendarClock, Check, ClipboardList, Crown, GraduationCap, KanbanSquare, LayoutGrid, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMentorGroupDetail } from "@/features/groups/hooks/useMentorGroupDetail";
 import ReadOnlyWorkspace from "@/features/workspace/components/ReadOnlyWorkspace";
-import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
+import RequestsPanel from "@/features/requests/components/RequestsPanel";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
+import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
 import RecentGroupActivity from "@/features/groups/components/RecentGroupActivity";
 import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
+import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
+import { useGuide } from "@/shared/hooks/useGuide";
+import { GUIDES } from "@/shared/constants/guides";
 
-// Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), phản hồi; duyệt yêu cầu đóng nhóm.
+// Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), yêu cầu; duyệt yêu cầu đóng nhóm.
 // Logic: useMentorGroupDetail. Tái dùng các thành phần workspace ở chế độ chỉ xem.
 
 const TABS = [
   { key: "overview", label: "Tổng quan", icon: LayoutGrid },
   { key: "contributions", label: "Đánh giá", icon: Trophy },
   { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
-  { key: "feedback", label: "Phản hồi", icon: MessageSquareText },
+  { key: "requests", label: "Yêu cầu", icon: ClipboardList },
 ];
-
-
-const STATUS_TONE = { recruiting: "amber", active: "emerald", closed: "rose", pending_close: "violet" };
-const STATUS_LABEL = { recruiting: "Đang tuyển", active: "Đang hoạt động", closed: "Đã đóng", pending_close: "Chờ đóng" };
 
 const progressTone = (v) => (v >= 60 ? "emerald" : v >= 30 ? "blue" : "amber");
 
@@ -105,6 +105,7 @@ function Contributions({ p }) {
 
 export default function MentorGroupDetailPage() {
   const p = useMentorGroupDetail();
+  const guide = useGuide();
 
   if (p.loading && !p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Đang tải nhóm...</p>;
   if (!p.overview) return <p className="py-20 text-center text-sm text-ink-faint">Không tìm thấy nhóm.</p>;
@@ -112,11 +113,14 @@ export default function MentorGroupDetailPage() {
   const status = String(p.groupStatus || "").toLowerCase();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-      <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-white to-white p-6 dark:from-amber-950/20">
-        <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
-          <ArrowLeft size={15} /> Nhóm của tôi
-        </Link>
+    <div className="mx-auto space-y-6">
+      <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-surface to-surface p-6 dark:from-amber-950/20">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <ArrowLeft size={15} /> Nhóm của tôi
+          </Link>
+          <GuideButton guide={guide} />
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <span className="icon-tile h-14 w-14 bg-amber-500 text-white dark:bg-amber-600">
             <UserRound size={24} />
@@ -124,7 +128,7 @@ export default function MentorGroupDetailPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl font-bold text-ink">{p.groupName}</h1>
-              <Badge tone={STATUS_TONE[status] || "slate"}>{STATUS_LABEL[status] || p.groupStatus}</Badge>
+              <GroupStatusBadge status={status} />
             </div>
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-medium">
               {p.overview.field && (
@@ -138,6 +142,7 @@ export default function MentorGroupDetailPage() {
             </p>
           </div>
         </div>
+        <GuidePanel guide={guide} content={GUIDES.mentorGroupDetail} className={guide.open ? "mt-4" : ""} />
       </header>
 
       {p.canResolveClose && (
@@ -177,7 +182,7 @@ export default function MentorGroupDetailPage() {
       {p.activeTab === "overview" && <Overview p={p} />}
       {p.activeTab === "contributions" && <Contributions p={p} />}
       {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} includeClosed />}
-      {p.activeTab === "feedback" && <FeedbackPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
+      {p.activeTab === "requests" && <RequestsPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
     </div>
   );
 }

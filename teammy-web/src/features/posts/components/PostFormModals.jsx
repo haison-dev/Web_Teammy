@@ -3,6 +3,7 @@ import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/c
 import { useRecruitmentPostForm, MIN_REQUIRED_SKILLS } from "@/features/posts/hooks/useRecruitmentPostForm";
 import { useProfilePostForm, useApplyForm } from "@/features/posts/hooks/useProfilePostForms";
 import { ALL_ROLES } from "@/features/profile/utils/skillRoleUtils";
+import { SKILL_LEVELS, SKILL_WEIGHTS } from "@/features/matching/utils/skillLevels";
 
 // Các hộp thoại của diễn đàn: bài tuyển của nhóm, bài giới thiệu cá nhân, ứng tuyển vào nhóm.
 // Logic nằm trong các hook form tương ứng.
@@ -66,7 +67,8 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
           <textarea rows={5} className={INPUT_CLASS} placeholder="Giới thiệu đề tài, nhóm đang có gì và cần người như thế nào..." {...f.form.bind("description")} />
         </Field>
 
-        <Field label="Vị trí cần tuyển" error={f.form.errors.position_needed}>
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">Vị trí cần tuyển</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {f.availablePositions.length === 0 && <span className="text-xs font-normal text-ink-faint">Chưa có danh sách vị trí cho chuyên ngành này.</span>}
             {f.availablePositions.map((pos) => {
@@ -78,13 +80,15 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
               );
             })}
           </div>
-        </Field>
+          {f.form.errors.position_needed && <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">{f.form.errors.position_needed}</p>}
+        </fieldset>
 
         <Field label="Hạn nhận đơn" error={f.form.errors.expiresAt}>
           <input type="date" className={INPUT_CLASS} {...f.form.bind("expiresAt")} />
         </Field>
 
-        <Field label={`Kỹ năng yêu cầu (tối thiểu ${MIN_REQUIRED_SKILLS})`} error={f.form.errors.required_skills}>
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">Kỹ năng yêu cầu (tối thiểu {MIN_REQUIRED_SKILLS})</legend>
           {f.selectedSkills.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {f.selectedSkills.map((s) => (
@@ -95,6 +99,35 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
                   </button>
                 </span>
               ))}
+            </div>
+          )}
+          {f.selectedSkills.length > 0 && (
+            <div className="mt-3 rounded-xl border border-line">
+              <p className="border-b border-line px-3 py-2 text-xs text-ink-faint">
+                Đặt mức tối thiểu và độ quan trọng của từng kỹ năng để gợi ý đúng người. Kỹ năng bắt buộc: ứng viên thiếu hoặc chưa đạt mức tối thiểu sẽ không được gợi ý.
+              </p>
+              <ul className="divide-y divide-line">
+                {f.selectedSkills.map((token) => {
+                  const spec = f.specOf(token);
+                  return (
+                    <li key={token} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                      <span className="min-w-[5rem] flex-1 truncate font-semibold text-ink">{token}</span>
+                      <select aria-label={`Mức tối thiểu ${token}`} className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                        value={spec.minLevel} onChange={(e) => f.setSkillSpec(token, { minLevel: Number(e.target.value) })}>
+                        {SKILL_LEVELS.map((level) => <option key={level.value} value={level.value}>Từ cấp {level.value} · {level.label}</option>)}
+                      </select>
+                      <select aria-label={`Độ quan trọng ${token}`} className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                        value={spec.weight} onChange={(e) => f.setSkillSpec(token, { weight: Number(e.target.value) })}>
+                        {SKILL_WEIGHTS.map((weight) => <option key={weight.value} value={weight.value}>Quan trọng: {weight.label}</option>)}
+                      </select>
+                      <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+                        <input type="checkbox" checked={spec.required} onChange={(e) => f.setSkillSpec(token, { required: e.target.checked })} />
+                        Bắt buộc
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -116,7 +149,8 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
               </button>
             ))}
           </div>
-        </Field>
+          {f.form.errors.required_skills && <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">{f.form.errors.required_skills}</p>}
+        </fieldset>
       </div>
     </Modal>
   );

@@ -25,6 +25,10 @@ public sealed class StudentSemesterReadOnlyQueries(AppDbContext db) : IStudentSe
             .Select(x => (Guid?)x.SemesterId)
             .FirstOrDefaultAsync(ct);
 
+    public Task<bool> HasOpenGroupInOtherSemesterAsync(Guid userId, Guid semesterId, CancellationToken ct)
+        => db.GroupMembers.AsNoTracking().AnyAsync(m => m.UserId == userId && m.SemesterId != semesterId
+            && (m.Status == "pending" || m.Status == "member" || m.Status == "leader") && m.Group.Status != "closed", ct);
+
     public async Task<IReadOnlyList<SemesterStudentDto>> ListStudentsAsync(Guid semesterId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
