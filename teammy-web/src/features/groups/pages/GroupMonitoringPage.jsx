@@ -1,15 +1,8 @@
-﻿import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { semesterApi } from "@/features/semesters/api/semesterApi";
-import { semesterKeys } from "@/features/semesters/api/semesterQueries";
-import { groupKeys } from "@/features/groups/api/groupQueries";
-import { mentorKeys } from "@/features/mentors/api/mentorQueries";
-import { notify } from "@/shared/feedback/feedbackStore";
-import { notifyError } from "@/shared/utils/notifyError";
-import { Link } from "react-router-dom";
+﻿import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { useGroupMonitoring } from "@/features/groups/hooks/useGroupMonitoring";
 import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
+import { useMentorLimitForm } from "@/features/groups/hooks/useMentorLimitForm";
 import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import PageHeader from "@/shared/components/ui/PageHeader";
@@ -98,28 +91,13 @@ function UnassignedStudents({ page, intervention }) {
 }
 
 function MentorLimitForm({ semesterId, limit }) {
-  const client = useQueryClient();
-  const [value, setValue] = useState(String(limit));
-  const [saving, setSaving] = useState(false);
-  const submit = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await semesterApi.updateMentorLimit(semesterId, Number(value));
-      await Promise.all([groupKeys.lists(), semesterKeys.all(), mentorKeys.all()].map((queryKey) => client.invalidateQueries({ queryKey })));
-      notify.success("Đã cập nhật giới hạn số nhóm của mentor.");
-    } catch (error) {
-      notifyError(error, "Không cập nhật được giới hạn.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const form = useMentorLimitForm(semesterId, limit);
   return (
-    <form className="card-raised flex flex-wrap items-end gap-3 p-4" onSubmit={submit}>
+    <form className="card-raised flex flex-wrap items-end gap-3 p-4" onSubmit={form.submit}>
       <Field label="Số nhóm tối đa mỗi mentor trong kỳ">
-        <input className="field-input" type="number" required min="1" max={2147483647} value={value} onChange={(event) => setValue(event.target.value)} />
+        <input className="field-input" type="number" required min="1" max={2147483647} value={form.value} onChange={(event) => form.setValue(event.target.value)} />
       </Field>
-      <button className="btn-primary" disabled={saving || Number(value) === limit}>Lưu giới hạn</button>
+      <button className="btn-primary" disabled={form.saving || form.unchanged}>Lưu giới hạn</button>
     </form>
   );
 }
