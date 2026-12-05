@@ -212,3 +212,14 @@
   justify-content: center;
   border-radius: var(--radius-2xl);
 }
+
+/* Select: bỏ mũi tên mặc định của trình duyệt (dính sát viền) và vẽ mũi tên riêng cách mép phải.
+   Để ngoài @layer để thắng px-* của tiện ích; chỉ đặt các thuộc tính background-* nên không đè bg-surface. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23978c7f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem;
+}
