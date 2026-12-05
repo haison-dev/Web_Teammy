@@ -46,6 +46,30 @@ public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
         return entity.BookingId;
     }
 
+    public async Task AddAvailabilityAsync(Guid mentorId, IReadOnlyCollection<DateTime> starts, CancellationToken ct)
+    {
+        db.MentorAvailabilities.AddRange(starts.Select(s => new MentorAvailability { MentorId = mentorId, StartUtc = s }));
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RescheduleAsync(Guid bookingId, DateTime startUtc, string status, CancellationToken ct)
+    {
+        var entity = await Find(bookingId, ct);
+        entity.StartUtc = startUtc;
+        entity.EndUtc = startUtc.AddHours(1);
+        entity.Status = status;
+        entity.UpdatedAt = DateTime.UtcNow;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException)
+        {
+            // Hai bên dời lịch vào cùng một giờ cùng lúc: index duy nhất chỉ cho một lịch giữ được khung giờ.
+            throw new ConflictException("Khung giờ vừa được đặt, vui lòng chọn khung giờ khác.");
+        }
+    }
+
     public async Task UpdateStatusAsync(Guid bookingId, string status, CancellationToken ct)
     {
         var entity = await Find(bookingId, ct);

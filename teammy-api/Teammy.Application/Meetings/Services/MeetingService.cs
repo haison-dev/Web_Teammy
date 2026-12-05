@@ -19,6 +19,7 @@ public sealed class MeetingService(
     private const int MaxLocationLength = 200;
     private const int MaxLinkLength = 500;
     private const int MaxSlotsPerWeek = 7 * 24;
+    private const int MaxRepeatWeeks = 12;
 
     private static readonly string[] MeetingTypes = ["in_person", "online"];
 
@@ -134,6 +135,52 @@ public sealed class MeetingService(
         await EnsureParticipantAsync(meeting, currentUserId, ct);
         await repository.UpdateStatusAsync(bookingId, "cancelled", ct);
         await Notify(currentUserId, "MEETING_CANCELLED", meeting.GroupId, bookingId, $"đã hủy lịch hẹn: {meeting.Topic}.", OtherSide(meeting, currentUserId), ct);
+    }
+
+    public async Task<int> RepeatAvailabilityAsync(Guid mentorId, RepeatAvailabilityRequest req, CancellationToken ct)
+    {
+        if (req.Weeks < 1 || req.Weeks > MaxRepeatWeeks)
+            throw new BadRequestException($"Số tuần lặp lại phải từ 1 đến {MaxRepeatWeeks}.");
+
+        var from = UtcTime.ToUtc(req.WeekStart);
+        var source = await queries.ListAvailabilityAsync(mentorId, from, from.AddDays(7), ct);
+        if (source.Count == 0)
+            throw new BadRequestException("Tuần nguồn chưa có giờ rảnh nào để lặp lại. Hãy lưu giờ rảnh của tuần đó trước.");
+
+        // Chỉ thêm giờ còn ở tương lai và chưa có; giờ rảnh đã đặt ở các tuần sau được giữ nguyên.
+        var existing = (await queries.ListAvailabilityAsync(mentorId, from.AddDays(7), from.AddDays(7 * (req.Weeks + 1)), ct)).ToHashSet();
+        var now = DateTime.UtcNow;
+        var toAdd = Enumerable.Range(1, req.Weeks)
+            .SelectMany(week => source.Select(start => start.AddDays(7 * week)))
+            .Where(start => start > now && !existing.Contains(start))
+            .ToList();
+
+        if (toAdd.Count > 0)
+            await repository.AddAvailabilityAsync(mentorId, toAdd, ct);
+        return toAdd.Count;
+    }
+
+    public async Task RescheduleAsync(Guid bookingId, Guid currentUserId, RescheduleMeetingRequest req, CancellationToken ct)
+    {
+        var meeting = await GetActiveAsync(bookingId, ct);
+        await EnsureParticipantAsync(meeting, currentUserId, ct);
+
+        var start = UtcTime.ToUtc(req.StartUtc);
+        if (start <= DateTime.UtcNow)
+            throw new BadRequestException("Không thể dời lịch về quá khứ.");
+        if (start == meeting.StartUtc)
+            throw new BadRequestException("Giờ mới trùng với giờ hiện tại của lịch hẹn.");
+        if (!await queries.HasAvailabilityAsync(meeting.MentorId, start, ct))
+            throw new ConflictException("Mentor không nhận lịch hẹn ở khung giờ này.");
+        if (await queries.MentorHasActiveMeetingAsync(meeting.MentorId, start, ct))
+            throw new ConflictException("Khung giờ đã có lịch hẹn khác, vui lòng chọn khung giờ khác.");
+        if (await queries.GroupHasActiveMeetingAsync(meeting.GroupId, start, ct))
+            throw new ConflictException("Nhóm đã có lịch hẹn khác ở khung giờ này.");
+
+        // Mentor tự chọn giờ mới nên coi như đã đồng ý; nhóm dời lịch thì mentor phải xác nhận lại.
+        var byMentor = currentUserId == meeting.MentorId;
+        await repository.RescheduleAsync(bookingId, start, byMentor ? "confirmed" : "pending", ct);
+        await Notify(currentUserId, "MEETING_RESCHEDULED", meeting.GroupId, bookingId, $"đã dời lịch hẹn: {meeting.Topic}.", OtherSide(meeting, currentUserId), ct);
     }
 
     private async Task<MeetingDto> GetActiveAsync(Guid bookingId, CancellationToken ct)
