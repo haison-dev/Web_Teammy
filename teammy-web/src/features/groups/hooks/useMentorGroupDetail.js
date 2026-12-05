@@ -12,7 +12,7 @@ import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
 import { isPendingCloseStatus } from "@/features/groups/utils/groupStatusUtils";
 
-export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "feedback"];
+export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "requests"];
 export const MENTOR_WORKSPACE_TABS = ["overview", "kanban", "backlog", "milestones", "reports"];
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
 
@@ -45,7 +45,7 @@ const toMember = (m) => ({
 });
 
 /**
- * Trang chi tiết nhóm của mentor (/mentor/my-groups/:id): chỉ xem workspace, xem điểm đóng góp, gửi phản hồi,
+ * Trang chi tiết nhóm của mentor (/mentor/my-groups/:id): chỉ xem workspace, xem điểm đóng góp, giao yêu cầu và duyệt bài nộp,
  * duyệt hoặc từ chối yêu cầu đóng nhóm. Mentor không được phân công cho nhóm thì chuyển về danh sách nhóm.
  */
 export const useMentorGroupDetail = () => {
@@ -82,7 +82,7 @@ export const useMentorGroupDetail = () => {
     const storedTab = readStorage(`mentor-group:tab:${id}`);
     const storedWorkspaceTab = readStorage(`mentor-group:workspaceTab:${id}`);
     setActiveTab(MENTOR_GROUP_TABS.includes(storedTab) ? storedTab : "overview");
-    setActiveWorkspaceTab(MENTOR_WORKSPACE_TABS.includes(storedWorkspaceTab) ? storedWorkspaceTab : "kanban");
+    setActiveWorkspaceTab(MENTOR_WORKSPACE_TABS.includes(storedWorkspaceTab) ? storedWorkspaceTab : "overview");
   }, [id, loading]);
   useEffect(() => {
     if (id) writeStorage(`mentor-group:tab:${id}`, activeTab);

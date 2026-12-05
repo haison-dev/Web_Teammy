@@ -195,7 +195,7 @@ export const useChatWindow = ({ session, currentUser, onNewMessage, initialDraft
     /** Trạng thái của người kia khi nhắn riêng ("online" | null). */
     dmUserStatus: !isGroupSession && session?.otherUserId ? sessionPresence[session.otherUserId]?.status || null : null,
     isGroupSession,
-    title: sessionIsGroup ? session?.groupName || session?.title || "Group chat" : session?.otherDisplayName || session?.title || "Chat",
+    title: sessionIsGroup ? session?.groupName || session?.title || "Chat nhóm" : session?.otherDisplayName || session?.title || "Trò chuyện",
     subtitle: sessionIsGroup ? "Nhóm" : "Trực tiếp",
     input,
     sending,

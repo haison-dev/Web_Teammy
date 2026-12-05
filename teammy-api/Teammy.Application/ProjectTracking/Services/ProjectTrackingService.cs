@@ -171,7 +171,14 @@ public sealed class ProjectTrackingService(
             throw new BadRequestException("Ngày bắt đầu phải trước ngày kết thúc.");
 
         var data = await read.GetMemberPerformanceDataAsync(groupId, ct);
-        return MemberPerformanceCalculator.Build(data, query.From, query.To, DateOnly.FromDateTime(DateTime.UtcNow));
+        var report = MemberPerformanceCalculator.Build(data, query.From, query.To, DateOnly.FromDateTime(DateTime.UtcNow));
+
+        // Thành viên thường chỉ xem điểm của mình; trưởng nhóm, mentor và điều phối viên xem toàn bộ.
+        var seesOnlyOwnScore = await access.IsMemberAsync(groupId, currentUserId, ct)
+            && !await access.IsLeaderAsync(groupId, currentUserId, ct);
+        return seesOnlyOwnScore
+            ? report with { Members = report.Members.Where(m => m.MemberId == currentUserId).ToList() }
+            : report;
     }
 
     public async Task<MilestoneOverdueActionsVm> GetMilestoneOverdueActionsAsync(Guid groupId, Guid milestoneId, Guid currentUserId, CancellationToken ct)

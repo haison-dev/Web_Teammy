@@ -36,8 +36,8 @@ export const showImportResult = (result) => {
     `Skipped: ${summary.skipped} · Errors: ${summary.errors}`,
     "",
     "Lý Do Bỏ Qua",
-    ...summary.skippedRows.map(({ row, message }) => (message ? `Row ${row}: ${message}` : `Row ${row}`)),
+    ...summary.skippedRows.map(({ row, message }) => (message ? `Dòng ${row}: ${message}` : `Dòng ${row}`)),
   ];
-  showDialog({ title: "Kết Quả Nhập", content: lines.join("\n") });
+  showDialog({ title: "Kết quả nhập", content: lines.join("\n") });
   return true;
 };

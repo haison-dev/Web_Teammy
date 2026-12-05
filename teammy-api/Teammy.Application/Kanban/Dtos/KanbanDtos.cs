@@ -39,6 +39,7 @@ public sealed record UpdateTaskRequest(Guid? ColumnId, string Title, string? Des
 public sealed record ReplaceAssigneesRequest(IReadOnlyList<Guid> UserIds);
 
 public sealed record CreateCommentRequest(string Content);
+public sealed record UpdateCommentRequest(string Content);
 public sealed record CommentVm(
     Guid CommentId,
     Guid TaskId,

@@ -97,7 +97,7 @@ public sealed class UsersController(
         => Success(await admin.ListRolesAsync(ct));
 
     [HttpGet("admin/major-stats")]
-    [HasPermission(Permissions.Reports.Export)]
+    [HasPermission(Permissions.Reports.Export, Permissions.Business.View)]
     public async Task<ActionResult<ResponseData<IReadOnlyList<AdminMajorStatsDto>>>> GetMajorStats([FromQuery] Guid? semesterId, CancellationToken ct)
         => Success(await admin.GetMajorStatsAsync(semesterId, ct));
 }

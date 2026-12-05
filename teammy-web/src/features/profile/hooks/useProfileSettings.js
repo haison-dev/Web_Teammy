@@ -18,6 +18,7 @@ const fromProfile = (profile) => ({
   gender: profile.gender || "",
   desiredPositionId: profile.desiredPositionId || "",
   skills: toSkillList(profile.skills),
+  skillLevels: { ...(profile.skillLevels || {}) },
   skillsCompleted: Boolean(profile.skillsCompleted),
   portfolioUrl: profile.portfolioUrl || "",
 });
@@ -66,14 +67,23 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
     setValues((prev) => ({ ...prev, [field]: field === "phone" ? String(value || "").replace(/\D+/g, "") : value }));
 
   const toggleSkill = (skill) =>
-    setValues((prev) => ({
-      ...prev,
-      skills: prev.skills.includes(skill) ? prev.skills.filter((s) => s !== skill) : [...prev.skills, skill],
-    }));
+    setValues((prev) => {
+      if (!prev.skills.includes(skill)) return { ...prev, skills: [...prev.skills, skill] };
+      // Bỏ chọn kỹ năng thì bỏ luôn cấp độ đã đánh giá.
+      const { [skill]: _removed, ...levels } = prev.skillLevels;
+      return { ...prev, skills: prev.skills.filter((s) => s !== skill), skillLevels: levels };
+    });
+
+  // level rỗng nghĩa là chưa đánh giá.
+  const setSkillLevel = (skill, level) =>
+    setValues((prev) => {
+      const { [skill]: _removed, ...levels } = prev.skillLevels;
+      return { ...prev, skillLevels: level ? { ...levels, [skill]: Number(level) } : levels };
+    });
 
   const save = async () => {
     if (values.skills.length < MIN_PROFILE_SKILLS) {
-      notify.error("Validation Error", "Please select at least 3 skills before saving.");
+      notify.error("Thiếu kỹ năng", `Vui lòng chọn ít nhất ${MIN_PROFILE_SKILLS} kỹ năng trước khi lưu.`);
       return;
     }
     setSaving(true);
@@ -84,13 +94,14 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
         gender: values.gender,
         desiredPositionId: values.desiredPositionId || null,
         skills: values.skills,
+        skillLevels: values.skillLevels,
         skillsCompleted: values.skillsCompleted,
         portfolioUrl: values.portfolioUrl.trim(),
       });
-      notify.success("Success", "Profile updated successfully");
+      notify.success("Đã lưu hồ sơ");
       if (response?.data) onUpdate?.(response.data);
     } catch (error) {
-      notify.error("Error", getErrorMessage(error) || "Failed to update profile");
+      notify.error("Error", getErrorMessage(error) || "Không lưu được hồ sơ.");
     } finally {
       setSaving(false);
     }
@@ -100,6 +111,7 @@ export const useProfileSettings = ({ profile, onUpdate }) => {
     values,
     setField,
     toggleSkill,
+    setSkillLevel,
     positions,
     positionsLoading,
     skills: filteredSkills,

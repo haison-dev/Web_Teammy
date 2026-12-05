@@ -53,7 +53,7 @@ public sealed class TopicReadOnlyQueries : ITopicReadOnlyQueries
         if (ownerUserId.HasValue)
         {
             var ownerId = ownerUserId.Value;
-            src = src.Where(t => t.CreatedBy == ownerId || t.Mentors.Any(m => m.UserId == ownerId));
+            src = src.Where(t => t.Mentors.Any(m => m.UserId == ownerId));
         }
 
         var rows = await src

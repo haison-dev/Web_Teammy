@@ -1,4 +1,4 @@
-// Dải chữ chạy liên tục. Nội dung được lặp 2 lần để vòng chạy liền mạch (keyframes dịch -50%).
+﻿// Dải chữ chạy liên tục. Nội dung được lặp 2 lần để vòng chạy liền mạch (keyframes dịch -50%).
 // Dừng khi rê chuột và khi người dùng bật "giảm chuyển động".
 export default function Marquee({ items, reverse = false, className = "", itemClassName = "", separator = "✦" }) {
   const track = [...items, ...items];

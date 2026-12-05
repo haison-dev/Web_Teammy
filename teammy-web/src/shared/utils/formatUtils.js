@@ -1,4 +1,4 @@
-/** Thời gian tương đối bằng tiếng Việt: "vừa xong", "5 phút trước", "3 ngày trước"... */
+﻿/** Thời gian tương đối bằng tiếng Việt: "vừa xong", "5 phút trước", "3 ngày trước"... */
 export function timeAgoFrom(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";

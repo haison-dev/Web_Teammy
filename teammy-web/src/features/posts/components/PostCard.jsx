@@ -1,12 +1,15 @@
 ﻿import { useQuery } from "@tanstack/react-query";
-import { moderationApi } from "@/features/posts/api/moderationApi";
-import PostReportButton from "@/features/posts/components/PostReportButton";
+import { moderationQueries } from "@/features/posts/api/moderationQueries";
+import PostReportDialog from "@/features/posts/components/PostReportDialog";
+import { usePostReport } from "@/features/posts/hooks/usePostReport";
+import { usePermission } from "@/features/auth/hooks/usePermission";
 import Avatar from "@/shared/components/Avatar";
 import { useState } from "react";
-import { Briefcase, CalendarClock, Megaphone, MoreHorizontal, Pencil, Send, Sparkles, Trash2, UserPlus, UserSearch, Users } from "lucide-react";
+import { Briefcase, CalendarClock, Crown, Flag, Megaphone, MoreHorizontal, Pencil, Send, Sparkles, Trash2, UserPlus, UserSearch, Users } from "lucide-react";
 import { getProfilePostInfo } from "@/features/posts/hooks/usePostDetails";
 import { timeAgoFrom, toArrayPositions, toArraySkills } from "@/shared/utils/formatUtils";
 import { useClickOutside } from "@/shared/hooks/useClickOutside";
+import MatchBadge from "@/features/matching/components/MatchBadge";
 
 // Một bài trên diễn đàn, phong cách Threads: avatar bên trái, tên + thời gian, nội dung, thẻ, hàng hành động.
 // Dùng cho cả bài tuyển của nhóm (type "group_hiring") và bài giới thiệu cá nhân ("individual"). Logic: useForum.
@@ -16,6 +19,7 @@ const APPLICATION_LABELS = {
   accepted: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
   approved: { text: "Đã được nhận", className: "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300" },
   rejected: { text: "Không được chọn", className: "border border-line-strong text-ink-faint dark:text-ink-faint" },
+  withdrawn: { text: "Đã rút đơn", className: "border border-line-strong text-ink-faint" },
 };
 
 const toList = (value) =>
@@ -52,9 +56,16 @@ function ActionButton({ icon, children, onClick, disabled, primary }) {
   );
 }
 
-function OwnerMenu({ onEdit, onDelete }) {
+const MENU_ITEM = "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-medium hover:bg-sunken disabled:cursor-default disabled:opacity-60";
+
+/** Menu kebab của bài: chủ bài được sửa/xóa, người khác được báo cáo. Mục nào không có callback thì ẩn. */
+function PostMenu({ onEdit, onDelete, onReport, reported }) {
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(() => setOpen(false), open);
+  const run = (action) => () => {
+    setOpen(false);
+    action();
+  };
   return (
     <div ref={ref} className="relative">
       <button
@@ -66,29 +77,50 @@ function OwnerMenu({ onEdit, onDelete }) {
         <MoreHorizontal size={18} />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-44 rounded-2xl border border-line bg-surface p-1.5 text-sm">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onEdit();
-            }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-medium text-ink hover:bg-sunken"
-          >
-            Chỉnh sửa <Pencil size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
-          >
-            Xóa bài <Trash2 size={15} />
-          </button>
+        <div className="absolute right-0 z-20 mt-1 w-48 rounded-2xl border border-line bg-surface p-1.5 text-sm">
+          {onEdit && (
+            <button type="button" onClick={run(onEdit)} className={`${MENU_ITEM} text-ink`}>
+              Chỉnh sửa <Pencil size={15} />
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" onClick={run(onDelete)} className={`${MENU_ITEM} text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50`}>
+              Xóa bài <Trash2 size={15} />
+            </button>
+          )}
+          {onReport && (
+            <button type="button" disabled={reported} onClick={run(onReport)} className={`${MENU_ITEM} text-ink`}>
+              {reported ? "Đã báo cáo" : "Báo cáo bài này"} <Flag size={15} />
+            </button>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Người đăng và các thành viên của nhóm đăng bài tuyển; bấm tên để xem hồ sơ. */
+function GroupPeople({ group, onProfile }) {
+  const leader = group?.leader;
+  const members = group?.members ?? [];
+  if (!leader && members.length === 0) return null;
+  const chip = (person, isLeader) => (
+    <button
+      key={person.userId}
+      type="button"
+      onClick={() => onProfile(person.userId)}
+      className="flex items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pl-0.5 pr-2.5 text-xs font-medium text-ink hover:bg-sunken"
+    >
+      <Avatar name={person.displayName} url={person.avatarUrl} size="xs" />
+      {person.displayName}
+      {isLeader && <Crown size={12} className="text-amber-500" aria-label="Trưởng nhóm" />}
+    </button>
+  );
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <span className="text-xs font-bold uppercase tracking-wider text-ink-faint">Thành viên</span>
+      {leader && chip(leader, true)}
+      {members.filter((m) => m.userId !== leader?.userId).map((m) => chip(m, false))}
     </div>
   );
 }
@@ -113,6 +145,8 @@ function PostBody({ text }) {
 
 export default function PostCard({ post, forum, currentUserId }) {
   const isGroupPost = post.type === "group_hiring";
+  const canReport = usePermission("posts.report");
+  const report = usePostReport(post.id);
 
   // Thông tin chung cho hai loại bài.
   let author;
@@ -120,6 +154,7 @@ export default function PostCard({ post, forum, currentUserId }) {
     author = {
       name: post.groupName || post.group?.name || "Nhóm",
       subtitle: post.majorName || post.major?.majorName || post.group?.major?.majorName || "",
+      postedBy: post.group?.leader?.displayName || "",
       avatarUrl: null,
       // Trưởng nhóm của nhóm đăng bài mới được sửa/xóa.
       isOwner: forum.userRole === "leader" && forum.membership.groupId && forum.membership.groupId === post.groupId,
@@ -133,17 +168,16 @@ export default function PostCard({ post, forum, currentUserId }) {
       avatarUrl: info.avatarUrl,
       isOwner: info.isOwner,
       onProfile: () => forum.goProfile(info.authorId),
+      match: forum.candidateMatchFor(info.authorId),
     };
   }
 
-  const removal = useQuery({ queryKey: ["moderation", "removal", post.id],
-    enabled: Boolean(author.isOwner && post.status === "removed"),
-    queryFn: async () => (await moderationApi.removalReason(post.id)).data,
-  });
+  const removal = useQuery({ ...moderationQueries.removal(post.id), enabled: Boolean(author.isOwner && post.status === "removed") });
   const positions = isGroupPost ? toArrayPositions(post) : [];
   // Kỹ năng của bài cá nhân có thể là CSV hoặc chuỗi JSON.
-  const skills = isGroupPost ? toList(post.required_skills || post.requiredSkills) : toArraySkills(post);
-  const status = APPLICATION_LABELS[String(post.myApplicationStatus || (post.hasApplied ? "pending" : "")).toLowerCase()];
+  const skills = isGroupPost ? toList(post.skills || post.required_skills || post.requiredSkills) : toArraySkills(post);
+  const applicationStatus = String(post.myApplicationStatus || (post.hasApplied ? "pending" : "")).toLowerCase();
+  const status = APPLICATION_LABELS[applicationStatus];
   const deadline = post.applicationDeadline ? new Date(post.applicationDeadline) : null;
   const maxMembers = post.group?.maxMembers;
 
@@ -174,13 +208,17 @@ export default function PostCard({ post, forum, currentUserId }) {
                 {isGroupPost ? "Tuyển thành viên" : "Tìm nhóm"}
               </span>
               <span className="text-sm text-ink-faint dark:text-ink-faint">{timeAgoFrom(post.createdAt)}</span>
+              <MatchBadge match={author.match} />
             </div>
             {author.subtitle && <p className="truncate text-sm font-medium text-emerald-700 dark:text-emerald-400">{author.subtitle}</p>}
+            {author.postedBy && <p className="truncate text-sm text-ink-soft">Đăng bởi {author.postedBy} · Trưởng nhóm</p>}
           </div>
-          {author.isOwner && post.status !== "removed" && (
-            <OwnerMenu
-              onEdit={() => (isGroupPost ? forum.openEditRecruitment(post) : forum.openEditProfile(post))}
-              onDelete={() => (isGroupPost ? forum.deleteRecruitmentPost(post.id) : forum.deleteProfilePost(post.id))}
+          {post.status !== "removed" && (author.isOwner || canReport) && (
+            <PostMenu
+              onEdit={author.isOwner ? () => (isGroupPost ? forum.openEditRecruitment(post) : forum.openEditProfile(post)) : undefined}
+              onDelete={author.isOwner ? () => (isGroupPost ? forum.deleteRecruitmentPost(post.id) : forum.deleteProfilePost(post.id)) : undefined}
+              onReport={!author.isOwner && canReport ? () => report.setOpen(true) : undefined}
+              reported={report.reported}
             />
           )}
         </div>
@@ -215,6 +253,8 @@ export default function PostCard({ post, forum, currentUserId }) {
           </div>
         )}
 
+        {isGroupPost && <GroupPeople group={post.group} onProfile={forum.goProfile} />}
+
         {/* Thông tin phụ của bài tuyển */}
         {isGroupPost && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
@@ -239,10 +279,15 @@ export default function PostCard({ post, forum, currentUserId }) {
 
         {/* Hàng hành động */}
         <div className="mt-4 flex flex-wrap items-center gap-1">
-          {!author.isOwner && post.status !== "removed" && <PostReportButton post={post} /> }
-          {post.status === "removed" ? null : status ? (
+          {post.status !== "removed" && status && (
             <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}>{status.text}</span>
-          ) : isGroupPost ? (
+          )}
+          {isGroupPost && post.status !== "removed" && applicationStatus === "pending" && post.myApplicationId && (
+            <ActionButton onClick={() => forum.withdrawApplication(post)} disabled={Boolean(forum.withdrawingId)}>
+              Rút đơn
+            </ActionButton>
+          )}
+          {post.status === "removed" || (status && applicationStatus !== "withdrawn") ? null : isGroupPost ? (
             !author.isOwner &&
             !forum.membership.hasGroup && (
               <ActionButton primary icon={<Send size={16} />} onClick={() => forum.openApply(post)} disabled={forum.applyLoadingId === post.id}>
@@ -259,6 +304,7 @@ export default function PostCard({ post, forum, currentUserId }) {
           )}
         </div>
       </div>
+      <PostReportDialog post={post} report={report} />
     </article>
   );
 }

@@ -11,7 +11,7 @@ const COLUMNS = [
   { key: "majorName", header: "Chuyên ngành" },
   { key: "semesterCode", header: "Học kỳ" },
   { key: "mentorEmails", header: "Mentor" },
-  { key: "status", header: "Trạng thái", render: (r) => <Badge tone={r.status === "open" ? "emerald" : "slate"}>{r.status === "open" ? "Mở" : r.status}</Badge> },
+  { key: "status", header: "Trạng thái", render: (r) => <Badge tone={r.status === "open" ? "emerald" : "slate"}>{r.status === "open" ? "Đang mở" : r.status}</Badge> },
 ];
 
 export default function ImportTopicsPage() {

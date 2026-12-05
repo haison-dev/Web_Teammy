@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using Teammy.Application.Matching;
 
 namespace Teammy.Application.Posts.Dtos;
 
@@ -9,6 +10,9 @@ public sealed class CreateRecruitmentPostRequest
     public string? Description { get; set; }
     [JsonPropertyName("required_skills")]
     public List<string>? RequiredSkills { get; set; }
+    /// <summary>Cấp tối thiểu, trọng số và mức bắt buộc theo mã kỹ năng trong <c>required_skills</c>.</summary>
+    [JsonPropertyName("required_skill_specs")]
+    public Dictionary<string, SkillSpec>? RequiredSkillSpecs { get; set; }
     public Guid? MajorId { get; set; }
     public DateTime? ExpiresAt { get; set; }
     [JsonPropertyName("position_needed")]
@@ -87,6 +91,9 @@ public sealed class UpdateRecruitmentPostRequest
     public string? Description { get; set; }
     [JsonPropertyName("required_skills")]
     public List<string>? RequiredSkills { get; set; }
+    /// <summary>Bỏ trống cùng <c>required_skills</c> thì giữ nguyên; gửi <c>required_skills</c> mà không gửi mục này thì xóa cấu hình cũ.</summary>
+    [JsonPropertyName("required_skill_specs")]
+    public Dictionary<string, SkillSpec>? RequiredSkillSpecs { get; set; }
 
     [JsonPropertyName("position_needed")]
     public string? PositionNeeded { get; set; }

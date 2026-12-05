@@ -2,6 +2,7 @@
 import { useMentorGroups } from "@/features/groups/hooks/useMentorGroups";
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, EmptyBlock, Panel, ProgressBar, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Các nhóm mentor đang hướng dẫn: thẻ nhóm kèm tiến độ, thành viên, hạn. Logic: useMentorGroups.
 
@@ -11,7 +12,7 @@ export default function MentorGroupsPage() {
   const p = useMentorGroups();
 
   return (
-    <AdminPage tone="amber" icon={<UsersRound size={22} />} title="Nhóm của tôi" description="Các nhóm bạn đang hướng dẫn và tiến độ dự án.">
+    <AdminPage guide={GUIDES.mentorGroups} tone="amber" icon={<UsersRound size={22} />} title="Nhóm của tôi" description="Các nhóm bạn đang hướng dẫn và tiến độ dự án.">
       <Toolbar>
         <SearchInput value={p.searchText} onChange={p.setSearchText} placeholder="Tìm theo tên nhóm, đề tài, chuyên ngành..." />
         <SelectFilter
@@ -37,11 +38,11 @@ export default function MentorGroupsPage() {
               key={g.id}
               type="button"
               onClick={() => p.openGroup(g.id)}
-              className="card-raised p-5 text-left transition hover:border-amber-400 hover:shadow-md"
+              className="card-raised flex flex-col p-5 text-left transition hover:border-amber-400 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
                 <h3 className="min-w-0 truncate font-display text-lg font-bold text-ink">{g.name}</h3>
-                <Badge tone={g.progress >= 60 ? "emerald" : "amber"}>{g.status}</Badge>
+                <Badge tone={g.statusTone}>{g.status}</Badge>
               </div>
               <p className="mt-1 line-clamp-1 text-sm font-medium text-violet-700 dark:text-violet-300">{g.topic}</p>
               <p className="mt-2 line-clamp-2 text-sm text-ink-faint dark:text-ink-faint">{g.description}</p>
@@ -54,7 +55,7 @@ export default function MentorGroupsPage() {
                 <ProgressBar value={g.progress} tone={progressTone(g.progress)} />
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3">
+              <div className="mt-4 flex min-h-8 items-center justify-between gap-3">
                 <span className="flex -space-x-2">
                   {g.memberAvatars.map((m) => (
                     <Avatar key={m.name} name={m.name} url={m.avatarUrl} size="sm" className="ring-2 ring-surface" />

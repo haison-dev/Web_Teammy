@@ -34,6 +34,9 @@ public partial class User
 
     public string? Skills { get; set; }
 
+    /// <summary>JSON dạng {"react":3}: cấp độ 1–4 của từng kỹ năng trong <see cref="Skills"/>; thiếu khóa nghĩa là chưa tự đánh giá.</summary>
+    public string? SkillLevels { get; set; }
+
     public bool SkillsCompleted { get; set; }
 
     public bool IsActive { get; set; }
@@ -86,8 +89,4 @@ public partial class User
     public virtual ICollection<Topic> TopicsNavigation { get; set; } = new List<Topic>();
 
     public virtual ICollection<ChatSessionParticipant> ChatSessionParticipants { get; set; } = new List<ChatSessionParticipant>();
-
-    public virtual ICollection<GroupFeedback> GroupFeedbackmentorUsers { get; set; } = new List<GroupFeedback>();
-
-    public virtual ICollection<GroupFeedback> GroupFeedbackacknowledgedBies { get; set; } = new List<GroupFeedback>();
 }

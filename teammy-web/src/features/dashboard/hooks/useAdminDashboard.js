@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+﻿import { useQuery } from "@tanstack/react-query";
 import { dashboardQueries } from "@/features/dashboard/api/dashboardQueries";
 
 const ADMIN_STAT_CARDS = [

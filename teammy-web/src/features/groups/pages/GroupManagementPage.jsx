@@ -8,8 +8,9 @@ import { AdminPage, Badge, DataTable, EmptyBlock, Panel, ProgressBar, RowAction,
 
 // Quản lý nhóm (điều phối viên): danh sách có lọc, xem chi tiết nhóm. Logic: useGroupManagement.
 
-const STATUS_TONE = { Recruiting: "amber", Active: "emerald", Closed: "rose", Pending_close: "violet" };
-const STATUS_LABEL = { Recruiting: "Đang tuyển", Active: "Đang hoạt động", Closed: "Đã đóng", Pending_close: "Chờ đóng" };
+// Cùng nhãn và màu với GroupStatusBadge ở trang sinh viên, mentor.
+const STATUS_TONE = { Recruiting: "emerald", Active: "blue", Closed: "slate", Pending_close: "amber" };
+const STATUS_LABEL = { Recruiting: "Đang tuyển", Active: "Đang làm đồ án", Closed: "Đã đóng", Pending_close: "Chờ đóng nhóm" };
 const STATUS_OPTIONS = Object.keys(STATUS_LABEL).map((value) => ({ value, label: STATUS_LABEL[value] }));
 const NOT_ASSIGNED = "Not Assigned";
 

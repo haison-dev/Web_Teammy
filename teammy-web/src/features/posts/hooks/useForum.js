@@ -7,6 +7,7 @@ import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { profilePostApi } from "@/features/posts/api/profilePostApi";
 import { postKeys, postQueries } from "@/features/posts/api/postQueries";
+import { matchingQueries } from "@/features/matching/api/matchingQueries";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { useQueryError } from "@/shared/hooks/useQueryError";
 import { useRealtimeEvent } from "@/shared/realtime/useRealtime";
@@ -17,6 +18,9 @@ import { notify, confirm } from "@/shared/feedback/feedbackStore";
 /** Tab: "groups" (bài tuyển thành viên của nhóm) | "individuals" (bài giới thiệu bản thân). */
 export const FORUM_TABS = ["groups", "individuals"];
 const TYPE_BY_TAB = { groups: "group_hiring", individuals: "individual" };
+
+// Số kỹ năng hiện ở mục "Kỹ năng được nhắc nhiều".
+const TRENDING_LIMIT = 5;
 
 const normalizeSkills = (q) =>
   q
@@ -53,7 +57,8 @@ export const getPostMajorId = (item) =>
 
 /** Tách danh sách kỹ năng của bài (mảng, CSV hoặc chuỗi JSON) thành mảng chữ thường. */
 const postSkills = (item) => {
-  const raw = item?.type === "group_hiring" ? item?.required_skills ?? item?.requiredSkills : item?.skills;
+  // API trả kỹ năng bài tuyển ở trường "skills" (mảng token); các tên cũ giữ lại cho dữ liệu đã lưu đệm.
+  const raw = item?.type === "group_hiring" ? item?.skills ?? item?.required_skills ?? item?.requiredSkills : item?.skills;
   if (Array.isArray(raw)) return raw.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
   const str = String(raw || "").trim();
   if (str.startsWith("[")) {
@@ -98,6 +103,7 @@ export const useForum = () => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailPostId, setDetailPostId] = useState(null);
   const [applyLoadingId, setApplyLoadingId] = useState(null);
+  const [withdrawingId, setWithdrawingId] = useState(null);
   const [applyPost, setApplyPost] = useState(null);
 
   // Nhóm của mình (để biết vai trò và nhóm còn chỗ không), dùng chung bộ đệm với các trang nhóm.
@@ -124,6 +130,9 @@ export const useForum = () => {
   const isLoadingPosts = searchText ? searchQuery.isFetching : allPostsQuery.isLoading;
 
   const userRole = membership.status === "leader" ? "leader" : "individual";
+  // Trưởng nhóm có bài tuyển đang mở thì mỗi bài "Tìm nhóm" hiện độ phù hợp với bài tuyển đó.
+  const candidatesQuery = useQuery({ ...matchingQueries.candidates(membership.groupId), enabled: userRole === "leader" && Boolean(membership.groupId), retry: false });
+  const candidateMatches = useMemo(() => new Map((candidatesQuery.data?.items ?? []).map((item) => [String(item.userId).toLowerCase(), item.match])), [candidatesQuery.data]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), 200);
@@ -160,9 +169,8 @@ export const useForum = () => {
     ),
   );
 
-  // Diễn đàn realtime: người khác đăng, sửa hoặc xóa bài thì danh sách tự tải lại nền (dồn nhiều sự kiện thành một lần tải).
+  // Tự tải lại danh sách khi có bài thay đổi, kể cả thao tác từ tab khác của cùng tài khoản.
   // Kết quả tìm kiếm nằm ở bộ đệm riêng nên không bị đè.
-  const myUserId = useAuthStore((state) => state.userInfo?.userId);
   useEffect(() => {
     let timer = null;
     const refresh = () => {
@@ -170,10 +178,7 @@ export const useForum = () => {
       timer = setTimeout(() => queryClient.invalidateQueries({ queryKey: postKeys.all() }), 600);
     };
     realtimeClient.joinForum();
-    const offChanged = realtimeClient.on("ForumChanged", (change) => {
-      if (change?.actorId && change.actorId === myUserId) return;
-      refresh();
-    });
+    const offChanged = realtimeClient.on("ForumChanged", refresh);
     const offReconnected = realtimeClient.on("Reconnected", refresh);
     return () => {
       clearTimeout(timer);
@@ -181,7 +186,7 @@ export const useForum = () => {
       offReconnected();
       realtimeClient.leaveForum();
     };
-  }, [queryClient, myUserId]);
+  }, [queryClient]);
 
   useEffect(() => {
     setPage(1);
@@ -223,7 +228,7 @@ export const useForum = () => {
     [tabPosts],
   );
 
-  /** 10 kỹ năng được nhắc nhiều nhất (theo chuyên ngành đang lọc): [{ skill, count }]. */
+  /** Top kỹ năng được nhắc nhiều nhất (theo chuyên ngành đang lọc): [{ skill, count }]. */
   const trendingSkills = useMemo(() => {
     const counts = new Map();
     tabPosts
@@ -231,7 +236,7 @@ export const useForum = () => {
       .forEach((item) => postSkills(item).forEach((skill) => counts.set(skill, (counts.get(skill) || 0) + 1)));
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
+      .slice(0, TRENDING_LIMIT)
       .map(([skill, count]) => ({ skill, count }));
   }, [tabPosts, majorFilter]);
 
@@ -260,22 +265,44 @@ export const useForum = () => {
     if (!id) return;
     setApplyLoadingId(id);
     try {
-      const res = await groupApi.applyViaPost(id, payload);
-      const newStatus = String(res?.data?.status || "").toLowerCase() || "pending";
+      await groupApi.applyViaPost(id, payload);
       updatePostEverywhere(id, (item) => ({
         ...item,
         hasApplied: true,
-        myApplicationStatus: newStatus,
-        myApplicationId: res?.data?.id || item?.myApplicationId || null,
+        myApplicationStatus: "pending",
         applicationsCount: (item.applicationsCount || 0) + 1,
       }));
       notify.success("Đã gửi yêu cầu tham gia nhóm!");
       setDetailOpen(false);
+      await queryClient.invalidateQueries({ queryKey: postKeys.all() });
     } catch {
       notify.error("Gửi lời mời thất bại.");
     } finally {
       setApplyLoadingId(null);
       setApplyPost(null);
+    }
+  };
+
+  const withdrawApplication = async (post) => {
+    if (!post?.id || !post.myApplicationId || post.myApplicationStatus !== "pending" || withdrawingId) return;
+    setWithdrawingId(post.id);
+    try {
+      const accepted = await confirm({
+        title: "Rút đơn ứng tuyển?",
+        content: `Nhóm sẽ không còn thấy đơn của bạn trong danh sách chờ duyệt cho bài “${post.title}”.`,
+        okText: "Rút đơn",
+        cancelText: "Hủy",
+        danger: true,
+      });
+      if (!accepted) return;
+      await recruitmentPostApi.withdrawApplication(post.id, post.myApplicationId);
+      updatePostEverywhere(post.id, (item) => ({ ...item, myApplicationStatus: "withdrawn" }));
+      notify.success("Đã rút đơn ứng tuyển.");
+    } catch (error) {
+      notify.error(getErrorMessage(error, "Không thể rút đơn ứng tuyển."));
+    } finally {
+      setWithdrawingId(null);
+      await queryClient.invalidateQueries({ queryKey: postKeys.all() });
     }
   };
 
@@ -291,7 +318,7 @@ export const useForum = () => {
 
   const removePost = async (remove, postId) => {
     const ok = await confirm({
-      title: "Xác Nhận Xóa Bài Viết",
+      title: "Xóa bài viết",
       content: "Bạn có chắc chắn muốn xóa bài viết này không?",
       okText: "Xóa",
       cancelText: "Hủy",
@@ -336,6 +363,7 @@ export const useForum = () => {
     membership,
     myGroupDetails,
     userRole,
+    candidateMatchFor: (userId) => candidateMatches.get(String(userId ?? "").toLowerCase()) ?? null,
     canCreateRecruitmentPost,
     canCreateProfilePost,
     /** Modal đang mở: "createRecruitment" | "createProfile" | "editRecruitment" | "editProfile" | null. */
@@ -363,6 +391,8 @@ export const useForum = () => {
     openApply: (post) => post?.id && setApplyPost(post),
     closeApply: () => setApplyPost(null),
     submitApply,
+    withdrawingId,
+    withdrawApplication,
     invite,
     goProfile: (userObj = {}) => {
       const id = typeof userObj === "string" ? userObj : resolveUserId(userObj);

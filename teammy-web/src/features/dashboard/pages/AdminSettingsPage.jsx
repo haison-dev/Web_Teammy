@@ -4,6 +4,7 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 import Avatar from "@/shared/components/Avatar";
 import ThemeToggle from "@/shared/components/ThemeToggle";
 import { AdminPage, Panel } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Cài đặt: thông tin tài khoản đang đăng nhập, giao diện và lối tắtới các mụcấu hình hệ thống.
 const SHORTCUTS = [
@@ -17,7 +18,7 @@ export default function AdminSettingsPage() {
   const name = userInfo?.displayName || userInfo?.email || "Quản trị viên";
 
   return (
-    <AdminPage tone="slate" icon={<Settings size={22} />} title="Cài đặt" description="Tài khoản, giao diện và các mụcấu hình hệ thống.">
+    <AdminPage guide={GUIDES.adminSettings} tone="slate" icon={<Settings size={22} />} title="Cài đặt" description="Tài khoản, giao diện và các mụcấu hình hệ thống.">
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel tone="blue" title="Tài khoản" icon={<Users size={16} />}>
           <div className="flex items-center gap-4">

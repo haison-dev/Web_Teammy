@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { Bell, CalendarClock, ClipboardList, FileText, Mail, Smartphone } from "lucide-react";
 import { AdminPage, Panel } from "@/shared/components/admin/AdminUi";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Cài đặt thông báo của mentor: chưa nối API (route đang ẩn khỏi menu), thay đổi chỉ lưu trên trang này.
 const SECTIONS = [
@@ -35,7 +36,7 @@ export default function MentorNotificationsPage() {
   const toggle = (section, key) => setSettings((prev) => ({ ...prev, [section]: { ...prev[section], [key]: !prev[section][key] } }));
 
   return (
-    <AdminPage tone="amber" icon={<Bell size={22} />} title="Cài đặt thông báo" description="Chọn cách bạn muốn nhận thông báo.">
+    <AdminPage guide={GUIDES.mentorNotifications} tone="amber" icon={<Bell size={22} />} title="Cài đặt thông báo" description="Chọn cách bạn muốn nhận thông báo.">
       <Panel tone="amber" padded={false}>
         <ul className="divide-y divide-line dark:divide-line">
           {SECTIONS.map((s) => (

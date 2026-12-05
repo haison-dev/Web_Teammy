@@ -2,6 +2,7 @@
 import { ALL_ACTION, LOG_ACTIONS, formatLogTime, useAuditLogs } from "@/features/reports/hooks/useAuditLogs";
 import { AdminPage, Badge, DataTable, EmptyBlock, Panel, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Nhật ký hoạt động (admin): 200 bản ghi gần nhất, lọc theo hành động, ngày và từ khóa. Logic: useAuditLogs.
 
@@ -36,7 +37,7 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <AdminPage tone="violet" icon={<ScrollText size={22} />} title="Nhật ký hệ thống" description="Hoạt động gần đây của người dùng trên hệ thống.">
+    <AdminPage guide={GUIDES.auditLogs} tone="violet" icon={<ScrollText size={22} />} title="Nhật ký hệ thống" description="Hoạt động gần đây của người dùng trên hệ thống.">
       <Toolbar>
         <SearchInput value={p.filters.search} onChange={(v) => p.setFilter("search", v)} placeholder="Tìm người thực hiện, hành động, đối tượng..." />
         <SelectFilter

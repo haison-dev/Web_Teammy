@@ -16,7 +16,8 @@ const PAGE_SIZE = 30;
  */
 export const useGroupActivity = ({ groupId, enabled = true, pageSize = PAGE_SIZE }) => {
   const queryClient = useQueryClient();
-  const isModerator = useAuthStore((state) => state.role === "moderator");
+  // Moderator và admin chỉ xem (không thuộc nhóm) nên hub không cho vào kênh realtime của nhóm.
+  const isModerator = useAuthStore((state) => state.role === "moderator" || state.role === "admin");
 
   const query = useInfiniteQuery({
     queryKey: groupKeys.activity(groupId, pageSize),

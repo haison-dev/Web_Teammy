@@ -34,9 +34,9 @@ public sealed class ReportService(
             Filter = new ReportSummaryFilterDto(semesterLabel, majorLabel),
             Metrics =
             [
-                new ReportSummaryMetricDto("Groups", matchingGroups.Count, "Total number of study groups formed"),
-                new ReportSummaryMetricDto("Members", matchingGroups.Sum(g => g.CurrentMembers), "Total active members across all groups"),
-                new ReportSummaryMetricDto("Topics", matchingTopics.Count, "Number of unique study topics")
+                new ReportSummaryMetricDto("Nhóm", matchingGroups.Count, "Tổng số nhóm đã được lập"),
+                new ReportSummaryMetricDto("Thành viên", matchingGroups.Sum(g => g.CurrentMembers), "Tổng số thành viên đang hoạt động trong các nhóm"),
+                new ReportSummaryMetricDto("Đề tài", matchingTopics.Count, "Số đề tài khác nhau")
             ]
         };
     }

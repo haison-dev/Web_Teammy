@@ -2,6 +2,7 @@
 import { AlertTriangle, CalendarClock, ChevronDown, Flag, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/components/Modal";
 import { MILESTONE_STATUSES, getMilestoneDisplayStatus, getMilestoneId, getMilestoneOverdueInfo, getMilestoneProgress, isMilestoneItemDone, useMilestones } from "@/features/workspace/hooks/useMilestones";
+import { useResolveOverdue } from "@/features/workspace/hooks/useResolveOverdue";
 import { EmptyState } from "@/features/workspace/components/WorkspaceBits";
 import { formatDate } from "@/features/workspace/utils/workspaceUi";
 
@@ -103,36 +104,82 @@ function AssignModal({ m }) {
   );
 }
 
-function ExtendModal({ m }) {
+function ResolveOverdueModal({ m, groupId }) {
   const o = m.overdue;
   const target = m.resolveMilestone;
+  const r = useResolveOverdue({
+    open: Boolean(target), groupId, milestone: target, overdue: o, onMoved: m.afterItemsMoved, onClose: m.closeResolve,
+  });
+  const destinations = m.milestones.filter((item) => getMilestoneId(item) !== getMilestoneId(target));
+  const pending = r.submitting || o.extendLoading;
   return (
     <Modal
       open={Boolean(target)}
-      onClose={m.closeResolve}
-      title={`Gia hạn: ${target?.name || ""}`}
+      onClose={pending ? undefined : m.closeResolve}
+      title={`Xử lý cột mốc quá hạn: ${target?.name || ""}`}
       size="max-w-md"
       footer={
         <>
-          <button type="button" onClick={m.closeResolve} className={BUTTON_SECONDARY}>
+          <button type="button" onClick={m.closeResolve} disabled={pending} className={BUTTON_SECONDARY}>
             Đóng
           </button>
           <button
             type="button"
-            disabled={o.extendLoading || !o.extendDate}
-            onClick={async () => {
-              if (await o.handleExtendMilestone()) m.closeResolve();
-            }}
+            disabled={pending || !r.canSubmit}
+            onClick={r.submit}
             className={BUTTON_PRIMARY}
           >
-            {o.extendLoading ? "Đang lưu..." : "Gia hạn"}
+            {pending ? "Đang lưu..." : r.mode === "extend" ? "Gia hạn" : "Chuyển công việc"}
           </button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-ink-soft dark:text-ink-faint">Cột mốc đã quá hạn. Chọn ngày hạn mới để tiếp tục thực hiện.</p>
-      <input type="date" className={INPUT_CLASS} value={o.extendDate || ""} onChange={(e) => o.setExtendDate(e.target.value || null)} />
-      {o.overdueError && <p className="mt-2 text-xs text-rose-600">{o.overdueError}</p>}
+      <fieldset disabled={pending} className="space-y-4">
+        <label className="block text-sm font-semibold">
+          Cách xử lý
+          <select className={INPUT_CLASS} value={r.mode} onChange={(e) => r.setMode(e.target.value)}>
+            <option value="extend">Gia hạn</option>
+            <option value="move" disabled={r.incompleteCount === 0}>Chuyển công việc chưa hoàn thành</option>
+          </select>
+        </label>
+        {r.mode === "extend" ? (
+          <label className="block text-sm font-semibold">
+            Hạn mới
+            <input type="date" className={INPUT_CLASS} value={o.extendDate || ""} onChange={(e) => o.setExtendDate(e.target.value || null)} />
+          </label>
+        ) : (
+          <>
+            <p className="text-sm text-ink-soft">Sẽ chuyển {r.incompleteCount} hạng mục chưa hoàn thành.</p>
+            <label className="block text-sm font-semibold">
+              Chuyển đến
+              <select className={INPUT_CLASS} value={r.destination} onChange={(e) => r.setDestination(e.target.value)}>
+                <option value="milestone">Cột mốc có sẵn</option>
+                <option value="new">Tạo cột mốc mới</option>
+              </select>
+            </label>
+            {r.destination === "milestone" ? (
+              <label className="block text-sm font-semibold">
+                Cột mốc đích
+                <select className={INPUT_CLASS} value={r.targetMilestoneId || ""} onChange={(e) => r.setTargetMilestoneId(e.target.value)}>
+                  <option value="">{destinations.length ? "Chọn cột mốc" : "Chưa có cột mốc khác"}</option>
+                  {destinations.map((item) => <option key={getMilestoneId(item)} value={getMilestoneId(item)}>{item.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <>
+                <label className="block text-sm font-semibold">
+                  Tên cột mốc mới
+                  <input className={INPUT_CLASS} value={r.newMilestoneName} onChange={(e) => r.setNewMilestoneName(e.target.value)} />
+                </label>
+                <label className="block text-sm font-semibold">
+                  Hạn cột mốc mới
+                  <input type="date" className={INPUT_CLASS} value={r.newMilestoneDate} onChange={(e) => r.setNewMilestoneDate(e.target.value)} />
+                </label>
+              </>
+            )}
+          </>
+        )}
+      </fieldset>
     </Modal>
   );
 }
@@ -220,7 +267,7 @@ export default function MilestonesTab({ page }) {
                       </button>
                       {overdue.isOverdue && (
                         <button type="button" onClick={() => m.openResolve(item)} className="btn-primary px-3 py-1 text-xs">
-                          Gia hạn
+                          Xử lý quá hạn
                         </button>
                       )}
                       <button type="button" onClick={() => m.openEdit(item)} aria-label="Sửa" className="ml-auto rounded-lg p-1.5 text-ink-faint hover:bg-sunken">
@@ -257,7 +304,7 @@ export default function MilestonesTab({ page }) {
 
       <MilestoneFormModal m={m} />
       <AssignModal m={m} />
-      <ExtendModal m={m} />
+      {canEdit && m.resolveMilestone && <ResolveOverdueModal key={getMilestoneId(m.resolveMilestone)} m={m} groupId={page.groupId} />}
 
       <Modal
         open={Boolean(deleteTarget)}

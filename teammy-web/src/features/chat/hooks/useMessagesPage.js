@@ -77,7 +77,7 @@ export const useMessagesPage = () => {
   const groupsQuery = useQuery({
     ...groupQueries.mine(),
     select: (list) =>
-      list.map((g) => ({ sessionId: g.id || g.groupId, groupId: g.id || g.groupId, groupName: g.name || "Group chat", type: "group" })),
+      list.map((g) => ({ sessionId: g.id || g.groupId, groupId: g.id || g.groupId, groupName: g.name || "Chat nhóm", type: "group" })),
   });
   const groupConversations = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
 

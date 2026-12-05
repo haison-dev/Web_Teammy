@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { mentorQueries } from "@/features/mentors/api/mentorQueries";
@@ -41,6 +41,11 @@ export const useMentorDirectory = () => {
   const { data, isLoading, error, refetch } = useQuery({ ...mentorQueries.directory(params), placeholderData: keepPreviousData });
   const mentors = data?.mentors ?? NO_MENTORS;
 
+  // Chỉ đặt lịch hẹn được với mentor đang hướng dẫn nhóm của mình.
+  const myMentorIds = useMemo(() => new Set((myGroupDetail?.mentors ?? []).map((m) => m.userId)), [myGroupDetail]);
+  const canBook = (mentor) => myMentorIds.has(mentor.mentorId);
+  const bookMentor = (mentor) => navigate(`/mentors/${mentor.mentorId}/schedule`);
+
   const buildDraft = (mentor) => {
     const topic = mentor.topics?.find(isOpenTopic) || mentor.topics?.[0];
     const intro = myGroup?.name
@@ -82,5 +87,7 @@ export const useMentorDirectory = () => {
     openPreview: setPreviewMentor,
     closePreview: () => setPreviewMentor(null),
     messageMentor,
+    canBook,
+    bookMentor,
   };
 };

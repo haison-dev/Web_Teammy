@@ -49,7 +49,7 @@ export const getModeratorGroupSummary = (group) => {
     semester: group.semester || null,
     currentMembers: group.currentMembers || members.length,
     maxMembers: group.maxMembers || 5,
-    description: group.description || "No description available.",
+    description: group.description || "Nhóm chưa có mô tả.",
     daysLeft: deadline ? deadline.diff(dayjs(), "day") : null,
     /** Bỏ dấu nháy thừa ở đầu/cuối URL ảnh. */
     cleanAvatarUrl: (url) => (url ? url.replace(/^"+|"+$/g, "").trim() : undefined),

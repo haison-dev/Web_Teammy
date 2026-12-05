@@ -1,5 +1,6 @@
 ﻿import { MIN_PROFILE_SKILLS } from "@/features/profile/hooks/useProfileSettings";
 import { ALL_ROLES } from "@/features/profile/utils/skillRoleUtils";
+import { SKILL_LEVELS } from "@/features/matching/utils/skillLevels";
 
 // Form chỉnh sửa hồ sơ của mình (tab Cài đặt). Logic: useProfileSettings.
 
@@ -126,6 +127,35 @@ export default function ProfileSettingsForm({ settings: s }) {
               );
             })}
           </ul>
+        )}
+
+        {values.skills.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="text-sm font-bold text-ink">Mức thành thạo</h3>
+            <p className="mt-1 text-xs text-ink-faint">
+              Tự đánh giá giúp hệ thống gợi ý bài tuyển và nhóm phù hợp hơn. Kỹ năng chưa đánh giá chỉ được tính một phần điểm.
+            </p>
+            <ul className="mt-3 grid gap-2 md:grid-cols-2">
+              {values.skills.map((token) => (
+                <li key={token} className="flex items-center justify-between gap-3 rounded-xl bg-sunken px-3 py-2">
+                  <span className="truncate text-sm font-semibold text-ink">{token}</span>
+                  <select
+                    aria-label={`Mức thành thạo ${token}`}
+                    className="max-w-[13rem] rounded-lg border border-line-strong bg-surface px-2 py-1 text-sm text-ink"
+                    value={values.skillLevels[token] ?? ""}
+                    onChange={(e) => s.setSkillLevel(token, e.target.value)}
+                  >
+                    <option value="">Chưa đánh giá</option>
+                    {SKILL_LEVELS.map((level) => (
+                      <option key={level.value} value={level.value}>
+                        {level.value} · {level.label}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 

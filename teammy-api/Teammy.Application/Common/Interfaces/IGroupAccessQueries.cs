@@ -4,7 +4,8 @@ public interface IGroupAccessQueries
 {
     Task<Guid?> GetChatSessionIdAsync(Guid groupId, CancellationToken ct);
     Task<bool> CanViewWorkspaceAsync(Guid groupId, Guid userId, CancellationToken ct);
-    Task<bool> IsModeratorAsync(Guid userId, CancellationToken ct);
+    /// <summary>Người có quyền xem mọi nhóm (groups.monitor hoặc business.view), không cần quan hệ với nhóm.</summary>
+    Task<bool> CanMonitorAllGroupsAsync(Guid userId, CancellationToken ct);
     Task<bool> IsMemberAsync(Guid groupId, Guid userId, CancellationToken ct);
     Task<bool> IsLeaderAsync(Guid groupId, Guid userId, CancellationToken ct);
     Task<bool> IsMentorAsync(Guid groupId, Guid userId, CancellationToken ct);

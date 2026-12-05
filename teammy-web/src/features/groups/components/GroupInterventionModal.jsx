@@ -24,6 +24,7 @@ export default function GroupInterventionModal({ intervention }) {
       }
     >
       <div className="space-y-4">
+        {intervention.phaseNote && <p className="rounded-xl bg-sunken p-3 text-sm text-ink-soft">{intervention.phaseNote}</p>}
         {intervention.warning && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{intervention.warning}</p>}
         {needsGroup && (
           <Field label={targetLabel} error={form.errors.targetGroupId}

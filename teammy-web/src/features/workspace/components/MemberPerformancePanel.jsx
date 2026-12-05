@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Crown, MessageSquare, RefreshCw, Trophy } from "lucide-react";
+﻿import { AlertTriangle, ChevronDown, Crown, MessageSquare, RefreshCw, Trophy } from "lucide-react";
 import Avatar from "@/shared/components/Avatar";
 import Badge from "@/shared/components/ui/Badge";
 import Guide from "@/shared/components/ui/Guide";

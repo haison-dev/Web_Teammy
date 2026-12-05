@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { getErrorMessage } from "@/shared/api/apiError";

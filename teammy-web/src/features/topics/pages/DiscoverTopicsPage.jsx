@@ -8,12 +8,12 @@ import { majorTone } from "@/features/topics/utils/topicUtils";
 import { TopicDetailModal, TopicInviteModal } from "@/features/topics/components/TopicModals";
 import { FilterPanel, FilterRow, MajorChips, MajorDot } from "@/shared/components/FilterPanel";
 
-// Trang Chủ đề (sinh viên): đề tài đồ án của học kỳ, lọc theo chuyên ngành (cột trái), tìm kiếm, lưới thẻ trải hết chiều ngang.
+// Trang Đề tài (sinh viên): đề tài đồ án của học kỳ, lọc theo chuyên ngành (cột trái), tìm kiếm, lưới thẻ trải hết chiều ngang.
 // Chỉ trưởng nhóm mới chọn được đề tài; người khác xem chi tiết. Logic: useDiscoverTopics.
 
 function GridSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-busy="true">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" aria-busy="true">
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <div key={i} className="space-y-3 card-raised p-5">
           <span className="block h-4 w-28 animate-pulse rounded-full bg-sunken" />
@@ -34,7 +34,7 @@ export default function DiscoverTopicsPage() {
   const detailTopic = page.detail.topic;
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto">
       <PageHeader
         eyebrow="Đề tài"
         title="Kho đề tài của học kỳ"
@@ -113,6 +113,13 @@ export default function DiscoverTopicsPage() {
           <MajorChips majors={page.majors} value={page.majorFilter} onChange={page.setMajorFilter} allValue="all" />
         </div>
 
+        {page.hasMatches && (
+          <label className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
+            <input type="checkbox" checked={page.sortByMatch} onChange={(e) => page.setSortByMatch(e.target.checked)} />
+            Ưu tiên đề tài phù hợp kỹ năng nhóm
+          </label>
+        )}
+
         <div className="mt-5">
           {page.isLoadingTopics ? (
             <GridSkeleton />
@@ -122,7 +129,7 @@ export default function DiscoverTopicsPage() {
               description={page.totalTopics === 0 ? "Đề tài sẽ xuất hiện khi mentor hoặc điều phối viên đăng lên." : "Thử chọn chuyên ngành khác hoặc đổi từ khóa."}
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {page.topics.map((topic) => (
                 <TopicCard
                   key={topic.topicId}
@@ -131,6 +138,7 @@ export default function DiscoverTopicsPage() {
                   selection={page.getSelectionState(topic)}
                   hasGroupTopic={page.hasGroupTopic}
                   canChoose={isLeader}
+                  match={page.matchFor(topic)}
                   onOpen={() => page.openDetail(topic)}
                   onSelect={() => page.openInvite(topic)}
                 />

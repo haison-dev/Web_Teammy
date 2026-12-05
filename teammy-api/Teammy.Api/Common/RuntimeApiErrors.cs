@@ -1,10 +1,12 @@
-﻿namespace Teammy.Api.Common;
+﻿using Teammy.Application.Common.Interfaces;
 
-public sealed class RuntimeApiErrors
+namespace Teammy.Api.Common;
+
+public sealed class RuntimeApiErrors : IApiErrorCounter
 {
     private long count;
 
-    public long Count => Interlocked.Read(ref count);
+    public long UnhandledErrors => Interlocked.Read(ref count);
 
     public void Increment() => Interlocked.Increment(ref count);
 }

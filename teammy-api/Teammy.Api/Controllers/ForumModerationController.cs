@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Authorization;
 using Teammy.Api.Auth;
 using Teammy.Api.Common;
 using Teammy.Application.Moderation;
+using Teammy.Application.Moderation.Services;
 using Teammy.Domain.Authorization;
 
 namespace Teammy.Api.Controllers;
 
 [Route("api/moderation")]
-public sealed class ForumModerationController(ForumModerationService service) : BaseApiController
+public sealed class ForumModerationController(IForumModerationService service) : BaseApiController
 {
     [HttpGet("posts/{postId:guid}/removal")]
     [Authorize]

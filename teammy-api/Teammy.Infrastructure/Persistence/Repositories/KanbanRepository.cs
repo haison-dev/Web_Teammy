@@ -400,6 +400,10 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         return e.CommentId;
     }
 
+    public Task UpdateCommentAsync(Guid commentId, string content, CancellationToken ct)
+        => db.Comments.Where(x => x.CommentId == commentId)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Content, content).SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct);
+
     public Task DeleteCommentAsync(Guid commentId, CancellationToken ct)
         => db.Comments.Where(x => x.CommentId == commentId).ExecuteDeleteAsync(ct);
 

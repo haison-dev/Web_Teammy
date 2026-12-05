@@ -39,8 +39,10 @@ public static class DependencyInjection
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IGroupInterventionRepository, GroupInterventionRepository>();
         services.AddScoped<IGroupReadOnlyQueries, GroupReadOnlyQueries>();
-        services.AddScoped<IGroupFeedbackRepository, GroupFeedbackRepository>();
-        services.AddScoped<IGroupFeedbackReadOnlyQueries, GroupFeedbackReadOnlyQueries>();
+        services.AddScoped<IMentorRequestRepository, MentorRequestRepository>();
+        services.AddScoped<IMentorRequestQueries, MentorRequestQueries>();
+        services.AddScoped<IMeetingQueries, MeetingQueries>();
+        services.AddScoped<IMeetingRepository, MeetingRepository>();
 
         // Bài tuyển thành viên và bài hồ sơ
         services.AddScoped<IRecruitmentPostRepository, RecruitmentPostRepository>();
@@ -82,6 +84,8 @@ public static class DependencyInjection
         // Kanban
         services.AddScoped<IKanbanReadOnlyQueries, KanbanReadOnlyQueries>();
         services.AddScoped<IKanbanRepository, KanbanRepository>();
+        services.AddScoped<ITaskFileRepository, TaskFileRepository>();
+        services.AddSingleton<IFileStorage, Teammy.Infrastructure.Storage.LocalFileStorage>();
         services.AddScoped<IGroupAccessQueries, GroupAccessQueries>();
         services.AddScoped<IGroupMonitoringQueries, GroupMonitoringQueries>();
         services.AddScoped<IMentorQueries, MentorQueries>();
@@ -104,11 +108,12 @@ public static class DependencyInjection
         services.AddScoped<IAnnouncementRecipientQueries, AnnouncementRecipientQueries>();
 
         services.AddScoped<IPlanningOverviewQueries, PlanningOverviewQueries>();
+        services.AddScoped<IMatchingQueries, MatchingQueries>();
 
         // Báo cáo
         services.AddScoped<IReportExportService, ExcelReportExportService>();
 
-        services.AddScoped<Teammy.Application.Activity.Services.IActivityInbox, ActivityInbox>();
+        services.AddScoped<IActivityInboxRepository, ActivityInboxRepository>();
         services.AddScoped<IForumModerationRepository, ForumModerationRepository>();
         services.AddScoped<IContentModerationService, ContentModerationService>();
         services.AddHostedService<CloseTopicsOnSemesterEndJob>();

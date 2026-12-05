@@ -1,7 +1,7 @@
-// Diễn giải một bản ghi nhật ký hoạt động (ActivityLogDto) thành câu tiếng Việt cho luồng hoạt động và chuông.
+﻿// Diễn giải một bản ghi nhật ký hoạt động (ActivityLogDto) thành câu tiếng Việt cho luồng hoạt động và chuông.
 
 // Các hành động mới do backend ghi kèm câu bắt đầu bằng động từ ("đã tạo công việc 'X'."), nên chỉ cần thêm tên người làm.
-const SENTENCE_ACTIONS = /^(TASK|COLUMN|COMMENT|BACKLOG|MILESTONE|RECRUITMENT)_/;
+const SENTENCE_ACTIONS = /^(TASK|COLUMN|COMMENT|BACKLOG|MILESTONE|RECRUITMENT|MEETING)_/;
 
 const GROUP_ACTIONS = {
   GROUP_CREATED: ({ actor }) => `${actor} đã tạo nhóm.`,
@@ -16,12 +16,22 @@ const GROUP_ACTIONS = {
   GROUP_CONFIRMED_ACTIVE: () => "Nhóm đã được xác nhận và bắt đầu hoạt động.",
   GROUP_AUTO_ACTIVATED: () => "Nhóm tự động bắt đầu hoạt động.",
   GROUP_AUTO_CLOSED: () => "Nhóm đã tự động đóng.",
-  MENTOR_FEEDBACK_SUBMITTED: () => "Mentor đã gửi nhận xét cho nhóm.",
-  MENTOR_FEEDBACK_UPDATED: () => "Nhận xét của mentor đã được cập nhật.",
+  MENTOR_REQUEST_CREATED: () => "Mentor đã giao yêu cầu mới cho nhóm.",
+  MENTOR_REQUEST_SUBMITTED: ({ actor }) => `${actor} đã nộp bài cho yêu cầu của mentor.`,
+  MENTOR_REQUEST_REVIEWED: () => "Mentor đã duyệt bài nộp của nhóm.",
+  MENTOR_REQUEST_CANCELLED: () => "Mentor đã hủy một yêu cầu.",
 };
 
 const NOTIFICATION_TITLES = {
   TASK_ASSIGNED: "Bạn được giao việc",
+  MENTOR_REQUEST_CREATED: "Mentor giao yêu cầu mới",
+  MENTOR_REQUEST_SUBMITTED: "Nhóm đã nộp bài",
+  MENTOR_REQUEST_REVIEWED: "Mentor đã duyệt bài nộp",
+  MEETING_REQUESTED: "Yêu cầu đặt lịch hẹn",
+  MEETING_CONFIRMED: "Lịch hẹn được xác nhận",
+  MEETING_REJECTED: "Lịch hẹn bị từ chối",
+  MEETING_CANCELLED: "Lịch hẹn bị hủy",
+  MEETING_UPDATED: "Lịch hẹn được cập nhật",
   TASK_MOVED: "Công việc được chuyển cột",
   TASK_DELETED: "Công việc đã bị xóa",
   COMMENT_ADDED: "Bình luận mới",

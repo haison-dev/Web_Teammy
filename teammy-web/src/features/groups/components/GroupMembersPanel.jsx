@@ -2,19 +2,24 @@
 import { groupQueries } from "@/features/groups/api/groupQueries";
 import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
 import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
+import { useActivationMinimum } from "@/features/groups/hooks/useActivationMinimum";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import { getErrorMessage } from "@/shared/api/apiError";
+import ProfilePreviewModal from "@/features/profile/components/ProfilePreviewModal";
+import { useProfilePreviewTarget } from "@/features/profile/hooks/useProfilePreviewTarget";
 
 // Danh sách thành viên của nhóm cho moderator, kèm thao tác chuyển nhóm và loại thành viên.
 export default function GroupMembersPanel({ groupId, group }) {
   const members = useQuery(groupQueries.members(groupId));
   const intervention = useGroupIntervention();
+  const preview = useProfilePreviewTarget();
   const canIntervene = usePermission("groups.intervene");
   const canAssign = usePermission("groups.assign_topic_mentor");
   const canChangeStatus = usePermission("groups.lifecycle_override");
   const context = { groupId, groupName: group.name, semesterId: group.semester?.semesterId,
     majorId: group.major?.majorId, primaryMentorId: group.mentor?.userId,
     mentorIds: (group.mentors ?? []).map((mentor) => mentor.userId) };
+  const minMembers = useActivationMinimum(group.maxMembers, group.semester?.semesterId);
   const locked = group.status === "closed";
 
   return (
@@ -44,17 +49,15 @@ export default function GroupMembersPanel({ groupId, group }) {
             </>
           )}
           {canChangeStatus && group.status === "recruiting" && (
-            <button type="button" className="btn-outline" disabled={group.currentMembers < 4 || !group.topic || !group.mentor}
+            <button type="button" className="btn-outline" disabled={group.currentMembers < minMembers || !group.topic || !group.mentor}
               onClick={() => intervention.start("activate", context)}>Kích hoạt đặc biệt</button>
           )}
           {canChangeStatus && ["active", "pending_close"].includes(group.status) && (
-            <button type="button" className="btn-outline" disabled={group.currentMembers < 4} onClick={() => intervention.start("close", context)}>Đóng thay mentor</button>
+            <button type="button" className="btn-outline" onClick={() => intervention.start("close", context)}>Đóng thay mentor</button>
           )}
         </div>
-        {canChangeStatus && group.status === "recruiting" && (group.currentMembers < 4 || !group.topic || !group.mentor) &&
-          <p className="text-sm text-ink-soft">Cần ít nhất 4 thành viên, đề tài và mentor để kích hoạt đặc biệt.</p>}
-        {canChangeStatus && ["active", "pending_close"].includes(group.status) && group.currentMembers < 4 &&
-          <p className="text-sm text-ink-soft">Cần ít nhất 4 thành viên để đóng nhóm.</p>}
+        {canChangeStatus && group.status === "recruiting" && (group.currentMembers < minMembers || !group.topic || !group.mentor) &&
+          <p className="text-sm text-ink-soft">Cần ít nhất {minMembers} thành viên, đề tài và mentor để kích hoạt đặc biệt.</p>}
       </div>
       {members.isPending && <p role="status" className="p-4 text-sm text-ink-soft">Đang tải thành viên…</p>}
       {members.error && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{getErrorMessage(members.error, "Không tải được thành viên.")}</p>}
@@ -62,7 +65,8 @@ export default function GroupMembersPanel({ groupId, group }) {
         {members.data?.map((member) => (
           <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
             <span>
-              <span className="font-semibold text-ink">{member.displayName}</span>
+              <button type="button" className="font-semibold text-ink hover:underline"
+                onClick={() => preview.show({ userId: member.userId, name: member.displayName, email: member.email })}>{member.displayName}</button>
               <span className="ml-2 text-ink-soft">{member.email} · {member.role === "leader" ? "Trưởng nhóm" : "Thành viên"}</span>
             </span>
             {canIntervene && !locked && member.role !== "leader" && (
@@ -76,6 +80,7 @@ export default function GroupMembersPanel({ groupId, group }) {
         ))}
       </ul>
       <GroupInterventionModal intervention={intervention} />
+      <ProfilePreviewModal open={Boolean(preview.target)} userId={preview.target?.userId} fallback={preview.target ?? {}} onClose={preview.hide} />
     </section>
   );
 }

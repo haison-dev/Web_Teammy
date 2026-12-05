@@ -3,6 +3,7 @@ import { useManageMajors } from "@/features/catalog/hooks/useManageMajors";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import { AdminPage, DataTable, EmptyBlock, Field, ImportButton, Panel, RowAction, SearchInput, TemplateButton, Toolbar } from "@/shared/components/admin/AdminUi";
 import { FIELD_CLASS } from "@/shared/components/admin/adminStyles";
+import { GUIDES } from "@/shared/constants/guides";
 
 // Quản lý chuyên ngành (admin). Logic: useManageMajors.
 export default function ManageMajorsPage() {
@@ -35,7 +36,7 @@ export default function ManageMajorsPage() {
   ];
 
   return (
-    <AdminPage
+    <AdminPage guide={GUIDES.catalogMajors}
       tone="emerald"
       icon={<GraduationCap size={22} />}
       title="Quản lý chuyên ngành"

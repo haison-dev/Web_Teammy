@@ -70,7 +70,7 @@ export const useMentorInvitations = () => {
   const [selectedInvitation, setSelectedInvitation] = useState(null);
 
   const formatSemesterLabel = (value) => formatSemesterValue(value) || "Đang cập nhật";
-  const getInvitationTopic = (inv) => inv.topicTitle || inv.topic?.title || "Chủ Đề Chưa Xác Định";
+  const getInvitationTopic = (inv) => inv.topicTitle || inv.topic?.title || "Chưa xác định đề tài";
 
   const listKey = invitationKeys.mentor();
   const invitationsQuery = useQuery({
@@ -112,7 +112,7 @@ export const useMentorInvitations = () => {
       return {
         id: invitation.groupId,
         name: invitation.groupName || "Nhóm Chưa Đặt Tên",
-        topic: invitation.topicTitle || "Chủ Đề Chưa Xác Định",
+        topic: invitation.topicTitle || "Chưa xác định đề tài",
         topicDescription: invitation.topicDescription || invitation.topic?.description || "",
         description: invitation.description || "",
         members: invitation.currentMembers || 0,
@@ -125,7 +125,7 @@ export const useMentorInvitations = () => {
     return {
       id: g.id || invitation.groupId,
       name: g.name || g.title || invitation.groupName || "Nhóm Chưa Đặt Tên",
-      topic: g.topic?.title || g.topicName || invitation.topicTitle || "Chủ Đề Chưa Xác Định",
+      topic: g.topic?.title || g.topicName || invitation.topicTitle || "Chưa xác định đề tài",
       topicDescription: g.topic?.description || invitation.topicDescription || "",
       description: g.description || "",
       members: g.currentMembers || g.memberCount || 0,

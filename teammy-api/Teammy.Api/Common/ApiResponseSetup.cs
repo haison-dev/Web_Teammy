@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Api.Common;
 
@@ -12,6 +13,7 @@ public static class ApiResponseSetup
     public static IServiceCollection AddApiResponses(this IServiceCollection services)
     {
         services.AddSingleton<RuntimeApiErrors>();
+        services.AddSingleton<IApiErrorCounter>(provider => provider.GetRequiredService<RuntimeApiErrors>());
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails();
 

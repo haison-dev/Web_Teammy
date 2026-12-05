@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Teammy.Application.Auth.Dtos;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Matching;
 using Teammy.Application.Users.Dtos;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -153,7 +154,8 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
             row.User.AvatarUrl,
             row.User.PortfolioUrl,
             role,
-            staff
+            staff,
+            SkillData.ParseLevels(row.User.SkillLevels)
         );
     }
 

@@ -20,6 +20,7 @@ const toGroupView = (d, groupId) => {
     start: rawStartDate ? rawStartDate.slice(0, 10) : "",
     end: rawEndDate ? rawEndDate.slice(0, 10) : "",
     semester: formatSemester(semesterInfo),
+    semesterId: semesterInfo.semesterId || d.semesterId || "",
     mentor: Array.isArray(d.mentors) && d.mentors.length > 0 ? d.mentors[0] : null,
     mentors: Array.isArray(d.mentors) ? d.mentors : [],
     status: d.status || "",
