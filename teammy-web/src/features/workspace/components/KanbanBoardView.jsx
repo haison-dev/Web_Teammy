@@ -79,7 +79,7 @@ function TaskCard({ task, info, onOpen, overlay = false, locked = false }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <PriorityBadge priority={task.priority} />
-          <AvatarStack people={task.assignees} max={2} size="h-6 w-6" />
+          <AvatarStack people={task.assignees} max={2} size="xs" />
         </div>
       </div>
     </article>
