@@ -1050,6 +1050,122 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("majors", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MeetingBooking", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("end_utc");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("MeetingLink")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("meeting_link");
+
+                    b.Property<string>("MeetingType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("meeting_type");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mentor_id");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("start_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("topic");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("BookingId")
+                        .HasName("meeting_bookings_pkey");
+
+                    b.HasIndex(new[] { "GroupId", "StartUtc" }, "ix_meeting_bookings_group");
+
+                    b.HasIndex(new[] { "MentorId", "StartUtc" }, "ix_meeting_bookings_mentor");
+
+                    b.HasIndex(new[] { "MentorId", "StartUtc" }, "ux_meeting_bookings_active_slot")
+                        .IsUnique()
+                        .HasFilter("[status] IN ('pending','confirmed')");
+
+                    b.ToTable("meeting_bookings", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_bookings_status", "[status] IN ('pending','confirmed','rejected','cancelled')");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_type", "[meeting_type] IN ('in_person','online')");
+                        });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MentorAvailability", b =>
+                {
+                    b.Property<Guid>("AvailabilityId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("availability_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mentor_id");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("start_utc");
+
+                    b.HasKey("AvailabilityId")
+                        .HasName("mentor_availability_pkey");
+
+                    b.HasIndex(new[] { "MentorId", "StartUtc" }, "ux_mentor_availability_start")
+                        .IsUnique();
+
+                    b.ToTable("mentor_availability", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>
                 {
                     b.Property<Guid>("MessageId")
@@ -1342,6 +1458,10 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
                         .HasColumnName("post_type");
+
+                    b.Property<string>("RequiredSkillSpecs")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("required_skill_specs");
 
                     b.Property<string>("RequiredSkills")
                         .HasColumnType("nvarchar(max)")
@@ -1970,6 +2090,10 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("security_stamp")
                         .HasDefaultValueSql("(NEWID())");
+
+                    b.Property<string>("SkillLevels")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("skill_levels");
 
                     b.Property<string>("Skills")
                         .HasColumnType("nvarchar(max)")
@@ -2657,6 +2781,37 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("InviteeUser");
 
                     b.Navigation("Topic");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MeetingBooking", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("meeting_bookings_group_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .IsRequired()
+                        .HasConstraintName("meeting_bookings_mentor_id_fkey");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Mentor");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MentorAvailability", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .IsRequired()
+                        .HasConstraintName("mentor_availability_mentor_id_fkey");
+
+                    b.Navigation("Mentor");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>

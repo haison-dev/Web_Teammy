@@ -16,7 +16,7 @@ public sealed class SubmitGroupFeedbackRequest
     [Required]
     public int? Rating { get; init; }
 
-    [Required]
+    // Vướng mắc có thể để trống khi nhóm không gặp khó khăn.
     public string? Blockers { get; init; }
 
     [Required]

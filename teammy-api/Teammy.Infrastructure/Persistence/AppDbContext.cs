@@ -37,6 +37,8 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<GroupMember> GroupMembers { get; set; }
     public virtual DbSet<GroupMemberRole> GroupMemberRoles { get; set; }
     public virtual DbSet<GroupFeedback> GroupFeedbacks { get; set; }
+    public virtual DbSet<MentorAvailability> MentorAvailabilities { get; set; }
+    public virtual DbSet<MeetingBooking> MeetingBookings { get; set; }
 
     public virtual DbSet<Invitation> Invitations { get; set; }
 
@@ -492,6 +494,50 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.AcknowledgedBy)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("group_feedback_acknowledged_by_fkey");
+        });
+
+        modelBuilder.Entity<MentorAvailability>(entity =>
+        {
+            entity.HasKey(e => e.AvailabilityId).HasName("mentor_availability_pkey");
+
+            entity.ToTable("mentor_availability", "teammy");
+
+            entity.HasIndex(e => new { e.MentorId, e.StartUtc }, "ux_mentor_availability_start").IsUnique();
+
+            entity.Property(e => e.AvailabilityId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Mentor).WithMany()
+                .HasForeignKey(d => d.MentorId)
+                .HasConstraintName("mentor_availability_mentor_id_fkey");
+        });
+
+        modelBuilder.Entity<MeetingBooking>(entity =>
+        {
+            entity.HasKey(e => e.BookingId).HasName("meeting_bookings_pkey");
+
+            entity.ToTable("meeting_bookings", "teammy");
+
+            entity.HasIndex(e => new { e.GroupId, e.StartUtc }, "ix_meeting_bookings_group");
+            entity.HasIndex(e => new { e.MentorId, e.StartUtc }, "ix_meeting_bookings_mentor");
+
+            entity.Property(e => e.BookingId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.Topic).HasMaxLength(200);
+            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("pending");
+            entity.Property(e => e.MeetingType).HasMaxLength(32);
+            entity.Property(e => e.Location).HasMaxLength(200);
+            entity.Property(e => e.MeetingLink).HasMaxLength(500);
+
+            entity.HasOne(d => d.Group).WithMany()
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("meeting_bookings_group_id_fkey");
+
+            entity.HasOne(d => d.Mentor).WithMany()
+                .HasForeignKey(d => d.MentorId)
+                .HasConstraintName("meeting_bookings_mentor_id_fkey");
         });
 
         modelBuilder.Entity<Invitation>(entity =>

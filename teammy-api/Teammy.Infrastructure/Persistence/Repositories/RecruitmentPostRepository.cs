@@ -64,6 +64,14 @@ public sealed class RecruitmentPostRepository(AppDbContext db) : IRecruitmentPos
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task SetRequiredSkillSpecsAsync(Guid postId, string? specsJson, CancellationToken ct)
+    {
+        var post = await db.RecruitmentPosts.FirstOrDefaultAsync(x => x.PostId == postId, ct)
+            ?? throw new NotFoundException("Không tìm thấy bài đăng.");
+        post.RequiredSkillSpecs = specsJson;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task DeletePostAsync(Guid postId, CancellationToken ct)
     {
         var post = await db.RecruitmentPosts.FirstOrDefaultAsync(x => x.PostId == postId, ct)

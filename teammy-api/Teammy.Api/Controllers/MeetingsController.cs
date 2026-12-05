@@ -1,0 +1,68 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Teammy.Api.Common;
+using Teammy.Application.Meetings.Dtos;
+using Teammy.Application.Meetings.Services;
+
+namespace Teammy.Api.Controllers;
+
+[Route("api")]
+public sealed class MeetingsController(IMeetingService service) : BaseApiController
+{
+    /// <summary>Lịch rảnh và lịch hẹn của mentor trong tuần bắt đầu từ weekStart.</summary>
+    [HttpGet("mentors/{mentorId:guid}/schedule")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<MentorWeekDto>>> GetSchedule(Guid mentorId, [FromQuery] DateTime weekStart, CancellationToken ct)
+        => Success(await service.GetMentorWeekAsync(mentorId, CurrentUserId, weekStart, ct));
+
+    /// <summary>Lịch hẹn sắp tới của người dùng, không phụ thuộc tuần đang xem.</summary>
+    [HttpGet("meetings/upcoming")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<IReadOnlyList<MeetingDto>>>> Upcoming(CancellationToken ct)
+        => Success(await service.ListUpcomingAsync(CurrentUserId, ct));
+
+    [HttpPut("mentors/me/availability")]
+    [Authorize(Roles = "mentor")]
+    public async Task<ActionResult<ResponseData<object>>> SaveAvailability([FromBody] SaveAvailabilityRequest req, CancellationToken ct)
+    {
+        await service.SaveAvailabilityAsync(CurrentUserId, req, ct);
+        return Success();
+    }
+
+    [HttpPost("groups/{groupId:guid}/meetings")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<CreatedDto>>> Create(Guid groupId, [FromBody] CreateMeetingRequest req, CancellationToken ct)
+        => Success(new CreatedDto(await service.CreateAsync(groupId, CurrentUserId, req, ct)));
+
+    [HttpPut("meetings/{id:guid}")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> Update(Guid id, [FromBody] UpdateMeetingRequest req, CancellationToken ct)
+    {
+        await service.UpdateAsync(id, CurrentUserId, req, ct);
+        return Success();
+    }
+
+    [HttpPost("meetings/{id:guid}/confirm")]
+    [Authorize(Roles = "mentor")]
+    public async Task<ActionResult<ResponseData<object>>> Confirm(Guid id, CancellationToken ct)
+    {
+        await service.ConfirmAsync(id, CurrentUserId, ct);
+        return Success();
+    }
+
+    [HttpPost("meetings/{id:guid}/reject")]
+    [Authorize(Roles = "mentor")]
+    public async Task<ActionResult<ResponseData<object>>> Reject(Guid id, CancellationToken ct)
+    {
+        await service.RejectAsync(id, CurrentUserId, ct);
+        return Success();
+    }
+
+    [HttpPost("meetings/{id:guid}/cancel")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> Cancel(Guid id, CancellationToken ct)
+    {
+        await service.CancelAsync(id, CurrentUserId, ct);
+        return Success();
+    }
+}

@@ -34,6 +34,9 @@ public partial class User
 
     public string? Skills { get; set; }
 
+    /// <summary>JSON dạng {"react":3}: cấp độ 1–4 của từng kỹ năng trong <see cref="Skills"/>; thiếu khóa nghĩa là chưa tự đánh giá.</summary>
+    public string? SkillLevels { get; set; }
+
     public bool SkillsCompleted { get; set; }
 
     public bool IsActive { get; set; }

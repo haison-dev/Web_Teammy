@@ -29,8 +29,6 @@ public sealed class MentorFeedbackService(
             throw new BadRequestException("Vui lòng nhập Summary.");
         if (string.IsNullOrWhiteSpace(req.Details))
             throw new BadRequestException("Vui lòng nhập Details.");
-        if (string.IsNullOrWhiteSpace(req.Blockers))
-            throw new BadRequestException("Vui lòng nhập Blockers.");
         if (string.IsNullOrWhiteSpace(req.NextSteps))
             throw new BadRequestException("Vui lòng nhập NextSteps.");
         if (!req.Rating.HasValue || req.Rating < 1 || req.Rating > 5)
@@ -39,6 +37,8 @@ public sealed class MentorFeedbackService(
         var group = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         if (!await groupAccess.IsMentorAsync(groupId, mentorUserId, ct))
             throw new ForbiddenException("Chỉ mentor được phân công mới được gửi phản hồi.");
+        if (group.Status == "closed")
+            throw new ConflictException("Nhóm đã đóng, không thể gửi phản hồi.");
 
         var createModel = new GroupFeedbackCreateModel(
             groupId,
@@ -57,7 +57,8 @@ public sealed class MentorFeedbackService(
             GroupId = groupId,
             EntityId = feedbackId,
             Message = $"Mentor gửi phản hồi ({req.Category?.Trim()}).",
-            Metadata = new { groupId, feedbackId }
+            Metadata = new { groupId, feedbackId },
+            NotifyGroup = true
         }, ct);
 
         return feedbackId;
@@ -98,14 +99,22 @@ public sealed class MentorFeedbackService(
         if (feedback.GroupId != groupId)
             throw new ConflictException("Phản hồi không thuộc nhóm này.");
 
-        await feedbackRepository.UpdateStatusAsync(feedbackId, req.Status.ToLowerInvariant(), leaderUserId, req.Note?.Trim(), ct);
+        var newStatus = req.Status.ToLowerInvariant();
+        if (feedback.Status == "resolved")
+            throw new ConflictException("Phản hồi đã được giải quyết, không thể đổi trạng thái.");
+        if (feedback.Status == newStatus)
+            throw new ConflictException("Phản hồi đang ở trạng thái này rồi.");
 
-        await activityLog.LogAsync(new ActivityLogCreateRequest(leaderUserId, "group", "MENTOR_FEEDBACK_UPDATED")
+        await feedbackRepository.UpdateStatusAsync(feedbackId, newStatus, leaderUserId, req.Note?.Trim(), ct);
+
+        // Báo cho mentor đã gửi phản hồi biết nhóm vừa xử lý.
+        await activityLog.LogAsync(new ActivityLogCreateRequest(leaderUserId, "group", "MENTOR_FEEDBACK_STATUS_CHANGED")
         {
             GroupId = groupId,
             EntityId = feedbackId,
-            Message = $"Trưởng nhóm cập nhật trạng thái phản hồi của mentor thành {req.Status.ToLowerInvariant()}.",
-            Metadata = new { groupId, feedbackId, req.Note }
+            Message = $"Trưởng nhóm cập nhật trạng thái phản hồi của mentor thành {newStatus}.",
+            Metadata = new { groupId, feedbackId, req.Note },
+            NotifyUserIds = [feedback.MentorId]
         }, ct);
     }
 
@@ -122,8 +131,9 @@ public sealed class MentorFeedbackService(
             throw new ConflictException("Phản hồi không thuộc nhóm này.");
         if (feedback.MentorId != mentorUserId)
             throw new ForbiddenException("Không thể sửa phản hồi của mentor khác.");
-        if (string.Equals(feedback.Status, "resolved", StringComparison.OrdinalIgnoreCase))
-            throw new ConflictException("Phản hồi đã được giải quyết.");
+        // Nhóm đã xử lý thì nội dung không được đổi âm thầm; mentor gửi phản hồi mới.
+        if (!string.Equals(feedback.Status, "submitted", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Nhóm đã xử lý phản hồi này, hãy gửi phản hồi mới thay vì sửa.");
 
         var summary = req.Summary is null ? null : req.Summary.Trim();
         if (summary is not null && string.IsNullOrWhiteSpace(summary))

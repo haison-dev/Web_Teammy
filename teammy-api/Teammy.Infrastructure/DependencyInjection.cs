@@ -41,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<IGroupReadOnlyQueries, GroupReadOnlyQueries>();
         services.AddScoped<IGroupFeedbackRepository, GroupFeedbackRepository>();
         services.AddScoped<IGroupFeedbackReadOnlyQueries, GroupFeedbackReadOnlyQueries>();
+        services.AddScoped<IMeetingQueries, MeetingQueries>();
+        services.AddScoped<IMeetingRepository, MeetingRepository>();
 
         // Bài tuyển thành viên và bài hồ sơ
         services.AddScoped<IRecruitmentPostRepository, RecruitmentPostRepository>();
@@ -106,6 +108,7 @@ public static class DependencyInjection
         services.AddScoped<IAnnouncementRecipientQueries, AnnouncementRecipientQueries>();
 
         services.AddScoped<IPlanningOverviewQueries, PlanningOverviewQueries>();
+        services.AddScoped<IMatchingQueries, MatchingQueries>();
 
         // Báo cáo
         services.AddScoped<IReportExportService, ExcelReportExportService>();

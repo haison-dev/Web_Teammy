@@ -46,6 +46,12 @@ public partial class AppDbContext
             .IsUnique()
             .HasFilter("[status] = 'pending'");
 
+        // Mỗi mentor chỉ có một lịch hẹn còn hiệu lực ở một giờ bắt đầu, chặn hai nhóm đặt cùng lúc.
+        modelBuilder.Entity<MeetingBooking>()
+            .HasIndex(e => new { e.MentorId, e.StartUtc }, "ux_meeting_bookings_active_slot")
+            .IsUnique()
+            .HasFilter("[status] IN ('pending','confirmed')");
+
         // Bảng có trigger: EF Core không được dùng mệnh đề OUTPUT khi lưu.
         modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));
         modelBuilder.Entity<GroupMember>().ToTable(t => t.HasTrigger("trg_group_members_rules"));
@@ -118,6 +124,8 @@ public partial class AppDbContext
         Check<Group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
         Check<GroupMember>(modelBuilder, "ck_group_members_status", "[status] IN ('pending','member','leader','left','removed','failed','completed')");
         Check<GroupFeedback>(modelBuilder, "ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
+        Check<MeetingBooking>(modelBuilder, "ck_meeting_bookings_status", "[status] IN ('pending','confirmed','rejected','cancelled')");
+        Check<MeetingBooking>(modelBuilder, "ck_meeting_bookings_type", "[meeting_type] IN ('in_person','online')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
             "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");

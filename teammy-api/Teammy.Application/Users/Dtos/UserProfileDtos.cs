@@ -21,7 +21,9 @@ public sealed record UserProfileDto(
     /// <summary>Vai trò chính: student | mentor | moderator | admin.</summary>
     string Role = "student",
     /// <summary>Hồ sơ giảng viên / cán bộ; null với sinh viên.</summary>
-    StaffProfileDto? Staff = null
+    StaffProfileDto? Staff = null,
+    /// <summary>Cấp độ 1–4 của từng kỹ năng đã chọn; thiếu khóa nghĩa là chưa tự đánh giá.</summary>
+    IReadOnlyDictionary<string, int>? SkillLevels = null
 );
 
 public sealed record StaffProfileDto(
@@ -62,5 +64,7 @@ public sealed record UpdateUserProfileRequest(
     JsonElement? Skills,
     bool SkillsCompleted,
     string? PortfolioUrl,
-    Guid? DesiredPositionId
+    Guid? DesiredPositionId,
+    /// <summary>Cấp độ 1–4 theo mã kỹ năng. Bỏ trống thì giữ nguyên cấp độ đang lưu của các kỹ năng còn chọn.</summary>
+    IReadOnlyDictionary<string, int>? SkillLevels = null
 );
