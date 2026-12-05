@@ -28,5 +28,4 @@ public partial class Semester
 
     public virtual ICollection<UserReport> UserReports { get; set; } = new List<UserReport>();
 
-    public virtual ICollection<GroupFeedback> GroupFeedbacks { get; set; } = new List<GroupFeedback>();
 }

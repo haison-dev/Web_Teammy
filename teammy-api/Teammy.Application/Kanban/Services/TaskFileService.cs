@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Teammy.Application.Common.Exceptions;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Common.Utils;
 using Teammy.Application.Groups.Services;
 using Teammy.Application.Kanban.Dtos;
 
@@ -15,14 +16,7 @@ public sealed class TaskFileService(
     IWorkspaceNotifier workspace,
     ILogger<TaskFileService> logger) : ITaskFileService
 {
-    public const long MaxFileSize = 10 * 1024 * 1024;
-
-    // Chỉ nhận tài liệu, ảnh và tệp nén thường dùng trong đồ án; không nhận tệp chạy được.
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".md", ".csv",
-        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".zip", ".rar", ".7z", ".json", ".sql"
-    };
+    public const long MaxFileSize = UploadRules.MaxFileSize;
 
     public async Task<IReadOnlyList<TaskFileVm>> ListGroupFilesAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
@@ -43,16 +37,7 @@ public sealed class TaskFileService(
             throw new ForbiddenException("Chỉ thành viên nhóm được tải tệp lên.");
         await EnsureTaskInGroupAsync(groupId, upload.TaskId, ct);
 
-        var fileName = Path.GetFileName(upload.FileName ?? "").Trim();
-        if (fileName.Length == 0 || fileName.Length > 255)
-            throw new BadRequestException("Tên tệp không hợp lệ.");
-        if (upload.Length <= 0)
-            throw new BadRequestException("Tệp rỗng.");
-        if (upload.Length > MaxFileSize)
-            throw new BadRequestException("Tệp vượt quá 10 MB.");
-        var extension = Path.GetExtension(fileName);
-        if (!AllowedExtensions.Contains(extension))
-            throw new BadRequestException("Không hỗ trợ loại tệp này.");
+        var (fileName, extension) = UploadRules.Validate(upload.FileName, upload.Length);
 
         // Lưu nội dung trước; ghi DB lỗi (vd. nhóm vừa bị khóa ghi) thì xóa lại tệp vừa lưu.
         var key = await storage.SaveAsync(upload.Content, extension, ct);

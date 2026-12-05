@@ -737,101 +737,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupFeedback", b =>
-                {
-                    b.Property<Guid>("FeedbackId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("feedback_id")
-                        .HasDefaultValueSql("NEWID()");
-
-                    b.Property<DateTime?>("AcknowledgedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("acknowledged_at");
-
-                    b.Property<Guid?>("AcknowledgedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("acknowledged_by");
-
-                    b.Property<string>("AcknowledgedNote")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("acknowledged_note");
-
-                    b.Property<string>("Blockers")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("blockers");
-
-                    b.Property<string>("Category")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("category");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("SYSUTCDATETIME()");
-
-                    b.Property<string>("Details")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("details");
-
-                    b.Property<Guid>("GroupId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("group_id");
-
-                    b.Property<Guid>("MentorId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("mentor_id");
-
-                    b.Property<string>("NextSteps")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("next_steps");
-
-                    b.Property<int?>("Rating")
-                        .HasColumnType("int")
-                        .HasColumnName("rating");
-
-                    b.Property<Guid>("SemesterId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("semester_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("submitted")
-                        .HasColumnName("status");
-
-                    b.Property<string>("Summary")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("summary");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("SYSUTCDATETIME()");
-
-                    b.HasKey("FeedbackId")
-                        .HasName("group_feedback_pkey");
-
-                    b.HasIndex("AcknowledgedBy");
-
-                    b.HasIndex("SemesterId");
-
-                    b.HasIndex(new[] { "GroupId", "CreatedAt" }, "ix_group_feedback_group")
-                        .IsDescending(false, true);
-
-                    b.HasIndex(new[] { "MentorId", "CreatedAt" }, "ix_group_feedback_mentor")
-                        .IsDescending(false, true);
-
-                    b.ToTable("group_feedback", "teammy", t =>
-                        {
-                            t.HasCheckConstraint("ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
-                        });
-                });
-
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMember", b =>
                 {
                     b.Property<Guid>("GroupMemberId")
@@ -1164,6 +1069,71 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("mentor_availability", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MentorRequest", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("request_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("due_at");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mentor_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("RequestId")
+                        .HasName("mentor_requests_pkey");
+
+                    b.HasIndex(new[] { "GroupId", "CreatedAt" }, "ix_mentor_requests_group")
+                        .IsDescending(false, true);
+
+                    b.HasIndex(new[] { "MentorId", "Status" }, "ix_mentor_requests_mentor");
+
+                    b.ToTable("mentor_requests", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_mentor_requests_status", "[status] IN ('open','submitted','changes_requested','approved','cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>
@@ -1511,6 +1481,128 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
                         });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RequestSubmission", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submission_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("link_url");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("int")
+                        .HasColumnName("rating");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("review_comment");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("submitted_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int")
+                        .HasColumnName("version");
+
+                    b.HasKey("SubmissionId")
+                        .HasName("request_submissions_pkey");
+
+                    b.HasIndex("ReviewedBy");
+
+                    b.HasIndex("SubmittedBy");
+
+                    b.HasIndex(new[] { "RequestId", "Version" }, "ux_request_submissions_version")
+                        .IsUnique();
+
+                    b.ToTable("request_submissions", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_request_submissions_decision", "[decision] IS NULL OR [decision] IN ('approved','changes_requested')");
+                        });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RequestSubmissionFile", b =>
+                {
+                    b.Property<Guid>("FileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("FileId")
+                        .HasName("request_submission_files_pkey");
+
+                    b.HasIndex(new[] { "SubmissionId" }, "ix_request_submission_files_submission");
+
+                    b.ToTable("request_submission_files", "teammy");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Role", b =>
@@ -2652,41 +2744,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Topic");
                 });
 
-            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupFeedback", b =>
-                {
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "AcknowledgedByNavigation")
-                        .WithMany("GroupFeedbackacknowledgedBies")
-                        .HasForeignKey("AcknowledgedBy")
-                        .HasConstraintName("group_feedback_acknowledged_by_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
-                        .WithMany("GroupFeedbacks")
-                        .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("group_feedback_group_id_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
-                        .WithMany("GroupFeedbackmentorUsers")
-                        .HasForeignKey("MentorId")
-                        .IsRequired()
-                        .HasConstraintName("group_feedback_mentor_id_fkey");
-
-                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
-                        .WithMany("GroupFeedbacks")
-                        .HasForeignKey("SemesterId")
-                        .IsRequired()
-                        .HasConstraintName("group_feedback_semester_id_fkey");
-
-                    b.Navigation("AcknowledgedByNavigation");
-
-                    b.Navigation("Group");
-
-                    b.Navigation("Mentor");
-
-                    b.Navigation("Semester");
-                });
-
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.GroupMember", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
@@ -2814,6 +2871,26 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Mentor");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MentorRequest", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany("MentorRequests")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("mentor_requests_group_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Mentor")
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .IsRequired()
+                        .HasConstraintName("mentor_requests_mentor_id_fkey");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Mentor");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Message", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.ChatSession", "ChatSession")
@@ -2927,6 +3004,45 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Semester");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RequestSubmission", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.MentorRequest", "Request")
+                        .WithMany("Submissions")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("request_submissions_request_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .HasConstraintName("request_submissions_reviewed_by_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Submitter")
+                        .WithMany()
+                        .HasForeignKey("SubmittedBy")
+                        .IsRequired()
+                        .HasConstraintName("request_submissions_submitted_by_fkey");
+
+                    b.Navigation("Request");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("Submitter");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RequestSubmissionFile", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.RequestSubmission", "Submission")
+                        .WithMany("Files")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("request_submission_files_submission_id_fkey");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RolePermission", b =>
@@ -3225,11 +3341,11 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                     b.Navigation("ChatSession");
 
-                    b.Navigation("GroupFeedbacks");
-
                     b.Navigation("GroupMembers");
 
                     b.Navigation("Invitations");
+
+                    b.Navigation("MentorRequests");
 
                     b.Navigation("Mentors");
 
@@ -3249,6 +3365,11 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Topics");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.MentorRequest", b =>
+                {
+                    b.Navigation("Submissions");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Milestone", b =>
@@ -3271,6 +3392,11 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Candidates");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.RequestSubmission", b =>
+                {
+                    b.Navigation("Files");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Role", b =>
                 {
                     b.Navigation("RolePermissions");
@@ -3281,8 +3407,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>
                 {
                     b.Navigation("Announcements");
-
-                    b.Navigation("GroupFeedbacks");
 
                     b.Navigation("GroupMembers");
 
@@ -3331,10 +3455,6 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("ChatSessionParticipants");
 
                     b.Navigation("Comments");
-
-                    b.Navigation("GroupFeedbackacknowledgedBies");
-
-                    b.Navigation("GroupFeedbackmentorUsers");
 
                     b.Navigation("GroupMembers");
 

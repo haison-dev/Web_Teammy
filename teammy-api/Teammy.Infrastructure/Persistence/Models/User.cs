@@ -89,8 +89,4 @@ public partial class User
     public virtual ICollection<Topic> TopicsNavigation { get; set; } = new List<Topic>();
 
     public virtual ICollection<ChatSessionParticipant> ChatSessionParticipants { get; set; } = new List<ChatSessionParticipant>();
-
-    public virtual ICollection<GroupFeedback> GroupFeedbackmentorUsers { get; set; } = new List<GroupFeedback>();
-
-    public virtual ICollection<GroupFeedback> GroupFeedbackacknowledgedBies { get; set; } = new List<GroupFeedback>();
 }

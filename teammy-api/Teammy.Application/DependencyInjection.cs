@@ -5,7 +5,7 @@ using Teammy.Application.Auth.Services;
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
 using Teammy.Application.Dashboard.Services;
-using Teammy.Application.Feedback.Services;
+using Teammy.Application.MentorRequests.Services;
 using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Services;
 using Teammy.Application.Kanban.Services;
@@ -56,7 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IKanbanService, KanbanService>();
         services.AddScoped<ITaskFileService, TaskFileService>();
         services.AddScoped<IMajorService, MajorService>();
-        services.AddScoped<IMentorFeedbackService, MentorFeedbackService>();
+        services.AddScoped<IMentorRequestService, MentorRequestService>();
         services.AddScoped<IPositionService, PositionService>();
         services.AddScoped<IProfilePostService, ProfilePostService>();
         services.AddScoped<IProjectTrackingService, ProjectTrackingService>();

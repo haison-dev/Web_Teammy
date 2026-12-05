@@ -123,8 +123,9 @@ public partial class AppDbContext
         Check<Group>(modelBuilder, "ck_groups_status", "[status] IN ('recruiting','active','pending_close','closed')");
         Check<Group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
         Check<GroupMember>(modelBuilder, "ck_group_members_status", "[status] IN ('pending','member','leader','left','removed','failed','completed')");
-        Check<GroupFeedback>(modelBuilder, "ck_group_feedback_status", "[status] IN ('submitted','acknowledged','follow_up_requested','resolved')");
         Check<MeetingBooking>(modelBuilder, "ck_meeting_bookings_status", "[status] IN ('pending','confirmed','rejected','cancelled')");
+        Check<MentorRequest>(modelBuilder, "ck_mentor_requests_status", "[status] IN ('open','submitted','changes_requested','approved','cancelled')");
+        Check<RequestSubmission>(modelBuilder, "ck_request_submissions_decision", "[decision] IS NULL OR [decision] IN ('approved','changes_requested')");
         Check<MeetingBooking>(modelBuilder, "ck_meeting_bookings_type", "[meeting_type] IN ('in_person','online')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
