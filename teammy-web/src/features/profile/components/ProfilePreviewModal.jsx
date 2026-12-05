@@ -4,6 +4,7 @@ import Modal from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
 import { useProfilePreview } from "@/features/profile/hooks/useProfilePreview";
 import { ROLE_LABELS, formatStaffName } from "@/features/profile/utils/staffProfile";
+import { skillLevelLabel } from "@/features/matching/utils/skillLevels";
 
 function InfoTile({ icon, label, children }) {
   return (
@@ -123,8 +124,8 @@ export default function ProfilePreviewModal({ userId, open, onClose, fallback = 
           {p.skills?.length ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {p.skills.map((s) => (
-                <span key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">
-                  {s}
+                <span key={s} title={skillLevelLabel(p.skillLevels?.[s])} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">
+                  {s}{p.skillLevels?.[s] ? ` · ${p.skillLevels[s]}/4` : ""}
                 </span>
               ))}
             </div>

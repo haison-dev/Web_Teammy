@@ -6,6 +6,7 @@ import { catalogQueries } from "@/features/catalog/api/catalogQueries";
 import { userQueries } from "@/features/users/api/userQueries";
 import { recruitmentPostApi } from "@/features/posts/api/recruitmentPostApi";
 import { postKeys } from "@/features/posts/api/postQueries";
+import { matchingKeys, matchingQueries } from "@/features/matching/api/matchingQueries";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 import { useFormState } from "@/shared/hooks/useFormState";
@@ -18,6 +19,9 @@ const splitList = (value) =>
     : typeof value === "string"
       ? value.split(",").map((s) => s.trim()).filter(Boolean)
       : [];
+
+// Mức mặc định khi thêm một kỹ năng vào yêu cầu: làm được khi có hướng dẫn, trọng số vừa, không bắt buộc.
+const DEFAULT_SPEC = { minLevel: 2, weight: 2, required: false };
 
 const EMPTY = { groupId: "", title: "", description: "", position_needed: [], expiresAt: "", required_skills: [] };
 
@@ -34,6 +38,8 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
   const queryClient = useQueryClient();
   const [skillFilter, setSkillFilter] = useState("all");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Cấp tối thiểu, trọng số và mức bắt buộc theo mã kỹ năng.
+  const [skillSpecs, setSkillSpecs] = useState({});
 
   const form = useFormState({
     initialValues: { ...EMPTY, groupId: defaultGroupId || "" },
@@ -88,6 +94,18 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, post]);
 
+  // Sửa bài: điền cấu hình yêu cầu đã lưu của bài.
+  const requirements = useQuery({ ...matchingQueries.postRequirements(post?.id), enabled: open && isEdit });
+  useEffect(() => {
+    if (!open) return;
+    if (!isEdit) {
+      setSkillSpecs({});
+      return;
+    }
+    if (!requirements.data) return;
+    setSkillSpecs(Object.fromEntries(requirements.data.map((r) => [r.token, { minLevel: r.minLevel, weight: r.weight, required: r.required }])));
+  }, [open, isEdit, requirements.data]);
+
   // Kỹ năng và vị trí theo chuyên ngành của nhóm (lưu đệm danh mục).
   const skillsQuery = useQuery({ ...catalogQueries.skills({ major: majorName }), enabled: open && Boolean(majorName) });
   const availableSkills = useMemo(() => (open && majorName ? (skillsQuery.data ?? []) : []), [open, majorName, skillsQuery.data]);
@@ -98,7 +116,16 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
   const addSkill = (token) => {
     if (!selectedSkills.includes(token)) form.setFieldValue("required_skills", [...selectedSkills, token]);
   };
-  const removeSkill = (token) => form.setFieldValue("required_skills", selectedSkills.filter((s) => s !== token));
+  const removeSkill = (token) => {
+    form.setFieldValue("required_skills", selectedSkills.filter((s) => s !== token));
+    setSkillSpecs((prev) => {
+      const next = { ...prev };
+      delete next[token];
+      return next;
+    });
+  };
+  const specOf = (token) => skillSpecs[token] ?? DEFAULT_SPEC;
+  const setSkillSpec = (token, patch) => setSkillSpecs((prev) => ({ ...prev, [token]: { ...(prev[token] ?? DEFAULT_SPEC), ...patch } }));
 
   // Khi tạo mới, kỹ năng đã chọn không hiện lại trong danh sách gợi ý.
   const suggestedSkills = availableSkills.filter((skill) => {
@@ -115,6 +142,8 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
         description: values.description,
         position_needed: Array.isArray(values.position_needed) ? values.position_needed.join(", ") : values.position_needed,
         required_skills: values.required_skills,
+        // Gửi cả khi để mặc định để backend lưu đúng mức người đăng đã thấy trên form.
+        required_skill_specs: Object.fromEntries(values.required_skills.map((token) => [token, specOf(token)])),
       };
       const expires = dayjs(values.expiresAt).toISOString();
       if (isEdit) {
@@ -127,6 +156,8 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
       form.resetFields({ ...EMPTY, groupId: defaultGroupId || "" });
       // Diễn đàn và trạng thái tuyển của nhóm đổi.
       queryClient.invalidateQueries({ queryKey: postKeys.all() });
+      queryClient.invalidateQueries({ queryKey: matchingKeys.posts() });
+      if (post?.id) queryClient.invalidateQueries({ queryKey: matchingKeys.postRequirements(post.id) });
       if (values.groupId || post?.groupId) queryClient.invalidateQueries({ queryKey: groupKeys.detail(values.groupId || post.groupId) });
       onClose?.();
       onSaved?.();
@@ -147,6 +178,8 @@ export const useRecruitmentPostForm = ({ open, post, defaultGroupId, majorName: 
     selectedSkills,
     addSkill,
     removeSkill,
+    specOf,
+    setSkillSpec,
     skillFilter,
     setSkillFilter,
     isSubmitting,

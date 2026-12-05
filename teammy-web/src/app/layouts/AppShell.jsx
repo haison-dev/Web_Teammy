@@ -8,10 +8,13 @@ import { useThemeStore } from "@/shared/stores/themeStore";
 import NavMenu, { NavItem } from "./NavMenu";
 
 // Khung chung sau khi đăng nhập cho mọi vai trò: thanh trên mỏng (logo, menu dạng viên thuốc, chuông, tài khoản).
-// Màn hình hẹp: menu xuống dòng thứ hai và cuộn ngang. Nội dung trang căn giữa, rộng tối đa 7xl.
+// Màn hình hẹp: menu xuống dòng thứ hai và cuộn ngang. Mọi trang dùng chung một bề rộng (CONTAINER)
+// để thanh trên và nội dung không dịch chuyển khi đổi trang; các trang không tự giới hạn chiều rộng lại.
 //
 // menus: getRoleMenus(role). bell: { count, onOpen?, content } (content là danh sách thông báo).
 // homePath: nơi logo dẫn tới. profilePath: trang hồ sơ của vai trò.
+
+const CONTAINER = "mx-auto max-w-[110rem] px-4 sm:px-6 lg:px-10";
 
 const ROLE_LABELS = { student: "Sinh viên", mentor: "Mentor", moderator: "Điều phối viên", admin: "Quản trị viên" };
 
@@ -118,9 +121,9 @@ export default function AppShell({ menus, homePath, profilePath, userInfo, role,
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
+        <div className={`${CONTAINER} flex h-16 items-center gap-6`}>
           <Link to={homePath} aria-label="Về trang chính" className="shrink-0">
-            <Logo className="h-6 w-24" />
+            <Logo className="h-9" />
           </Link>
           <nav aria-label="Điều hướng chính" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex">
             {nav}
@@ -134,7 +137,7 @@ export default function AppShell({ menus, homePath, profilePath, userInfo, role,
           {nav}
         </nav>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className={`${CONTAINER} py-8 sm:py-10`}>{children}</main>
     </div>
   );
 }

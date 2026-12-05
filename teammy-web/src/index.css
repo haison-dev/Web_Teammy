@@ -56,6 +56,11 @@
 }
 
 @layer base {
+  /* Chừa sẵn chỗ thanh cuộn dọc: trang ngắn và trang dài có cùng bề rộng nên thanh trên không bị lệch. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html.dark {
     color-scheme: dark;
     --color-canvas: #16130f;

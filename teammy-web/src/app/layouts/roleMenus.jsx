@@ -36,6 +36,7 @@ const MENUS = {
     { key: "dashboard", label: "Tổng quan", path: "/mentor/dashboard", Icon: Home },
     { key: "invitations", label: "Lời mời", path: "/mentor/invitations", Icon: MailOpen },
     { key: "groups", label: "Nhóm hướng dẫn", path: "/mentor/my-groups", Icon: Users },
+    { key: "schedule", label: "Lịch hẹn", path: "/mentor/schedule", Icon: CalendarDays },
     { key: "topics", label: "Đề tài", path: "/mentor/my-topics", Icon: BookOpen },
     { key: "discover", label: "Tìm nhóm", path: "/mentor/discover", Icon: Compass },
     { key: "announcements", label: "Thông báo", path: "/mentor/announcements", Icon: BellRing },

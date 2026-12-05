@@ -53,7 +53,7 @@ export default function GroupDetailPage() {
   const activeTab = tabs.includes(page.activeTab) ? page.activeTab : "overview";
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="mx-auto space-y-8">
       <GroupHeader page={page} memberCount={memberCount} canInvite={canInvite} onInvite={() => setInviteOpen(true)} />
 
       {showChecklist && <GroupChecklist page={page} memberCount={memberCount} onInvite={() => setInviteOpen(true)} />}

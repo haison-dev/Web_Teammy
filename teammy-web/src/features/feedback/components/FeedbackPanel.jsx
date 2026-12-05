@@ -2,7 +2,7 @@
 import { MessageSquareText, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useFeedbackTab } from "@/features/feedback/hooks/useFeedbackTab";
 import { useFeedbackForm, useFeedbackStatusForm } from "@/features/feedback/hooks/useFeedbackForms";
-import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES, FEEDBACK_UPDATE_STATUSES, getFeedbackCategoryKey, getFeedbackId, getFeedbackStatus } from "@/features/feedback/utils/feedbackUtils";
+import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES, NEXT_FEEDBACK_STATUSES, getFeedbackCategoryKey, getFeedbackId, getFeedbackStatus } from "@/features/feedback/utils/feedbackUtils";
 import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/shared/components/Modal";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, EmptyBlock, Field, SearchInput, SelectFilter, Toolbar } from "@/shared/components/admin/AdminUi";
@@ -15,7 +15,7 @@ import { timeAgoFrom } from "@/shared/utils/formatUtils";
 const STATUS = {
   submitted: { label: "Đã gửi", tone: "blue" },
   acknowledged: { label: "Đã xác nhận", tone: "emerald" },
-  follow_up_requested: { label: "Cần theo dõi", tone: "amber" },
+  follow_up_requested: { label: "Cần hỗ trợ thêm", tone: "amber" },
   resolved: { label: "Đã giải quyết", tone: "slate" },
 };
 const CATEGORY = {
@@ -37,7 +37,7 @@ function Stars({ value }) {
   );
 }
 
-function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title }) {
+function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title, submitLabel }) {
   const f = useFeedbackForm({ open, initialValues: initial, onSubmit, onClose });
   const { form } = f;
   return (
@@ -52,7 +52,7 @@ function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title
             Hủy
           </button>
           <button type="button" onClick={f.submit} disabled={submitting} className={BUTTON_PRIMARY}>
-            {submitting ? "Đang gửi..." : "Gửi phản hồi"}
+            {submitting ? "Đang lưu..." : submitLabel}
           </button>
         </>
       }
@@ -86,7 +86,7 @@ function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title
           <textarea rows={3} className={FIELD_CLASS} {...form.bind("details")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Vướng mắc" error={form.errors.blockers}>
+          <Field label="Vướng mắc (nếu có)" error={form.errors.blockers}>
             <textarea rows={3} className={FIELD_CLASS} {...form.bind("blockers")} />
           </Field>
           <Field label="Bước tiếp theo" error={form.errors.nextSteps}>
@@ -99,6 +99,7 @@ function FeedbackFormModal({ open, initial, onSubmit, onClose, submitting, title
 }
 
 function FeedbackStatusModal({ feedback, onUpdateStatus, onClose }) {
+  const options = NEXT_FEEDBACK_STATUSES[getFeedbackStatus(feedback.status)] || [];
   const { form, submitting, submit } = useFeedbackStatusForm({
     feedback,
     onUpdateStatus: async (id, values) => {
@@ -118,10 +119,10 @@ function FeedbackStatusModal({ feedback, onUpdateStatus, onClose }) {
         <FormField label="Trạng thái" error={form.errors.status}>
           <select className={FIELD_CLASS} {...form.bind("status")}>
             <option value="">Chọn trạng thái</option>
-            {FEEDBACK_UPDATE_STATUSES.map((status) => <option key={status} value={status}>{STATUS[status].label}</option>)}
+            {options.map((status) => <option key={status} value={status}>{STATUS[status].label}</option>)}
           </select>
         </FormField>
-        <FormField label="Ghi chú của nhóm">
+        <FormField label="Ghi chú của nhóm (không bắt buộc)">
           <textarea rows={3} className={FIELD_CLASS} {...form.bind("note")} />
         </FormField>
       </div>
@@ -176,6 +177,10 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail, canUpdat
             const st = STATUS[getFeedbackStatus(item.status)];
             const cat = getFeedbackCategoryKey(item.category);
             const open = expanded === id;
+            const statusKey = getFeedbackStatus(item.status);
+            const canHandle = canUpdateStatus && NEXT_FEEDBACK_STATUSES[statusKey].length > 0;
+            // Mentor chỉ sửa, xóa được khi nhóm chưa xử lý (backend cũng chặn).
+            const canEdit = f.canSendFeedback && statusKey === "submitted";
             return (
               <li key={id} className="px-5 py-4">
                 <div className="flex items-start gap-3">
@@ -184,12 +189,14 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail, canUpdat
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-ink">{item.summary}</p>
                       <Badge tone={st.tone}>{st.label}</Badge>
+                      {canUpdateStatus && statusKey === "submitted" && <Badge tone="rose">Cần bạn xử lý</Badge>}
                       {cat && <Badge tone="violet">{CATEGORY[cat]}</Badge>}
                     </div>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-faint dark:text-ink-faint">
                       <span>{item.mentorName}</span>
                       <span>{timeAgoFrom(item.createdAt)}</span>
                       <Stars value={item.rating} />
+                      {item.acknowledgedAt && <span>Nhóm xử lý {timeAgoFrom(item.acknowledgedAt)}</span>}
                     </p>
                     {open && (
                       <dl className="mt-3 space-y-2 text-sm">
@@ -212,12 +219,14 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail, canUpdat
                       <button type="button" onClick={() => setExpanded(open ? null : id)} className="hover:underline">
                         {open ? "Thu gọn" : "Xem chi tiết"}
                       </button>
-                      {canUpdateStatus && (
-                        <button type="button" onClick={() => setStatusTarget(item)} className="hover:underline">Cập nhật trạng thái</button>
+                      {canHandle && (
+                        <button type="button" onClick={() => setStatusTarget(item)} className="hover:underline">
+                          {statusKey === "submitted" ? "Xử lý phản hồi" : "Cập nhật trạng thái"}
+                        </button>
                       )}
                     </div>
                   </div>
-                  {f.canSendFeedback && (
+                  {canEdit && (
                     <span className="flex gap-1">
                       <button type="button" aria-label="Sửa" onClick={() => f.openEdit(item)} className="rounded-lg p-1.5 text-ink-faint hover:bg-sunken">
                         <Pencil size={15} />
@@ -248,8 +257,8 @@ export default function FeedbackPanel({ groupId, isMentor, groupDetail, canUpdat
         </div>
       )}
 
-      <FeedbackFormModal open={f.sendOpen} title="Gửi phản hồi cho nhóm" onSubmit={f.sendFeedback} onClose={f.closeSend} submitting={f.submitting} />
-      <FeedbackFormModal open={Boolean(f.editingFeedback)} initial={f.editingFeedback} title="Sửa phản hồi" onSubmit={f.updateFeedback} onClose={f.closeEdit} submitting={f.submitting} />
+      <FeedbackFormModal open={f.sendOpen} title="Gửi phản hồi cho nhóm" submitLabel="Gửi phản hồi" onSubmit={f.sendFeedback} onClose={f.closeSend} submitting={f.submitting} />
+      <FeedbackFormModal open={Boolean(f.editingFeedback)} initial={f.editingFeedback} title="Sửa phản hồi" submitLabel="Lưu thay đổi" onSubmit={f.updateFeedback} onClose={f.closeEdit} submitting={f.submitting} />
       {canUpdateStatus && statusTarget && (
         <FeedbackStatusModal feedback={statusTarget} onUpdateStatus={f.updateStatus} onClose={() => setStatusTarget(null)} />
       )}

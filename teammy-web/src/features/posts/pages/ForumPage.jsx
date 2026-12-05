@@ -7,6 +7,7 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 import PostCard from "@/features/posts/components/PostCard";
 import { ApplyModal, ProfilePostModal, RecruitmentPostModal } from "@/features/posts/components/PostFormModals";
 import { ForumAside, ForumFilters, ForumFiltersCompact } from "@/features/posts/components/ForumSidebars";
+import RecommendedPosts from "@/features/posts/components/RecommendedPosts";
 
 // Diễn đàn theo phong cách Threads, trải hết chiều ngang: cột lọc (trái), danh sách bài (giữa), nhóm của tôi và kỹ năng nổi bật (phải).
 // Màn hình hẹp chỉ còn cột giữa, bộ lọc thu thành tab + thẻ chuyên ngành.
@@ -77,10 +78,10 @@ export default function ForumPage() {
   const activeMajor = forum.majors.find((m) => m.majorId === forum.majorFilter);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(18rem,1fr)_minmax(0,46rem)_minmax(18rem,1fr)] 2xl:gap-8">
       <PageHeader title="Diễn đàn" guide={GUIDES.forum} className="col-span-full mb-0" />
       {/* Cột trái: bộ lọc */}
-      <aside className="hidden lg:block">
+      <aside className="hidden w-full max-w-[19rem] justify-self-start lg:block">
         <div className="sticky top-32 max-h-[calc(100vh-9rem)] overflow-y-auto">
           <ForumFilters forum={forum} />
         </div>
@@ -127,6 +128,8 @@ export default function ForumPage() {
           </div>
         )}
 
+        <RecommendedPosts forum={forum} currentUserId={userInfo?.userId} />
+
         <div className="card-raised mt-4 overflow-hidden">
           <Composer forum={forum} userInfo={userInfo} />
           <div className="border-t border-line">
@@ -171,7 +174,7 @@ export default function ForumPage() {
       </section>
 
       {/* Cột phải: nhóm của tôi, kỹ năng nổi bật */}
-      <aside className="hidden xl:block">
+      <aside className="hidden w-full max-w-[21rem] justify-self-end xl:block">
         <div className="sticky top-32 max-h-[calc(100vh-9rem)] overflow-y-auto">
           <ForumAside forum={forum} />
         </div>

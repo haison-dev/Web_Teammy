@@ -1,5 +1,6 @@
 ﻿import Avatar from "@/shared/components/Avatar";
 import { Check, Clock, Users } from "lucide-react";
+import MatchBadge from "@/features/matching/components/MatchBadge";
 
 // Thẻ đề tài trên trang Đề tài: chuyên ngành, tên, mô tả ngắn, kỹ năng, mentor và nút hành động.
 // selection: kết quả getSelectionState(topic) của useDiscoverTopics.
@@ -33,7 +34,7 @@ export function TopicSelectButton({ selection, hasGroupTopic, onSelect, classNam
   );
 }
 
-export default function TopicCard({ topic, tone, selection, hasGroupTopic, canChoose, onOpen, onSelect }) {
+export default function TopicCard({ topic, tone, selection, hasGroupTopic, canChoose, match, onOpen, onSelect }) {
   const skills = topic.topicSkills || [];
   const mentors = topic.mentorsRaw || [];
   const selecting = selection.otherGroupsSelecting.length;
@@ -48,6 +49,7 @@ export default function TopicCard({ topic, tone, selection, hasGroupTopic, canCh
             {selecting} nhóm đang chọn
           </span>
         )}
+        <MatchBadge match={match} className="ml-auto shrink-0" />
       </div>
 
       <h3 className="mt-3 font-display text-[17px] font-bold leading-snug text-ink">

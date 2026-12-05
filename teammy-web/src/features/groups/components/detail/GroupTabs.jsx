@@ -1,6 +1,6 @@
 ﻿import Avatar from "@/shared/components/Avatar";
 import { Link } from "react-router-dom";
-import { ArrowRight, Crown, MailOpen } from "lucide-react";
+import { ArrowRight, CalendarPlus, Crown, MailOpen } from "lucide-react";
 import EmptyState from "@/shared/components/ui/EmptyState";
 import Guide from "@/shared/components/ui/Guide";
 import Badge from "@/shared/components/ui/Badge";
@@ -9,6 +9,8 @@ import RecentGroupActivity from "@/features/groups/components/RecentGroupActivit
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
 import ProfilePreviewModal from "@/features/profile/components/ProfilePreviewModal";
 import { useProfilePreviewTarget } from "@/features/profile/hooks/useProfilePreviewTarget";
+import UpcomingMeetings from "@/features/meetings/components/UpcomingMeetings";
+import CandidateSuggestions from "@/features/groups/components/CandidateSuggestions";
 
 // Nội dung các tab của trang chi tiết nhóm. page: kết quả useGroupDetailPage.
 
@@ -36,6 +38,7 @@ export function OverviewTab({ page, members }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-5">
+        <UpcomingMeetings groupId={group.id} />
         <Panel title="Giới thiệu nhóm">
           <p className={`mt-3 whitespace-pre-line text-[15px] leading-7 ${page.descriptionText ? "text-ink-soft" : "text-ink-faint"}`}>
             {page.descriptionText || "Nhóm chưa có mô tả."}
@@ -63,6 +66,11 @@ export function OverviewTab({ page, members }) {
                   <p className="truncate font-semibold text-ink">{mentor.displayName || mentor.name}</p>
                   <p className="truncate text-sm text-ink-faint">{mentor.email}</p>
                 </div>
+                {!page.isMentor && !page.isReadOnly && (
+                  <Link to={`/mentors/${mentor.userId}/schedule`} className="btn-outline ml-auto shrink-0 px-3 py-2 text-sm">
+                    <CalendarPlus size={15} /> Đặt lịch hẹn
+                  </Link>
+                )}
               </div>
             ) : (
               <p className="mt-3 text-sm text-ink-faint">Chưa có mentor hướng dẫn.</p>
@@ -120,7 +128,11 @@ export function OverviewTab({ page, members }) {
 export function MembersTab({ page, members, currentEmail }) {
   const canManage = page.group.canEdit && !page.isReadOnly;
   const preview = useProfilePreviewTarget();
+  // Chỉ trưởng nhóm của nhóm còn chỗ mới cần gợi ý ứng viên.
+  const canSuggest = canManage && members.length < page.group.maxMembers;
   return (
+    <div className="space-y-5">
+      {canSuggest && <CandidateSuggestions groupId={page.group.id} />}
     <section className="card-raised overflow-hidden">
       <ProfilePreviewModal open={Boolean(preview.target)} userId={preview.target?.userId} fallback={preview.target ?? {}} onClose={preview.hide} />
       <ul className="divide-y divide-line">
@@ -162,6 +174,7 @@ export function MembersTab({ page, members, currentEmail }) {
         })}
       </ul>
     </section>
+    </div>
   );
 }
 

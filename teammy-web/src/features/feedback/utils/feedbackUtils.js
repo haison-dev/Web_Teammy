@@ -1,6 +1,11 @@
 ﻿export const FEEDBACK_STATUSES = ["submitted", "acknowledged", "follow_up_requested", "resolved"];
-/** Trạng thái mà nhóm được phép chuyển phản hồi sang. */
-export const FEEDBACK_UPDATE_STATUSES = ["acknowledged", "follow_up_requested", "resolved"];
+/** Trạng thái nhóm được chuyển tới từ trạng thái hiện tại; "resolved" là điểm cuối (backend cũng chặn). */
+export const NEXT_FEEDBACK_STATUSES = {
+  submitted: ["acknowledged", "follow_up_requested"],
+  acknowledged: ["follow_up_requested", "resolved"],
+  follow_up_requested: ["acknowledged", "resolved"],
+  resolved: [],
+};
 export const FEEDBACK_CATEGORIES = ["projectProgress", "codeQuality", "technicalSkills", "teamwork", "other"];
 
 const STATUS_ALIASES = {

@@ -113,7 +113,7 @@ export default function MentorGroupDetailPage() {
   const status = String(p.groupStatus || "").toLowerCase();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto space-y-6">
       <header className="card-raised rounded-3xl bg-gradient-to-br from-amber-50/70 via-surface to-surface p-6 dark:from-amber-950/20">
         <div className="flex items-center justify-between gap-3">
           <Link to="/mentor/my-groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">

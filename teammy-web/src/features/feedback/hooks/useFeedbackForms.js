@@ -19,7 +19,6 @@ export const useFeedbackForm = ({ open, initialValues = null, onSubmit, onClose 
       category: required,
       rating: [{ validator: (value) => (!value ? "Bắt buộc" : undefined) }],
       details: required,
-      blockers: required,
       nextSteps: required,
     },
   });
@@ -62,7 +61,8 @@ export const useFeedbackForm = ({ open, initialValues = null, onSubmit, onClose 
 export const useFeedbackStatusForm = ({ feedback, onUpdateStatus }) => {
   const [submitting, setSubmitting] = useState(false);
   const form = useFormState({
-    initialValues: { status: feedback?.status === "submitted" ? "" : feedback?.status || "", note: feedback?.acknowledgedNote || "" },
+    // Trạng thái hiện tại không phải lựa chọn hợp lệ nên luôn để trống cho nhóm chọn.
+    initialValues: { status: "", note: feedback?.acknowledgedNote || "" },
     rules: {
       status: [{ required: true, message: "Vui lòng chọn trạng thái" }],
     },

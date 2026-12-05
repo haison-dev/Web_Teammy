@@ -4,6 +4,7 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 import { topicKeys, topicQueries } from "@/features/topics/api/topicQueries";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
+import { matchingQueries } from "@/features/matching/api/matchingQueries";
 import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { useQueryError } from "@/shared/hooks/useQueryError";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -87,6 +88,18 @@ export const useDiscoverTopics = () => {
       return [p.title, p.description, p.mentor, ...(p.topicSkills || [])].join(" ").toLowerCase().includes(q);
     });
   }, [projects, majorFilter, query]);
+
+  // Độ phù hợp của từng đề tài với kỹ năng các thành viên đã vào nhóm (chỉ khi nhóm chưa có đề tài).
+  const hasGroupTopic = Boolean(myGroupDetails?.topicId || myGroupDetails?.topic?.topicId);
+  const matchQuery = useQuery({ ...matchingQueries.topics(membership.groupId), enabled: Boolean(membership.groupId) && !hasGroupTopic });
+  const matches = useMemo(() => new Map((matchQuery.data ?? []).map((item) => [item.topicId, item.match])), [matchQuery.data]);
+  const hasMatches = matches.size > 0;
+  const [sortByMatch, setSortByMatch] = useState(true);
+  const orderedTopics = useMemo(() => {
+    if (!hasMatches || !sortByMatch) return filteredProjects;
+    const percent = (topic) => matches.get(topic.topicId)?.matchPercent ?? -1;
+    return [...filteredProjects].sort((a, b) => percent(b) - percent(a));
+  }, [filteredProjects, matches, hasMatches, sortByMatch]);
 
   /** Số đề tài theo chuyên ngành: { [majorId]: số đề tài }, all = tổng. */
   const majorCounts = useMemo(
@@ -179,7 +192,11 @@ export const useDiscoverTopics = () => {
 
   return {
     isLoadingTopics,
-    topics: filteredProjects,
+    topics: orderedTopics,
+    matchFor: (topic) => matches.get(topic.topicId) ?? null,
+    hasMatches,
+    sortByMatch,
+    setSortByMatch,
     majors,
     majorFilter,
     setMajorFilter,
@@ -191,7 +208,7 @@ export const useDiscoverTopics = () => {
     totalTopics: projects.length,
     membership,
     myGroupDetails,
-    hasGroupTopic: Boolean(myGroupDetails?.topicId || myGroupDetails?.topic?.topicId),
+    hasGroupTopic,
     getSelectionState,
     detail,
     openDetail,

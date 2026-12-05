@@ -219,7 +219,7 @@ export default function HomePage() {
 
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-ink-faint dark:text-ink-faint md:flex-row md:items-center">
-          <Logo className="h-6 w-24" />
+          <Logo className="h-8" />
           <p>© {new Date().getFullYear()} Teammy · Nền tảng hỗ trợ đồ án Capstone</p>
         </div>
       </footer>

@@ -3,6 +3,7 @@ import Modal, { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT_CLASS } from "@/shared/c
 import { useRecruitmentPostForm, MIN_REQUIRED_SKILLS } from "@/features/posts/hooks/useRecruitmentPostForm";
 import { useProfilePostForm, useApplyForm } from "@/features/posts/hooks/useProfilePostForms";
 import { ALL_ROLES } from "@/features/profile/utils/skillRoleUtils";
+import { SKILL_LEVELS, SKILL_WEIGHTS } from "@/features/matching/utils/skillLevels";
 
 // Các hộp thoại của diễn đàn: bài tuyển của nhóm, bài giới thiệu cá nhân, ứng tuyển vào nhóm.
 // Logic nằm trong các hook form tương ứng.
@@ -98,6 +99,35 @@ export function RecruitmentPostModal({ open, post, groupId, onClose, onSaved }) 
                   </button>
                 </span>
               ))}
+            </div>
+          )}
+          {f.selectedSkills.length > 0 && (
+            <div className="mt-3 rounded-xl border border-line">
+              <p className="border-b border-line px-3 py-2 text-xs text-ink-faint">
+                Đặt mức tối thiểu và độ quan trọng của từng kỹ năng để gợi ý đúng người. Kỹ năng bắt buộc: ứng viên thiếu hoặc chưa đạt mức tối thiểu sẽ không được gợi ý.
+              </p>
+              <ul className="divide-y divide-line">
+                {f.selectedSkills.map((token) => {
+                  const spec = f.specOf(token);
+                  return (
+                    <li key={token} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                      <span className="min-w-[5rem] flex-1 truncate font-semibold text-ink">{token}</span>
+                      <select aria-label={`Mức tối thiểu ${token}`} className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                        value={spec.minLevel} onChange={(e) => f.setSkillSpec(token, { minLevel: Number(e.target.value) })}>
+                        {SKILL_LEVELS.map((level) => <option key={level.value} value={level.value}>Từ cấp {level.value} · {level.label}</option>)}
+                      </select>
+                      <select aria-label={`Độ quan trọng ${token}`} className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                        value={spec.weight} onChange={(e) => f.setSkillSpec(token, { weight: Number(e.target.value) })}>
+                        {SKILL_WEIGHTS.map((weight) => <option key={weight.value} value={weight.value}>Quan trọng: {weight.label}</option>)}
+                      </select>
+                      <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+                        <input type="checkbox" checked={spec.required} onChange={(e) => f.setSkillSpec(token, { required: e.target.checked })} />
+                        Bắt buộc
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
           <div className="mt-3 flex flex-wrap gap-1.5">

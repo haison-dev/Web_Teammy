@@ -1,4 +1,4 @@
-﻿import { BookOpen, MessageSquare, UserRound } from "lucide-react";
+﻿import { BookOpen, CalendarPlus, MessageSquare, UserRound } from "lucide-react";
 import Avatar from "@/shared/components/Avatar";
 import Badge from "@/shared/components/ui/Badge";
 import { formatStaffName } from "@/features/profile/utils/staffProfile";
@@ -7,7 +7,7 @@ const MAX_SKILLS = 5;
 const MAX_TOPICS = 3;
 
 // Thẻ một mentor: học vị, khoa / bộ môn, chuyên ngành, lĩnh vực chuyên môn, số nhóm đang hướng dẫn so với giới hạn, đề tài của học kỳ, nút nhắn tin.
-export default function MentorCard({ mentor, onPreview, onMessage }) {
+export default function MentorCard({ mentor, onPreview, onMessage, onBook }) {
   const skills = mentor.researchAreas || [];
   const topics = mentor.topics || [];
   const slots = Array.from({ length: mentor.maxGroups || 0 }, (_, i) => i < mentor.groupCount);
@@ -73,6 +73,11 @@ export default function MentorCard({ mentor, onPreview, onMessage }) {
         <button type="button" onClick={() => onMessage(mentor)} className="btn-primary px-3 py-2 text-sm">
           <MessageSquare size={15} /> Nhắn tin
         </button>
+        {onBook && (
+          <button type="button" onClick={() => onBook(mentor)} className="btn-outline col-span-2 px-3 py-2 text-sm">
+            <CalendarPlus size={15} /> Đặt lịch hẹn
+          </button>
+        )}
       </div>
     </article>
   );

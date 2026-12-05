@@ -30,9 +30,8 @@ export const GUIDES = {
   mentorTopics: {"title":"Đề tài của tôi","steps":["Xem các đề tài bạn phụ trách, kể cả đề tài đã có nhóm nhận.","Lọc theo học kỳ, chuyên ngành, trạng thái; bấm vào thẻ để xem chi tiết."]},
   manageUsers: {"title":"Quản lý người dùng","steps":["Tìm và lọc tài khoản theo vai trò, trạng thái, chuyên ngành.","Thêm tài khoản cán bộ bằng form hoặc nhập Excel; mật khẩu tạm được tải về một lần.","Các nút trên mỗi dòng: xem, sửa, đăng xuất khỏi mọi thiết bị, vô hiệu hóa."]},
   forumModeration: {"title":"Kiểm duyệt diễn đàn","steps":["Lọc báo cáo theo trạng thái, nguồn hoặc chỉ xem tài khoản tái phạm. Bấm Xử lý để bỏ qua, gỡ bài, cảnh cáo hoặc khóa tài khoản, kèm lý do.","Lịch sử tài khoản cho thấy các lần cảnh cáo và lệnh khóa; lệnh khóa còn hiệu lực có thể mở sớm.","Từ ngữ kiểm duyệt: mức Chặn đăng từ chối bài ngay, mức Đánh dấu vẫn cho đăng nhưng tạo báo cáo để xem lại. Có thể nhập nhiều từ bằng tệp Excel."]},
-  forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
-  messages: {"title":"Sử dụng tin nhắn","steps":["Chọn cuộc trò chuyện ở danh sách bên trái. Dùng bộ lọc để đổi giữa tin cá nhân và nhóm.","Mở hồ sơ người dùng để bắt đầu một cuộc trò chuyện mới."]},
-  profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn và ít nhất ba kỹ năng."]},
+  forum: {"title":"Sử dụng diễn đàn","steps":["Trưởng nhóm đăng bài tuyển trong thời gian tự lập nhóm. Sinh viên chưa có nhóm có thể đăng hồ sơ hoặc ứng tuyển.","Mục Gợi ý cho bạn liệt kê bài tuyển phù hợp kỹ năng của bạn. Khi đăng bài tuyển, có thể đặt mức tối thiểu, độ quan trọng và đánh dấu kỹ năng bắt buộc.","Mở chuông để theo dõi lời mời. Nếu thấy bài vi phạm, nhấn Báo cáo bài này và nêu lý do."]},
+  profile: {"title":"Cập nhật hồ sơ","steps":["Mở tab Cài đặt để sửa thông tin của mình. Sinh viên chọn vị trí mong muốn, ít nhất ba kỹ năng và mức thành thạo của từng kỹ năng (1–4). Mức thành thạo giúp hệ thống gợi ý bài tuyển, ứng viên và đề tài phù hợp."]},
   mentorInvitePage: {"title":"Xử lý lời mời hướng dẫn","steps":["Xem nhóm và đề tài trong thẻ lời mời trước khi chấp nhận hoặc từ chối.","Chỉ nhận lời mời khi còn suất hướng dẫn trong học kỳ."]},
   mentorDiscover: {"title":"Tìm nhóm hướng dẫn","steps":["Lọc nhóm đang tuyển, xem thành viên và tiến độ.","Chọn đề tài trong cùng học kỳ và gửi đề nghị hướng dẫn cho trưởng nhóm."]},
   semesterManage: {"title":"Quản lý học kỳ","steps":["Tạo học kỳ, đặt mốc tự lập nhóm và tự chọn đề tài, rồi kích hoạt kỳ phù hợp.","Dùng trang Sinh viên để ghi danh. Kích hoạt học kỳ không chuyển toàn bộ sinh viên sang kỳ mới."]},
@@ -44,7 +43,9 @@ export const GUIDES = {
     steps: [
       "Chọn học kỳ để xem các nhóm cần theo dõi, tình trạng mentor và sinh viên chưa có nhóm.",
       "Bấm tên nhóm để xem công việc, tiến độ, đánh giá, nhận xét và nhật ký.",
+      "Mục Gom nhóm: bấm Đề xuất gom nhóm để hệ thống chia sinh viên chưa có nhóm theo chuyên ngành, kỹ năng và vị trí Frontend/Backend. Sửa tên nhóm, đổi trưởng nhóm, bỏ nhóm không muốn tạo rồi bấm Tạo nhóm. Sinh viên chưa xếp được kèm lý do để bạn xử lý thủ công.",
     ],
+    tip: "Chỉ gom được từ mốc gợi ý nhóm của học kỳ. Hệ thống kiểm tra lại khi tạo nhóm nên sinh viên đã vào nhóm khác sẽ bị từ chối.",
   },
   today: {
     title: "Trang Việc cần làm hoạt động thế nào?",
@@ -176,6 +177,24 @@ export const GUIDES = {
     ],
   },
 
+  mentorSchedule: {
+    title: "Lịch hẹn của mentor",
+    steps: [
+      { title: "Đánh dấu giờ rảnh", text: "Bấm vào các ô trên bảng tuần để chọn giờ bạn nhận họp (mỗi ô 1 giờ), rồi bấm Lưu giờ rảnh. Mỗi lần lưu áp dụng cho cả tuần đang xem." },
+      { title: "Xử lý yêu cầu", text: "Trưởng nhóm của nhóm bạn hướng dẫn sẽ chọn một ô rảnh để gửi yêu cầu. Bấm Xác nhận hoặc Từ chối ở danh sách bên phải." },
+      { title: "Địa điểm và link", text: "Buổi họp diễn ra ngoài Teammy. Bấm Sửa thông tin để ghi địa điểm hoặc dán link Meet, Zoom, Teams." },
+    ],
+    tip: "Giờ đã có lịch hẹn không bỏ đánh dấu được; hãy hủy lịch hẹn trước.",
+  },
+  bookMentor: {
+    title: "Đặt lịch hẹn với mentor",
+    steps: [
+      { title: "Chọn giờ", text: "Ô xanh là giờ mentor đang rảnh. Ô xám \"Đã kín\" là giờ nhóm khác đã đặt; ô trống là giờ mentor không nhận họp." },
+      { title: "Gửi yêu cầu", text: "Trưởng nhóm bấm ô xanh, nhập chủ đề, chọn họp trực tiếp (ghi địa điểm) hoặc trực tuyến (dán link https://) rồi gửi." },
+      { title: "Chờ xác nhận", text: "Mentor xác nhận hoặc từ chối; bạn nhận thông báo ở chuông. Trưởng nhóm có thể sửa thông tin hoặc hủy lịch." },
+    ],
+    tip: "Chỉ đặt lịch được với mentor đang hướng dẫn nhóm của bạn.",
+  },
   mentors: {
     title: "Tìm và liên hệ mentor",
     intro: "Trao đổi trước với mentor giúp nhóm chọn đúng đề tài và tăng khả năng được nhận.",

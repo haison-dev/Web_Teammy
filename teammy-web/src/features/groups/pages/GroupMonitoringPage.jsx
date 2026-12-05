@@ -4,6 +4,7 @@ import { useGroupMonitoring } from "@/features/groups/hooks/useGroupMonitoring";
 import { useGroupIntervention } from "@/features/groups/hooks/useGroupIntervention";
 import { useMentorLimitForm } from "@/features/groups/hooks/useMentorLimitForm";
 import GroupInterventionModal from "@/features/groups/components/GroupInterventionModal";
+import TeamFormationPanel from "@/features/groups/components/TeamFormationPanel";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import Field from "@/shared/components/ui/Field";
@@ -151,6 +152,7 @@ export default function GroupMonitoringPage() {
               </ul>
             </MonitoringSection>
           </div>
+          {!page.error && <TeamFormationPanel key={page.semesterId} semesterId={page.semesterId} />}
           {!page.error && <UnassignedStudents page={page} intervention={intervention} />}
         </>
       )}

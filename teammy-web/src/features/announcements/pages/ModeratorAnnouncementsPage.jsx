@@ -1,5 +1,4 @@
 ﻿import { BellRing, BookX, RotateCcw, Send, UserMinus, UserX } from "lucide-react";
-import { Link } from "react-router-dom";
 import { RECIPIENT_TYPES, useModeratorAnnouncements } from "@/features/announcements/hooks/useModeratorAnnouncements";
 import Avatar from "@/shared/components/Avatar";
 import { AdminPage, Badge, EmptyBlock, Field, Panel, SelectFilter } from "@/shared/components/admin/AdminUi";
@@ -26,7 +25,6 @@ export default function ModeratorAnnouncementsPage() {
       description={[p.semesterLabel, p.majorLabel].filter(Boolean).join(" · ")}
       actions={
         <>
-          <Link className="btn-outline" to="/moderator/announcements">Thông báo đã nhận</Link>
           <SelectFilter
             value={p.selectedSemesterId ?? ""}
             onChange={p.setSelectedSemesterId}

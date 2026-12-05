@@ -1,4 +1,5 @@
 ﻿import DashboardTodos from "@/features/todos/components/DashboardTodos";
+import UpcomingMeetings from "@/features/meetings/components/UpcomingMeetings";
 import { Clock, LayoutDashboard, MessageSquareText, TrendingUp, Users, UsersRound } from "lucide-react";
 import { useMentorDashboard } from "@/features/dashboard/hooks/useMentorDashboard";
 import { AdminPage, EmptyBlock, Panel, ProgressBar, StatCard } from "@/shared/components/admin/AdminUi";
@@ -24,6 +25,7 @@ export default function MentorDashboardPage() {
       }
     >
       <DashboardTodos role="mentor" />
+      <UpcomingMeetings mentor />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon={<UsersRound size={20} />} tone="blue" label="Nhóm đang hướng dẫn" value={p.loading ? "…" : p.stats.totalGroups} />
         <StatCard icon={<TrendingUp size={20} />} tone="emerald" label="Tiến độ trung bình" value={p.loading ? "…" : `${p.stats.avgProgress}%`} />

@@ -100,7 +100,7 @@ export default function MyGroupsPage() {
   }, [wantsCreate, page.loading, hasGroup, openForm, setParams]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         eyebrow="Nhóm"
         title="Nhóm của tôi"

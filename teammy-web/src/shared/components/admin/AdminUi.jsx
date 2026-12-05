@@ -98,7 +98,7 @@ export function SearchInput({ value, onChange, placeholder = "Tìm kiếm...", c
 /** Ô chọn có danh sách { value, label }. */
 export function SelectFilter({ value, onChange, options, placeholder, className = "w-full", label }) {
   return (
-    <select aria-label={label || placeholder} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={`${FIELD_CLASS} ${className}`}>
+    <select aria-label={label || placeholder} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={`${FIELD_CLASS.replace("w-full ", "")} ${className}`}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o.value} value={o.value}>

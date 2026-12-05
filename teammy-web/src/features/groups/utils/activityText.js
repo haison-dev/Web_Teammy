@@ -1,7 +1,7 @@
 ﻿// Diễn giải một bản ghi nhật ký hoạt động (ActivityLogDto) thành câu tiếng Việt cho luồng hoạt động và chuông.
 
 // Các hành động mới do backend ghi kèm câu bắt đầu bằng động từ ("đã tạo công việc 'X'."), nên chỉ cần thêm tên người làm.
-const SENTENCE_ACTIONS = /^(TASK|COLUMN|COMMENT|BACKLOG|MILESTONE|RECRUITMENT)_/;
+const SENTENCE_ACTIONS = /^(TASK|COLUMN|COMMENT|BACKLOG|MILESTONE|RECRUITMENT|MEETING)_/;
 
 const GROUP_ACTIONS = {
   GROUP_CREATED: ({ actor }) => `${actor} đã tạo nhóm.`,
@@ -18,10 +18,18 @@ const GROUP_ACTIONS = {
   GROUP_AUTO_CLOSED: () => "Nhóm đã tự động đóng.",
   MENTOR_FEEDBACK_SUBMITTED: () => "Mentor đã gửi nhận xét cho nhóm.",
   MENTOR_FEEDBACK_UPDATED: () => "Nhận xét của mentor đã được cập nhật.",
+  MENTOR_FEEDBACK_STATUS_CHANGED: ({ actor }) => `${actor} đã cập nhật trạng thái nhận xét của mentor.`,
 };
 
 const NOTIFICATION_TITLES = {
   TASK_ASSIGNED: "Bạn được giao việc",
+  MENTOR_FEEDBACK_SUBMITTED: "Mentor gửi phản hồi mới",
+  MENTOR_FEEDBACK_STATUS_CHANGED: "Nhóm đã xử lý phản hồi",
+  MEETING_REQUESTED: "Yêu cầu đặt lịch hẹn",
+  MEETING_CONFIRMED: "Lịch hẹn được xác nhận",
+  MEETING_REJECTED: "Lịch hẹn bị từ chối",
+  MEETING_CANCELLED: "Lịch hẹn bị hủy",
+  MEETING_UPDATED: "Lịch hẹn được cập nhật",
   TASK_MOVED: "Công việc được chuyển cột",
   TASK_DELETED: "Công việc đã bị xóa",
   COMMENT_ADDED: "Bình luận mới",

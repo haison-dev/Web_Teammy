@@ -45,7 +45,7 @@ export default function LoginModal() {
           <X size={18} />
         </button>
 
-        <Logo className="h-7 w-28" />
+        <Logo className="h-10" />
         <h2 id="login-modal-title" className="mt-6 font-display text-2xl font-bold text-ink">
           Đăng nhập
         </h2>

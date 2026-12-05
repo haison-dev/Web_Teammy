@@ -7,6 +7,7 @@ import PageHeader from "@/shared/components/ui/PageHeader";
 import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import Avatar from "@/shared/components/Avatar";
 import { GUIDES } from "@/shared/constants/guides";
+import UpcomingMeetings from "@/features/meetings/components/UpcomingMeetings";
 
 // Trang chủ của sinh viên: việc cần làm chia theo mức ưu tiên (cột trái), nhóm hiện tại và lối tắt (cột phải).
 // Logic: useTodayPage.
@@ -116,7 +117,7 @@ export default function TodayPage() {
         : `Có ${page.total} việc đang chờ, chưa có gì gấp.`;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         eyebrow={todayLabel()}
         title={`Chào ${page.firstName},`}
@@ -131,6 +132,7 @@ export default function TodayPage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-8">
+          <UpcomingMeetings />
           {page.loading ? (
             <ListSkeleton />
           ) : page.failed && page.total === 0 ? (

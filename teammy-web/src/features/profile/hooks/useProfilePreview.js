@@ -26,6 +26,7 @@ export const useProfilePreview = (userId) => {
           position: data.desiredPositionName,
           studentCode: data.studentCode,
           skills: normalizeSkillTokens(data.skills),
+          skillLevels: data.skillLevels || {},
           portfolioUrl: data.portfolioUrl,
           role: normalizeRole(data.role),
           isStaff: isStaffRole(data.role),
