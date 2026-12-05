@@ -353,7 +353,7 @@ export default function KanbanBoardView({ page }) {
           <div
             ref={canvas.viewportRef}
             {...canvas.viewportHandlers}
-            className={`${canvas.fullscreen ? "min-h-0 flex-1 overflow-auto" : "-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6"} ${canvas.panning ? "cursor-grabbing select-none" : "cursor-grab"}`}
+            className={`${canvas.fullscreen ? "min-h-0 flex-1 overflow-auto scroll-soft" : "scroll-soft -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6"} ${canvas.panning ? "cursor-grabbing select-none" : "cursor-grab"}`}
           >
         <ZoomContext.Provider value={canvas.zoom}>
         <div ref={canvas.contentRef} style={canvas.contentStyle} className="flex w-max items-start gap-4">
