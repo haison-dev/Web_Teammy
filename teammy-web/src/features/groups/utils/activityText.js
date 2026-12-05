@@ -32,6 +32,7 @@ const NOTIFICATION_TITLES = {
   MEETING_REJECTED: "Lịch hẹn bị từ chối",
   MEETING_CANCELLED: "Lịch hẹn bị hủy",
   MEETING_UPDATED: "Lịch hẹn được cập nhật",
+  MEETING_RESCHEDULED: "Lịch hẹn được dời giờ",
   TASK_MOVED: "Công việc được chuyển cột",
   TASK_DELETED: "Công việc đã bị xóa",
   COMMENT_ADDED: "Bình luận mới",
