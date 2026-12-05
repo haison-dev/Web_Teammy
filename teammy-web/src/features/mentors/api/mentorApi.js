@@ -1,4 +1,4 @@
-import { httpClient } from "@/shared/api/httpClient";
+﻿import { httpClient } from "@/shared/api/httpClient";
 
 export const mentorApi = {
   // Danh sách mentor của học kỳ: { semesterId, mentors: [...] }. params: majorId, q, availableOnly.

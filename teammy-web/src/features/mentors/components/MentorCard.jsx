@@ -1,4 +1,4 @@
-import { BookOpen, MessageSquare, UserRound } from "lucide-react";
+﻿import { BookOpen, MessageSquare, UserRound } from "lucide-react";
 import Avatar from "@/shared/components/Avatar";
 import Badge from "@/shared/components/ui/Badge";
 import { formatStaffName } from "@/features/profile/utils/staffProfile";

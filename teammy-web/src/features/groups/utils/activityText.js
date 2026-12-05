@@ -1,4 +1,4 @@
-// Diễn giải một bản ghi nhật ký hoạt động (ActivityLogDto) thành câu tiếng Việt cho luồng hoạt động và chuông.
+﻿// Diễn giải một bản ghi nhật ký hoạt động (ActivityLogDto) thành câu tiếng Việt cho luồng hoạt động và chuông.
 
 // Các hành động mới do backend ghi kèm câu bắt đầu bằng động từ ("đã tạo công việc 'X'."), nên chỉ cần thêm tên người làm.
 const SENTENCE_ACTIONS = /^(TASK|COLUMN|COMMENT|BACKLOG|MILESTONE|RECRUITMENT)_/;

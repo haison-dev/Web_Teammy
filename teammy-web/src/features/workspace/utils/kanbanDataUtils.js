@@ -1,4 +1,4 @@
-const extractPersonId = (entity) => {
+﻿const extractPersonId = (entity) => {
   if (!entity) return "";
   if (typeof entity === "string") return entity;
   return (

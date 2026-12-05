@@ -1,4 +1,4 @@
-import { toList } from "@/shared/utils/collection";
+﻿import { toList } from "@/shared/utils/collection";
 import { announcementApi } from "./announcementApi";
 
 export const announcementQueries = {

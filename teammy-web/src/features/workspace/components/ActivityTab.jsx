@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+﻿import dayjs from "dayjs";
 import { History } from "lucide-react";
 import { useGroupActivity } from "@/features/workspace/hooks/useGroupActivity";
 import { describeActivity } from "@/features/groups/utils/activityText";

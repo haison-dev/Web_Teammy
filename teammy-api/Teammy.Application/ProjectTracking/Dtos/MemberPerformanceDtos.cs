@@ -1,4 +1,4 @@
-namespace Teammy.Application.ProjectTracking.Dtos;
+﻿namespace Teammy.Application.ProjectTracking.Dtos;
 
 /// <summary>Khoảng thời gian đánh giá; bỏ trống thì tính toàn bộ.</summary>
 public sealed record MemberPerformanceQuery(DateOnly? From, DateOnly? To);

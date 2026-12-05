@@ -1,4 +1,4 @@
-// Logo chữ Teammy (public/teammy-logo.png, chữ đen trên nền trắng, có lề rộng).
+﻿// Logo chữ Teammy (public/teammy-logo.png, chữ đen trên nền trắng, có lề rộng).
 // object-cover cắt bớt lề. tone="dark": chữ đen trên nền sáng, tự đảo thành chữ trắng ở theme tối.
 // tone="light": luôn là chữ trắng (dùng trên nền tối như topbar).
 export default function Logo({ className = "h-7 w-28", tone = "dark" }) {

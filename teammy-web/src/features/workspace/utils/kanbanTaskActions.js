@@ -1,4 +1,4 @@
-import { boardApi } from "@/features/workspace/api/boardApi";
+﻿import { boardApi } from "@/features/workspace/api/boardApi";
 import { mapAssigneesWithMembers, normalizeKey, normalizePersonList } from "./kanbanDataUtils";
 import { findColumnOfTask } from "./kanbanUtils";
 import { notify } from "@/shared/feedback/feedbackStore";

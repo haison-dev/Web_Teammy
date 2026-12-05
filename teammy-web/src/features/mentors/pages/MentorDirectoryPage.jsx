@@ -1,4 +1,4 @@
-import { GraduationCap, Search, X } from "lucide-react";
+﻿import { GraduationCap, Search, X } from "lucide-react";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import EmptyState from "@/shared/components/ui/EmptyState";
 import { GUIDES } from "@/shared/constants/guides";

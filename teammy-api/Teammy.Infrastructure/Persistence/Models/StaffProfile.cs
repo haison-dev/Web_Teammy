@@ -1,4 +1,4 @@
-namespace Teammy.Infrastructure.Persistence.Models;
+﻿namespace Teammy.Infrastructure.Persistence.Models;
 
 /// <summary>Hồ sơ giảng viên / cán bộ (mentor, điều phối viên, quản trị viên), tách khỏi các trường dành cho sinh viên.</summary>
 public partial class StaffProfile

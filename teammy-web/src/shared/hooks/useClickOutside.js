@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 
 /**
  * Gọi onOutside khi bấm chuột ra ngoài phần tử hoặc nhấn Esc (dùng cho menu thả xuống, popover).

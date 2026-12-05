@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+﻿import { X } from "lucide-react";
 import { ACADEMIC_TITLES } from "@/features/profile/utils/staffProfile";
 import { MAX_RESEARCH_AREAS } from "@/features/profile/hooks/useStaffProfileSettings";
 

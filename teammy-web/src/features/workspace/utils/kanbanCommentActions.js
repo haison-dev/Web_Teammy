@@ -1,4 +1,4 @@
-import { boardApi } from "@/features/workspace/api/boardApi";
+﻿import { boardApi } from "@/features/workspace/api/boardApi";
 import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
 import { queryClient } from "@/shared/api/queryClient";
 import { notifyError } from "@/shared/utils/notifyError";

@@ -1,4 +1,4 @@
-import Avatar from "@/shared/components/Avatar";
+﻿import Avatar from "@/shared/components/Avatar";
 import { useGroupActivity } from "@/features/workspace/hooks/useGroupActivity";
 import { describeActivity } from "@/features/groups/utils/activityText";
 import { timeAgoFrom } from "@/shared/utils/formatUtils";
