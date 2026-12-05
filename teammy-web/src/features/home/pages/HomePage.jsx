@@ -29,7 +29,7 @@ const FEATURES = [
   { icon: <MessagesSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Diễn đàn tuyển thành viên", text: "Bài tuyển của nhóm và hồ sơ cá nhân của sinh viên, lọc theo vị trí và kỹ năng." },
   { icon: <BookOpen size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Kho đề tài", text: "Đề tài theo học kỳ và chuyên ngành, kèm mentor phụ trách và trạng thái đăng ký." },
   { icon: <KanbanSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Không gian làm việc", text: "Backlog, bảng Kanban, cột mốc và báo cáo tiến độ cho từng nhóm." },
-  { icon: <ClipboardList size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Phản hồi của mentor", text: "Mentor ghi nhận xét theo từng giai đoạn; nhóm theo dõi và xử lý các điểm cần cải thiện." },
+  { icon: <ClipboardList size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Yêu cầu của mentor", text: "Mentor giao yêu cầu như viết SRS; nhóm nộp tệp hoặc link, mentor duyệt hoặc yêu cầu sửa cho đến khi đạt." },
   { icon: <MessageSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Nhắn tin", text: "Trò chuyện trong nhóm và nhắn tin trực tiếp, cập nhật theo thời gian thực." },
   { icon: <ShieldCheck size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Quy định học kỳ", text: "Mốc thời gian lập nhóm, chọn đề tài và quy mô nhóm do nhà trường thiết lập." },
 ];

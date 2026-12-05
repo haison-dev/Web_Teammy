@@ -16,15 +16,17 @@ const GROUP_ACTIONS = {
   GROUP_CONFIRMED_ACTIVE: () => "Nhóm đã được xác nhận và bắt đầu hoạt động.",
   GROUP_AUTO_ACTIVATED: () => "Nhóm tự động bắt đầu hoạt động.",
   GROUP_AUTO_CLOSED: () => "Nhóm đã tự động đóng.",
-  MENTOR_FEEDBACK_SUBMITTED: () => "Mentor đã gửi nhận xét cho nhóm.",
-  MENTOR_FEEDBACK_UPDATED: () => "Nhận xét của mentor đã được cập nhật.",
-  MENTOR_FEEDBACK_STATUS_CHANGED: ({ actor }) => `${actor} đã cập nhật trạng thái nhận xét của mentor.`,
+  MENTOR_REQUEST_CREATED: () => "Mentor đã giao yêu cầu mới cho nhóm.",
+  MENTOR_REQUEST_SUBMITTED: ({ actor }) => `${actor} đã nộp bài cho yêu cầu của mentor.`,
+  MENTOR_REQUEST_REVIEWED: () => "Mentor đã duyệt bài nộp của nhóm.",
+  MENTOR_REQUEST_CANCELLED: () => "Mentor đã hủy một yêu cầu.",
 };
 
 const NOTIFICATION_TITLES = {
   TASK_ASSIGNED: "Bạn được giao việc",
-  MENTOR_FEEDBACK_SUBMITTED: "Mentor gửi phản hồi mới",
-  MENTOR_FEEDBACK_STATUS_CHANGED: "Nhóm đã xử lý phản hồi",
+  MENTOR_REQUEST_CREATED: "Mentor giao yêu cầu mới",
+  MENTOR_REQUEST_SUBMITTED: "Nhóm đã nộp bài",
+  MENTOR_REQUEST_REVIEWED: "Mentor đã duyệt bài nộp",
   MEETING_REQUESTED: "Yêu cầu đặt lịch hẹn",
   MEETING_CONFIRMED: "Lịch hẹn được xác nhận",
   MEETING_REJECTED: "Lịch hẹn bị từ chối",

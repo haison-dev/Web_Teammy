@@ -1,8 +1,8 @@
-﻿import { ArrowLeft, BookOpen, CalendarClock, Check, Crown, GraduationCap, KanbanSquare, LayoutGrid, MessageSquareText, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
+﻿import { ArrowLeft, BookOpen, CalendarClock, Check, ClipboardList, Crown, GraduationCap, KanbanSquare, LayoutGrid, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMentorGroupDetail } from "@/features/groups/hooks/useMentorGroupDetail";
 import ReadOnlyWorkspace from "@/features/workspace/components/ReadOnlyWorkspace";
-import FeedbackPanel from "@/features/feedback/components/FeedbackPanel";
+import RequestsPanel from "@/features/requests/components/RequestsPanel";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
 import { GroupStatusBadge } from "@/shared/components/ui/Badge";
@@ -13,14 +13,14 @@ import { GuideButton, GuidePanel } from "@/shared/components/ui/Guide";
 import { useGuide } from "@/shared/hooks/useGuide";
 import { GUIDES } from "@/shared/constants/guides";
 
-// Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), phản hồi; duyệt yêu cầu đóng nhóm.
+// Chi tiết nhóm của mentor: tổng quan, điểm đóng góp, không gian làm việc (chỉ xem), yêu cầu; duyệt yêu cầu đóng nhóm.
 // Logic: useMentorGroupDetail. Tái dùng các thành phần workspace ở chế độ chỉ xem.
 
 const TABS = [
   { key: "overview", label: "Tổng quan", icon: LayoutGrid },
   { key: "contributions", label: "Đánh giá", icon: Trophy },
   { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
-  { key: "feedback", label: "Phản hồi", icon: MessageSquareText },
+  { key: "requests", label: "Yêu cầu", icon: ClipboardList },
 ];
 
 const progressTone = (v) => (v >= 60 ? "emerald" : v >= 30 ? "blue" : "amber");
@@ -182,7 +182,7 @@ export default function MentorGroupDetailPage() {
       {p.activeTab === "overview" && <Overview p={p} />}
       {p.activeTab === "contributions" && <Contributions p={p} />}
       {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} includeClosed />}
-      {p.activeTab === "feedback" && <FeedbackPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
+      {p.activeTab === "requests" && <RequestsPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
     </div>
   );
 }

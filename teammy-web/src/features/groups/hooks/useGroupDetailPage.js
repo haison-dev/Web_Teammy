@@ -63,7 +63,7 @@ export const useGroupDetailPage = () => {
   const isLeader = groupMembers.some(
     (m) => (m.role || m.status || "").toLowerCase() === "leader" && (m.email || "").toLowerCase() === currentEmail,
   );
-  const canViewFeedback = isLeader || groupMembers.some(
+  const canViewRequests = isLeader || groupMembers.some(
     (member) => member.id === userInfo?.userId && ["leader", "member"].includes(member.role.toLowerCase()),
   );
   const isMentor = Boolean(mentor && currentEmail && (mentor.email || mentor.userEmail || "").toLowerCase() === currentEmail);
@@ -75,9 +75,9 @@ export const useGroupDetailPage = () => {
   const tabs = useMemo(() => {
     const list = ["overview", "members"];
     if (isLeader && !isReadOnly) list.push("invitations");
-    if (canViewFeedback) list.push("feedback");
+    if (canViewRequests) list.push("requests");
     return list;
-  }, [isLeader, isReadOnly, canViewFeedback]);
+  }, [isLeader, isReadOnly, canViewRequests]);
 
   // Lời mời mentor đang chờ: chỉ tải khi mở tab, lần sau mở lại dùng bộ đệm.
   const pendingQuery = useQuery({

@@ -38,7 +38,7 @@ function GroupAlerts({ overview }) {
                 <li>{group.overdueTasks} việc quá hạn · {group.slippedMilestones} cột mốc trễ</li>
               )}
               {group.feedbackIsStale && (
-                <li>Thiếu nhận xét trong {feedbackStaleDays} ngày · Nhận xét gần nhất: {formatDate(group.lastFeedbackAt)}</li>
+                <li>Mentor chưa giao yêu cầu nào trong {feedbackStaleDays} ngày · Gần nhất: {formatDate(group.lastFeedbackAt)}</li>
               )}
               {group.understaffedWithTopic && <li>Nhóm đã giữ đề tài và thiếu thành viên.</li>}
               {group.inactiveMembers > 0 && <li>{group.inactiveMembers} tài khoản bị vô hiệu hóa vẫn chiếm chỗ trong nhóm.</li>}
