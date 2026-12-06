@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+﻿import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
@@ -43,6 +43,7 @@ const personId = (p) => String(p?.id || p?.userId || p?.memberId || "");
  */
 export const useWorkspaceOverview = ({ page }) => {
   const { groupId, board, currentUserId, canManageStructure, isReadOnly } = page;
+  const [isRoadmapExpanded, setRoadmapExpanded] = useState(false);
   const queryClient = useQueryClient();
   // Dùng chung bộ đệm backlog/cột mốc với các tab Backlog và Cột mốc.
   const enabled = Boolean(groupId) && !isReadOnly;
@@ -142,6 +143,8 @@ export const useWorkspaceOverview = ({ page }) => {
 
   return {
     loaded,
+    isRoadmapExpanded,
+    toggleRoadmap: () => setRoadmapExpanded((expanded) => !expanded),
     steps,
     currentIndex,
     currentStep: steps[currentIndex],
