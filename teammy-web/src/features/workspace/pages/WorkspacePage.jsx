@@ -124,7 +124,7 @@ export default function WorkspacePage() {
           <h1 className="mt-1 font-display text-2xl font-bold text-ink">{page.group?.title || "Không gian làm việc"}</h1>
         </div>
         <div className="flex items-center gap-3">
-          <AvatarStack people={board.groupMembers || []} max={5} size="h-8 w-8" />
+          <AvatarStack people={board.groupMembers || []} max={5} size="sm" />
           <GuideButton guide={guide} />
           {page.canEditWork && (
             <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary px-4 py-2 text-sm">

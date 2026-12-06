@@ -183,6 +183,8 @@ export const GUIDES = {
       { title: "Đánh dấu giờ rảnh", text: "Bấm vào các ô trên bảng tuần để chọn giờ bạn nhận họp (mỗi ô 1 giờ), rồi bấm Lưu giờ rảnh. Mỗi lần lưu áp dụng cho cả tuần đang xem." },
       { title: "Xử lý yêu cầu", text: "Trưởng nhóm của nhóm bạn hướng dẫn sẽ chọn một ô rảnh để gửi yêu cầu. Bấm Xác nhận hoặc Từ chối ở danh sách bên phải." },
       { title: "Địa điểm và link", text: "Buổi họp diễn ra ngoài Teammy. Bấm Sửa thông tin để ghi địa điểm hoặc dán link Meet, Zoom, Teams." },
+      { title: "Lặp lại và nghỉ ngày", text: "Bấm tên ngày (T2, T3...) để chọn hoặc bỏ cả ngày. Lưu xong, bấm Lặp lại các tuần sau để chép giờ rảnh sang tối đa 12 tuần; tuần nào cần nghỉ thì mở tuần đó và bỏ ngày ấy." },
+      { title: "Dời lịch", text: "Bấm Dời lịch ở một lịch hẹn rồi chọn ô rảnh mới trên bảng. Lịch do bạn dời được xác nhận luôn; lịch do nhóm dời cần bạn xác nhận lại." },
     ],
     tip: "Giờ đã có lịch hẹn không bỏ đánh dấu được; hãy hủy lịch hẹn trước.",
   },
@@ -191,7 +193,7 @@ export const GUIDES = {
     steps: [
       { title: "Chọn giờ", text: "Ô xanh là giờ mentor đang rảnh. Ô xám \"Đã kín\" là giờ nhóm khác đã đặt; ô trống là giờ mentor không nhận họp." },
       { title: "Gửi yêu cầu", text: "Trưởng nhóm bấm ô xanh, nhập chủ đề, chọn họp trực tiếp (ghi địa điểm) hoặc trực tuyến (dán link https://) rồi gửi." },
-      { title: "Chờ xác nhận", text: "Mentor xác nhận hoặc từ chối; bạn nhận thông báo ở chuông. Trưởng nhóm có thể sửa thông tin hoặc hủy lịch." },
+      { title: "Chờ xác nhận", text: "Mentor xác nhận hoặc từ chối; bạn nhận thông báo ở chuông. Trưởng nhóm có thể sửa thông tin, hủy lịch hoặc Dời lịch sang ô rảnh khác (mentor phải xác nhận lại)." },
     ],
     tip: "Chỉ đặt lịch được với mentor đang hướng dẫn nhóm của bạn.",
   },
