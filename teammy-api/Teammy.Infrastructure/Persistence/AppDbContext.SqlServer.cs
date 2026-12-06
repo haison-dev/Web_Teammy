@@ -143,7 +143,7 @@ public partial class AppDbContext
         Check<Milestone>(modelBuilder, "ck_milestones_status", "[status] IN ('planned','in_progress','completed','blocked','archived','slipped')");
         Check<ChatSession>(modelBuilder, "ck_chat_sessions_type", "[type] IN ('dm','group','project')");
         Check<Announcement>(modelBuilder, "ck_announcements_scope",
-            "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group')");
+            "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group','students')");
         Check<UserReport>(modelBuilder, "ck_user_reports_status", "[status] IN ('open','in_progress','resolved','dismissed')");
         Check<UserReport>(modelBuilder, "ck_user_reports_target_type", "[target_type] IN ('post','message','task_comment','user','file')");
     }

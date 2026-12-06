@@ -10,6 +10,7 @@ public static class AnnouncementScopes
     public const string Group = "group";
     public const string GroupsWithoutTopic = "groups_without_topic";
     public const string GroupsUnderstaffed = "groups_understaffed";
+    public const string Students = "students";
     public const string StudentsWithoutGroup = "students_without_group";
 
     public static readonly string[] All =
@@ -20,7 +21,8 @@ public static class AnnouncementScopes
         Group,
         GroupsWithoutTopic,
         GroupsUnderstaffed,
-        StudentsWithoutGroup
+        StudentsWithoutGroup,
+        Students
     };
 
     public static bool IsValid(string? scope)
@@ -50,7 +52,9 @@ public sealed record CreateAnnouncementRequest(
     IReadOnlyList<Guid>? TargetUserIds,
     DateTime? PublishAt,
     DateTime? ExpireAt,
-    bool Pinned
+    bool Pinned,
+    Guid? MajorId = null,
+    bool SendToAllStudents = false
 );
 
 public sealed record AnnouncementFilter(
@@ -83,7 +87,8 @@ public sealed record AnnouncementRecipientPreviewRequest(
     IReadOnlyList<Guid>? TargetGroupIds,
     IReadOnlyList<Guid>? TargetUserIds,
     int Page = 1,
-    int PageSize = 50
+    int PageSize = 50,
+    Guid? MajorId = null
 );
 
 public sealed record AnnouncementRecipientPreviewDto(

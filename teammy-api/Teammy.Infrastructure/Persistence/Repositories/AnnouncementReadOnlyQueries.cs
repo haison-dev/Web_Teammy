@@ -84,7 +84,8 @@ public sealed class AnnouncementReadOnlyQueries(AppDbContext db) : IAnnouncement
                 && a.TargetGroupIds.Any(gid => groupIdsArr.Contains(gid)))
             || (a.Scope == AnnouncementScopes.GroupsWithoutTopic && a.TargetGroupIds != null && groupIdsArr.Length > 0
                 && a.TargetGroupIds.Any(gid => groupIdsArr.Contains(gid)))
-            || (a.Scope == AnnouncementScopes.StudentsWithoutGroup && a.TargetUserIds != null
+            || ((a.Scope == AnnouncementScopes.Students || a.Scope == AnnouncementScopes.StudentsWithoutGroup)
+                && a.TargetUserIds != null
                 && a.TargetUserIds.Any(uid => uid == ctx.UserId))
             || (a.Scope == AnnouncementScopes.Semester && a.SemesterId.HasValue && semesterIds.Contains(a.SemesterId.Value))
         );

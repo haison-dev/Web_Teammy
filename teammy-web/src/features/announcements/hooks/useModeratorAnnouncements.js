@@ -1,12 +1,15 @@
 ﻿import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { announcementApi } from "@/features/announcements/api/announcementApi";
+import { announcementQueries } from "@/features/announcements/api/announcementQueries";
+import { useMajors } from "@/features/catalog/hooks/useMajors";
 import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { ANNOUNCEMENT_SCOPES, buildAnnouncementTemplate } from "@/features/announcements/utils/announcementTemplates";
 
-export const RECIPIENT_TYPES = ["withoutTopic", "withoutMembers", "withoutGroups"];
+export const RECIPIENT_TYPES = ["students", "withoutTopic", "withoutMembers", "withoutGroups"];
 
 const toGroupItem = (g) => ({
   type: "group",
@@ -24,40 +27,38 @@ const toGroupItem = (g) => ({
  * Tiêu đề/nội dung tự điền theo mẫu cho tới khi người dùng sửa (isDirty); resetTemplate để điền lại.
  */
 export const useModeratorAnnouncements = () => {
-  const savedUser = useAuthStore((state) => state.userInfo);
+  const majorId = useAuthStore((state) => state.userInfo?.majorId) || undefined;
   const [filterType, setFilterType] = useState("withoutTopic");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [sendToAllStudents, setSendToAllStudents] = useState(false);
+  const [chosenMajorId, setStudentMajorId] = useState(null);
+  const [recipientPage, setRecipientPage] = useState(1);
+  const isGeneral = filterType === "students";
+  const studentMajorId = chosenMajorId ?? majorId ?? "";
+  const { majors } = useMajors({
+    enabled: isGeneral,
+    onError: () => notify.error("Không thể tải danh sách chuyên ngành."),
+  });
   const [title, setTitleState] = useState("");
   const [msg, setMsgState] = useState("");
   const [isDirty, setIsDirty] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [overview, setOverview] = useState(null);
-  const { semesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
+  const { semesters, isLoading: loadingSemesters, selectedSemesterId, setSelectedSemesterId } = useSemesterSelection({
     onError: () => notify.error("Lỗi", "Không thể tải danh sách học kỳ"),
   });
 
-  useEffect(() => {
-    if (!selectedSemesterId) {
-      setOverview(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    announcementApi
-      .getPlanningOverview({ majorId: savedUser?.majorId, semesterId: selectedSemesterId })
-      .then((res) => setOverview(res?.data || null))
-      .catch((error) =>
-        notify.error("Lỗi", getErrorMessage(error) || "Lấy dữ liệu thất bại"),
-      )
-      .finally(() => setLoading(false));
-    // Tải lại khi đổi học kỳ hoặc chuyên ngành.
-  }, [selectedSemesterId, savedUser?.majorId]);
+  const overviewQuery = useQuery(announcementQueries.planningOverview(selectedSemesterId, majorId));
+  const overview = overviewQuery.isError ? null : overviewQuery.data;
+  const studentsQuery = useQuery(announcementQueries.students(selectedSemesterId, studentMajorId || undefined, recipientPage, isGeneral));
+  const recipientQuery = isGeneral ? studentsQuery : overviewQuery;
+  const studentPage = isGeneral && !studentsQuery.isError ? studentsQuery.data : null;
+  const loading = loadingSemesters || recipientQuery.isLoading;
+  const error = recipientQuery.isError ? getErrorMessage(recipientQuery.error, "Không thể tải danh sách người nhận.") : "";
 
   const semester = overview?.semester;
-  const semesterId = semester?.semesterId || overview?.semesterId;
+  const semesterId = isGeneral ? selectedSemesterId : semester?.semesterId || overview?.semesterId;
   const templateContext = {
-    semesterLabel: overview?.semesterLabel || (semester?.season && semester?.year ? `${semester.season} ${semester.year}` : "this semester"),
+    semesterLabel: overview?.semesterLabel || (semester?.season && semester?.year ? `${semester.season} ${semester.year}` : "Học kỳ"),
     majorLabel: overview?.majorName || "",
     semester,
   };
@@ -68,7 +69,7 @@ export const useModeratorAnnouncements = () => {
     withoutGroups: overview?.studentsWithoutGroupCount || 0,
   };
 
-  const list = useMemo(() => {
+  const reminderRecipients = useMemo(() => {
     if (!overview) return [];
     if (filterType === "withoutTopic") return (overview.groupsWithoutTopic || []).map(toGroupItem);
     if (filterType === "withoutMembers") return (overview.groupsWithoutMember || []).map(toGroupItem);
@@ -81,22 +82,51 @@ export const useModeratorAnnouncements = () => {
     }));
   }, [overview, filterType]);
 
-  const selectedItems = useMemo(() => list.filter((x) => selectedIds.includes(x.id)), [list, selectedIds]);
+  const selectedItems = useMemo(() => reminderRecipients.filter((item) => selectedIds.includes(item.id)), [reminderRecipients, selectedIds]);
 
-  // Đổi loại người nhận thì bỏ chọn và dùng lại mẫu.
-  useEffect(() => {
+  const recipients = isGeneral
+    ? (studentPage?.items ?? []).map((student) => ({
+      type: "student",
+      id: student.userId,
+      name: student.displayName || student.email,
+      email: student.email,
+    }))
+    : reminderRecipients;
+  const recipientTotal = isGeneral ? studentPage?.totalCount ?? 0 : recipients.length;
+  const selectedRecipientIds = isGeneral ? selectedIds : selectedItems.map((item) => item.id);
+  const allSelected = isGeneral ? sendToAllStudents : recipientTotal > 0 && selectedRecipientIds.length === recipientTotal;
+  const selectedCount = isGeneral && sendToAllStudents ? recipientTotal : selectedRecipientIds.length;
+  const canSend = !loading && !error && !sending && Boolean(semesterId && selectedCount && title.trim() && msg.trim());
+
+  const clearSelection = () => {
     setSelectedIds([]);
+    setSendToAllStudents(false);
+  };
+
+  const changeSelectionContext = (setValue) => (value) => {
+    setValue(value);
+    clearSelection();
+    setRecipientPage(1);
+  };
+
+  const changeFilterType = (value) => {
+    if (value === filterType) return;
+    changeSelectionContext(setFilterType)(value);
     setIsDirty(false);
-  }, [filterType]);
+    if (value === "students") {
+      setTitleState("");
+      setMsgState("");
+    }
+  };
 
   useEffect(() => {
-    if (!overview || isDirty) return;
+    if (isGeneral || !overview || isDirty) return;
     const tpl = buildAnnouncementTemplate(filterType, templateContext, selectedItems);
     setTitleState(tpl.title);
     setMsgState(tpl.content);
     // templateContext suy ra từ overview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterType, overview, selectedItems, isDirty]);
+  }, [filterType, overview, selectedItems, isDirty, isGeneral]);
 
   const resetTemplate = async () => {
     if (!overview) return;
@@ -118,9 +148,7 @@ export const useModeratorAnnouncements = () => {
   };
 
   const send = async () => {
-    if (!selectedIds.length) return notify.info("Vui lòng chọn ít nhất một sinh viên hoặc nhóm để thông báo.");
-    if (!title.trim()) return notify.info("Vui lòng nhập tiêu đề thông báo.");
-    if (!msg.trim()) return notify.info("Vui lòng nhập nội dung thông báo.");
+    if (!canSend) return;
 
     setSending(true);
     try {
@@ -132,10 +160,12 @@ export const useModeratorAnnouncements = () => {
         content: msg.trim(),
         targetRole: null,
         pinned: false,
-        ...(scope === "students_without_group" ? { targetUserIds: selectedIds } : { targetGroupIds: selectedIds }),
+        ...(isGeneral
+          ? { majorId: studentMajorId || undefined, sendToAllStudents, targetUserIds: sendToAllStudents ? undefined : selectedRecipientIds }
+          : scope === "students_without_group" ? { targetUserIds: selectedRecipientIds } : { targetGroupIds: selectedRecipientIds }),
       });
       notify.success("Gửi thành công");
-      setSelectedIds([]);
+      clearSelection();
       setIsDirty(false);
     } catch (error) {
       notify.error("Lỗi", getErrorMessage(error) || "Gửi thông báo thất bại");
@@ -147,20 +177,42 @@ export const useModeratorAnnouncements = () => {
 
   return {
     loading,
+    error,
+    retry: recipientQuery.refetch,
     semesters,
     selectedSemesterId,
-    setSelectedSemesterId,
+    setSelectedSemesterId: (id) => {
+      changeSelectionContext(setSelectedSemesterId)(id);
+      if (!isGeneral) setIsDirty(false);
+    },
+    isGeneral,
+    majors,
+    studentMajorId,
+    setStudentMajorId: changeSelectionContext(setStudentMajorId),
     semesterLabel: templateContext.semesterLabel,
-    majorLabel: templateContext.majorLabel,
+    majorLabel: isGeneral ? majors.find((major) => major.majorId === studentMajorId)?.majorName || "Tất cả chuyên ngành" : overview ? templateContext.majorLabel || "Tất cả chuyên ngành" : "",
     counts,
     filterType,
-    setFilterType,
-    recipients: list,
-    selectedIds,
-    selectedCount: selectedIds.length,
+    setFilterType: changeFilterType,
+    recipients,
+    recipientTotal,
+    recipientPage: studentPage?.page ?? recipientPage,
+    recipientPages: Math.ceil(recipientTotal / (studentPage?.pageSize || 50)),
+    setRecipientPage,
+    selectedIds: selectedRecipientIds,
+    selectedCount,
+    allSelected,
+    sendToAllStudents,
     toggleSelect: (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
-    selectAll: () => setSelectedIds(list.map((x) => x.id)),
-    clearSelection: () => setSelectedIds([]),
+    selectAll: () => {
+      if (isGeneral) {
+        setSelectedIds([]);
+        setSendToAllStudents(true);
+      } else {
+        setSelectedIds(recipients.map((item) => item.id));
+      }
+    },
+    clearSelection,
     title,
     setTitle: (value) => {
       setTitleState(value);
@@ -174,6 +226,7 @@ export const useModeratorAnnouncements = () => {
     isDirty,
     resetTemplate,
     sending,
+    canSend,
     send,
   };
 };

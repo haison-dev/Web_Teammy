@@ -193,7 +193,7 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                     b.ToTable("announcements", "teammy", t =>
                         {
-                            t.HasCheckConstraint("ck_announcements_scope", "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group')");
+                            t.HasCheckConstraint("ck_announcements_scope", "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group','students')");
                         });
                 });
 
