@@ -524,14 +524,21 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
             actualEndDate = DateOnly.MaxValue;
         }
 
-        // Lấy các cột mốc
+        DateTime? startUtc = filterByDate
+            ? DateTime.SpecifyKind(actualStartDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+            : null;
+        DateTime? endUtc = filterByDate
+            ? DateTime.SpecifyKind(actualEndDate.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc)
+            : null;
+
+        // Lấy các cột mốc: thanh Gantt chạy từ ngày tạo đến ngày hạn nên lấy mọi cột mốc giao với khoảng đã chọn.
         var milestonesQuery = db.Milestones.AsNoTracking()
             .Where(m => m.GroupId == groupId);
 
-        if (filterByDate)
+        if (filterByDate && endUtc.HasValue)
         {
             milestonesQuery = milestonesQuery.Where(m =>
-                m.TargetDate == null || (m.TargetDate >= actualStartDate && m.TargetDate <= actualEndDate));
+                m.CreatedAt <= endUtc.Value && (m.TargetDate == null || m.TargetDate >= actualStartDate));
         }
 
         var milestones = await milestonesQuery
@@ -540,36 +547,80 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
                 m.MilestoneId,
                 m.Name,
                 m.Status,
+                m.CreatedAt,
                 m.TargetDate,
                 m.CompletedAt,
                 m.Description,
                 Total = m.MilestoneItems.Count(),
-                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed")
+                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
+                Items = m.MilestoneItems.Select(mi => new
+                {
+                    mi.BacklogItem.BacklogItemId,
+                    mi.BacklogItem.Title,
+                    mi.BacklogItem.Status,
+                    mi.BacklogItem.Priority,
+                    mi.BacklogItem.CreatedAt,
+                    mi.BacklogItem.DueDate,
+                    mi.BacklogItem.OwnerUserId
+                }).ToList()
             })
             .ToListAsync(ct);
+
+        // Người thực hiện của từng mục backlog: người được giao ở các task, không có thì lấy người phụ trách.
+        var milestoneItemIds = milestones.SelectMany(m => m.Items).Select(i => i.BacklogItemId).Distinct().ToList();
+        var itemAssigneeRows = await (
+            from ta in db.TaskAssignments.AsNoTracking()
+            join t in db.Tasks.AsNoTracking() on ta.TaskId equals t.TaskId
+            where t.BacklogItemId != null && milestoneItemIds.Contains(t.BacklogItemId.Value)
+            select new { BacklogItemId = t.BacklogItemId!.Value, ta.UserId }
+        ).Distinct().ToListAsync(ct);
+
+        var assigneeUserIds = itemAssigneeRows.Select(r => r.UserId)
+            .Concat(milestones.SelectMany(m => m.Items).Where(i => i.OwnerUserId.HasValue).Select(i => i.OwnerUserId!.Value))
+            .Distinct()
+            .ToList();
+        var assigneeUsers = await db.Users.AsNoTracking()
+            .Where(u => assigneeUserIds.Contains(u.UserId))
+            .Select(u => new TimelineAssigneeVm(u.UserId, u.DisplayName, u.AvatarUrl))
+            .ToDictionaryAsync(u => u.UserId, ct);
+        var assigneesByItem = itemAssigneeRows
+            .Where(r => assigneeUsers.ContainsKey(r.UserId))
+            .GroupBy(r => r.BacklogItemId)
+            .ToDictionary(g => g.Key, g => g.Select(r => assigneeUsers[r.UserId]).ToList());
 
         var todayDateOnly = DateOnly.FromDateTime(DateTime.UtcNow);
         var milestoneVms = milestones.Select(m => new TimelineMilestoneVm(
             m.MilestoneId,
             m.Name,
             m.Status,
+            DateOnly.FromDateTime(m.CreatedAt),
             m.TargetDate,
             m.CompletedAt,
             m.Description,
             m.Total,
             m.Completed,
             CalculatePercent(m.Completed, m.Total),
-            m.TargetDate.HasValue && m.TargetDate.Value < todayDateOnly && m.Status != "completed" && m.Status != "archived"
+            m.TargetDate.HasValue && m.TargetDate.Value < todayDateOnly && m.Status != "completed" && m.Status != "archived",
+            m.Items
+                .OrderBy(i => i.DueDate ?? DateTime.MaxValue)
+                .ThenBy(i => i.CreatedAt)
+                .Select(i => new TimelineMilestoneItemVm(
+                    i.BacklogItemId,
+                    i.Title,
+                    i.Status,
+                    i.Priority,
+                    DateOnly.FromDateTime(i.CreatedAt),
+                    i.DueDate.HasValue ? DateOnly.FromDateTime(i.DueDate.Value) : null,
+                    assigneesByItem.TryGetValue(i.BacklogItemId, out var people)
+                        ? people
+                        : i.OwnerUserId.HasValue && assigneeUsers.TryGetValue(i.OwnerUserId.Value, out var owner)
+                            ? new List<TimelineAssigneeVm> { owner }
+                            : new List<TimelineAssigneeVm>()))
+                .ToList()
         )).ToList();
 
         // Lấy tasks với due_date trong range
         var nowUtc = DateTime.UtcNow;
-        DateTime? startUtc = filterByDate
-            ? DateTime.SpecifyKind(actualStartDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
-            : null;
-        DateTime? endUtc = filterByDate
-            ? DateTime.SpecifyKind(actualEndDate.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc)
-            : null;
 
         var tasksQuery = db.Tasks.AsNoTracking()
             .Where(t => t.GroupId == groupId);

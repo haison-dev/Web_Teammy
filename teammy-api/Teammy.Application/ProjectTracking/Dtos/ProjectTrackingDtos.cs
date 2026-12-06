@@ -212,13 +212,31 @@ public sealed record TimelineMilestoneVm(
     Guid MilestoneId,
     string Name,
     string Status,
+    DateOnly StartDate,
     DateOnly? TargetDate,
     DateTime? CompletedAt,
     string? Description,
     int TotalItems,
     int CompletedItems,
     decimal CompletionPercent,
-    bool IsOverdue
+    bool IsOverdue,
+    IReadOnlyList<TimelineMilestoneItemVm> Items
+);
+
+public sealed record TimelineAssigneeVm(
+    Guid UserId,
+    string DisplayName,
+    string? AvatarUrl
+);
+
+public sealed record TimelineMilestoneItemVm(
+    Guid BacklogItemId,
+    string Title,
+    string Status,
+    string? Priority,
+    DateOnly StartDate,
+    DateOnly? DueDate,
+    IReadOnlyList<TimelineAssigneeVm> Assignees
 );
 
 public sealed record TimelineTaskVm(

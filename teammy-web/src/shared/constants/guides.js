@@ -15,7 +15,7 @@ export const GUIDES = {
   semesterStudents: {"title":"Sinh viên theo học kỳ","steps":["Chọn học kỳ để xem danh sách sinh viên đủ điều kiện và trạng thái tài khoản.","Tải mẫu Excel, điền email, họ tên, mã sinh viên rồi bấm Nhập danh sách. Người chưa có tài khoản được tạo tài khoản kèm mật khẩu tạm trong tệp kết quả.","Sinh viên đã có tài khoản thì tìm và thêm ở mục Thêm sinh viên đã có tài khoản. Sinh viên mất mật khẩu tạm thì bấm Cấp lại mật khẩu tạm."],"tip":"Tệp mật khẩu tạm chỉ tải được một lần. Gửi riêng cho từng sinh viên rồi xóa tệp."},
   topicManagement: {"title":"Quản lý đề tài","steps":["Thêm đề tài, nhập email mentor phụ trách (nhiều mentor ngăn cách bằng dấu phẩy).","Nhập nhiều đề tài cùng lúc bằng gói Excel ở nút Nhập Excel.","Đề tài đã có nhóm nhận thì không xóa được; muốn đổi đề tài của nhóm, dùng trang Giám sát nhóm."]},
   mentorNotifications: {"title":"Thông báo của mentor","steps":["Xem các loại thông báo bạn nhận: lời mời hướng dẫn, công việc của nhóm và yêu cầu đóng nhóm.","Bấm chuông trên thanh điều hướng để xem thông báo mới nhất."]},
-  moderatorAnnouncements: {"title":"Gửi thông báo nhắc nhở","steps":["Chọn loại người nhận: nhóm chưa có đề tài, nhóm thiếu thành viên hoặc sinh viên chưa có nhóm.","Tích chọn người nhận ở cột trái, sửa tiêu đề và nội dung mẫu ở cột phải rồi bấm Gửi thông báo.","Bấm Dùng lại mẫu để thay nội dung đang sửa bằng nội dung mẫu."]},
+  moderatorAnnouncements: {"title":"Gửi thông báo cho sinh viên","steps":["Với Thông báo chung, chọn học kỳ và chuyên ngành, sau đó chọn tất cả sinh viên hoặc tích chọn từng người.","Với thông báo nhắc nhở, chọn loại người nhận: nhóm chưa có đề tài, nhóm thiếu thành viên hoặc sinh viên chưa có nhóm.","Tích chọn người nhận ở cột trái, sửa tiêu đề và nội dung mẫu ở cột phải rồi bấm Gửi thông báo.","Bấm Dùng lại mẫu để thay nội dung đang sửa bằng nội dung mẫu."]},
   catalogMajors: {"title":"Chuyên ngành","steps":["Thêm, sửa tên chuyên ngành hoặc nhập từ Excel.","Chuyên ngành dùng để xếp sinh viên, nhóm và đề tài; nhóm chỉ nhận thành viên cùng chuyên ngành."]},
   catalogPositions: {"title":"Vị trí theo chuyên ngành","steps":["Mỗi vị trí thuộc một chuyên ngành, sinh viên chọn vị trí mong muốn trong hồ sơ.","Thêm, sửa hoặc nhập vị trí từ Excel."]},
   catalogSkills: {"title":"Danh mục kỹ năng","steps":["Kỹ năng dùng cho hồ sơ sinh viên, nhóm, đề tài và bài tuyển.","Khai báo tên gọi khác để tìm kiếm khớp cả cách viết khác nhau."]},
@@ -123,8 +123,8 @@ export const GUIDES = {
       { title: "Liệt kê hạng mục (Backlog)", text: "Ghi mọi việc cần làm của đồ án thành từng hạng mục." },
       { title: "Chia giai đoạn (Cột mốc)", text: "Trưởng nhóm tạo cột mốc có hạn chót và gán hạng mục vào từng giai đoạn." },
       { title: "Giao việc (Bảng)", text: "Đưa hạng mục sắp làm lên bảng, chọn người thực hiện và hạn cho từng công việc." },
-      { title: "Cập nhật tiến độ", text: "Kéo thẻ sang cột kế tiếp mỗi khi bắt đầu hoặc làm xong. Mọi người thấy ngay." },
-      { title: "Theo dõi", text: "Xem Dòng thời gian, Báo cáo đóng góp và nhật ký Hoạt động của nhóm." },
+      { title: "Cập nhật tiến độ", text: "Kéo thẻ sang cột kế tiếp khi bắt đầu hoặc làm xong. Mở Lịch để xem hạn các cột mốc." },
+      { title: "Theo dõi", text: "Xem Báo cáo đóng góp, Đánh giá và nhật ký Hoạt động của nhóm." },
     ],
     tip: "Không biết làm gì tiếp? Mở tab Tổng quan: hệ thống chỉ ra bước nhóm đang ở và nút đi thẳng tới đó.",
   },
@@ -167,10 +167,17 @@ export const GUIDES = {
     ],
     tip: "Việc chỉ được tính là xong khi nằm ở cột đánh dấu \"hoàn thành\". Hãy giao người thực hiện và đặt hạn cho từng công việc để điểm phản ánh đúng.",
   },
+  workspaceTimeline: {
+    title: "Xem lịch cột mốc",
+    steps: [
+      "Dùng mũi tên để chuyển tháng hoặc bấm Hôm nay để quay về tháng hiện tại.",
+      "Mỗi cột mốc là một thanh chạy từ ngày tạo đến hạn, phần tô đậm là tiến độ; công việc của cột mốc nằm ngay bên dưới, kèm avatar người thực hiện. Bấm thanh cột mốc để xem công việc liên quan.",
+      "Giữ chuột kéo ngang để xem thanh dài hơn một tháng; lịch hiện cả tháng trước và tháng sau. Bấm Ẩn công việc để chỉ xem các cột mốc.",
+    ],
+  },
   workspaceTracking: {
     title: "Theo dõi tiến độ",
     steps: [
-      { title: "Dòng thời gian", text: "Các cột mốc theo thời gian và tiến độ của từng cột mốc." },
       { title: "Báo cáo", text: "Tổng hợp công việc theo trạng thái và điểm đóng góp của từng thành viên." },
       { title: "Đánh giá", text: "Điểm hiệu suất của từng thành viên theo việc được giao, độ phức tạp và tiến độ." },
       { title: "Hoạt động", text: "Nhật ký ai làm gì, khi nào; cập nhật theo thời gian thực." },

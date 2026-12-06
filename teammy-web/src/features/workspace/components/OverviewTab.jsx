@@ -1,4 +1,5 @@
-﻿import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardList, ListChecks, UserX } from "lucide-react";
+﻿import { useId } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ClipboardList, ListChecks, UserX } from "lucide-react";
 import JourneyTrack from "@/features/groups/components/JourneyTrack";
 import { DueChip, PriorityBadge } from "@/features/workspace/components/WorkspaceBits";
 import { useWorkspaceOverview } from "@/features/workspace/hooks/useWorkspaceOverview";
@@ -19,59 +20,76 @@ function Stat({ icon, label, value, tone = "text-ink" }) {
 }
 
 export default function OverviewTab({ page, onAction }) {
-  const { steps, currentIndex, currentStep, stats } = useWorkspaceOverview({ page });
+  const { steps, currentIndex, currentStep, stats, isRoadmapExpanded, toggleRoadmap } = useWorkspaceOverview({ page });
+  const roadmapDetailsId = useId();
   const canAct = !page.isReadOnly;
 
   return (
     <div className="space-y-5">
       {/* Lộ trình */}
-      <section className="card-raised p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-ink">Lộ trình làm đồ án trên workspace</h2>
-          <span className="text-sm text-ink-faint">
-            Bước {currentIndex + 1}/{steps.length}
-          </span>
+      <section className="card-raised px-4 py-4 sm:px-6">
+        <div className="flex items-start gap-1 sm:gap-3">
+          <JourneyTrack journey={{ steps, currentIndex }} className="min-w-0 flex-1" />
+          <button
+            type="button"
+            onClick={toggleRoadmap}
+            aria-expanded={isRoadmapExpanded}
+            aria-controls={roadmapDetailsId}
+            aria-label={isRoadmapExpanded ? "Thu gọn lộ trình" : "Mở chi tiết lộ trình"}
+            title={isRoadmapExpanded ? "Thu gọn lộ trình" : "Mở chi tiết lộ trình"}
+            className="btn-icon size-9 shrink-0"
+          >
+            <ChevronDown size={18} className={isRoadmapExpanded ? "rotate-180" : ""} />
+          </button>
         </div>
-        <JourneyTrack journey={{ steps, currentIndex }} className="mt-5" />
 
-        {/* Bước cần làm bây giờ */}
-        <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 font-display text-lg font-bold text-white">
-            {currentIndex + 1}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">Việc nên làm bây giờ</p>
-            <p className="mt-0.5 font-semibold text-ink">{currentStep.title}</p>
-            <p className="mt-1 text-sm leading-6 text-ink-soft">{currentStep.text}</p>
+        <div id={roadmapDetailsId} hidden={!isRoadmapExpanded}>
+          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-ink">Lộ trình làm đồ án trên workspace</h2>
+            <span className="text-sm text-ink-faint">
+              Bước {currentIndex + 1}/{steps.length}
+            </span>
           </div>
-          {canAct && (
-            <button type="button" onClick={() => onAction(currentStep.action.tab)} className="btn-primary px-4 py-2 text-sm">
-              {currentStep.action.label} <ArrowRight size={16} />
-            </button>
-          )}
-        </div>
 
-        {/* Toàn bộ các bước */}
-        <ol className="mt-5 divide-y divide-line">
-          {steps.map((step, i) => (
-            <li key={step.key} className="flex flex-wrap items-center gap-3 py-3">
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  step.done ? "bg-emerald-500 text-white" : i === currentIndex ? "bg-brand-500 text-white" : "border-2 border-line-strong text-ink-faint"
-                }`}
-              >
-                {step.done ? <CheckCircle2 size={15} /> : i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className={`text-sm font-semibold ${i === currentIndex ? "text-ink" : "text-ink-soft"}`}>{step.title}</p>
-                <p className="text-xs text-ink-faint">{step.status}</p>
-              </div>
-              <button type="button" onClick={() => onAction(step.action.tab === "create" && !canAct ? "board" : step.action.tab)} className="btn-ghost px-3 py-1.5 text-xs">
-                {step.action.label}
+          {/* Bước cần làm bây giờ */}
+          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 font-display text-lg font-bold text-white">
+              {currentIndex + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">Việc nên làm bây giờ</p>
+              <p className="mt-0.5 font-semibold text-ink">{currentStep.title}</p>
+              <p className="mt-1 text-sm leading-6 text-ink-soft">{currentStep.text}</p>
+            </div>
+            {canAct && (
+              <button type="button" onClick={() => onAction(currentStep.action.tab)} className="btn-primary px-4 py-2 text-sm">
+                {currentStep.action.label} <ArrowRight size={16} />
               </button>
-            </li>
-          ))}
-        </ol>
+            )}
+          </div>
+
+          {/* Toàn bộ các bước */}
+          <ol className="mt-5 divide-y divide-line">
+            {steps.map((step, i) => (
+              <li key={step.key} className="flex flex-wrap items-center gap-3 py-3">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    step.done ? "bg-emerald-500 text-white" : i === currentIndex ? "bg-brand-500 text-white" : "border-2 border-line-strong text-ink-faint"
+                  }`}
+                >
+                  {step.done ? <CheckCircle2 size={15} /> : i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-semibold ${i === currentIndex ? "text-ink" : "text-ink-soft"}`}>{step.title}</p>
+                  <p className="text-xs text-ink-faint">{step.status}</p>
+                </div>
+                <button type="button" onClick={() => onAction(step.action.tab === "create" && !canAct ? "board" : step.action.tab)} className="btn-ghost px-3 py-1.5 text-xs">
+                  {step.action.label}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* Số liệu nhanh */}

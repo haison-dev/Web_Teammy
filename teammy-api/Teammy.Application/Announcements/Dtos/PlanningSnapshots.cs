@@ -3,7 +3,7 @@
 public sealed record UnassignedStudentSnapshot(
     Guid UserId,
     string DisplayName,
-    Guid MajorId,
+    Guid? MajorId,
     string? PrimaryRole,
     string? SkillsJson
 );

@@ -88,7 +88,19 @@ public sealed class AnnouncementService(
         );
 
         var recipients = await recipientQueries.ResolveRecipientsAsync(
-            command.Scope, command.SemesterId, command.TargetRole, null, targetGroupIds, targetUserIds, ct);
+            command.Scope, command.SemesterId, command.TargetRole, null, targetGroupIds, targetUserIds, ct, request.MajorId);
+        if (normalizedScope == AnnouncementScopes.Students)
+        {
+            if (recipients.Count == 0)
+                throw new BadRequestException("Không có sinh viên phù hợp để nhận thông báo.");
+
+            var recipientIds = recipients.Select(recipient => recipient.UserId).ToArray();
+            if (targetUserIds is not null && !targetUserIds.ToHashSet().SetEquals(recipientIds))
+                throw new BadRequestException("Có sinh viên không còn thuộc phạm vi gửi. Vui lòng tải lại danh sách người nhận.");
+
+            command = command with { TargetUserIds = recipientIds };
+        }
+
         var created = await repository.CreateAsync(command, ct);
 
         if (recipients.Count > 0)
@@ -102,7 +114,7 @@ public sealed class AnnouncementService(
     public async Task<AnnouncementRecipientPreviewDto> PreviewRecipientsAsync(Guid currentUserId, AnnouncementRecipientPreviewRequest request, CancellationToken ct)
     {
         var scope = NormalizeScope(request.Scope);
-        ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds);
+        ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds, request.MajorId);
         await EnsureSenderCanTargetAsync(currentUserId, scope, request.TargetGroupIds, ct);
         var normalizedRole = NormalizeRole(request.TargetRole);
         var (page, pageSize) = NormalizePagination(request.Page, request.PageSize);
@@ -116,7 +128,8 @@ public sealed class AnnouncementService(
             request.TargetUserIds,
             page,
             pageSize,
-            ct);
+            ct,
+            request.MajorId);
         return new AnnouncementRecipientPreviewDto(scope, request.SemesterId, normalizedRole, request.TargetGroupIds, request.TargetUserIds, recipients);
     }
 
@@ -168,7 +181,16 @@ public sealed class AnnouncementService(
         if (string.IsNullOrWhiteSpace(request.Content))
             throw new BadRequestException("Vui lòng nhập nội dung.");
 
-        ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds);
+        ValidateScopeFilters(scope, request.SemesterId, request.TargetRole, request.TargetGroupIds, request.TargetUserIds, request.MajorId);
+        if (scope == AnnouncementScopes.Students)
+        {
+            if (request.SendToAllStudents == (request.TargetUserIds is { Count: > 0 }))
+                throw new BadRequestException("Vui lòng chọn gửi cho tất cả hoặc chọn từng sinh viên.");
+        }
+        else if (request.SendToAllStudents)
+        {
+            throw new BadRequestException("Chỉ có thông báo chung cho sinh viên mới dùng tùy chọn gửi cho tất cả.");
+        }
     }
 
     private static void ValidateScopeFilters(
@@ -176,7 +198,8 @@ public sealed class AnnouncementService(
         Guid? semesterId,
         string? targetRole,
         IReadOnlyList<Guid>? targetGroupIds,
-        IReadOnlyList<Guid>? targetUserIds)
+        IReadOnlyList<Guid>? targetUserIds,
+        Guid? majorId)
     {
         if (targetGroupIds is { Count: 0 })
             throw new BadRequestException("TargetGroupIds phải để trống hoặc có ít nhất một phần tử.");
@@ -188,8 +211,9 @@ public sealed class AnnouncementService(
             case AnnouncementScopes.Semester:
             case AnnouncementScopes.GroupsWithoutTopic:
             case AnnouncementScopes.GroupsUnderstaffed:
+            case AnnouncementScopes.Students:
             case AnnouncementScopes.StudentsWithoutGroup:
-                if (!semesterId.HasValue)
+                if (!semesterId.HasValue || semesterId == Guid.Empty)
                     throw new BadRequestException("Phạm vi này bắt buộc có SemesterId.");
                 break;
             case AnnouncementScopes.Role:
@@ -206,8 +230,12 @@ public sealed class AnnouncementService(
             throw new BadRequestException("Phạm vi nhóm không dùng TargetUserIds.");
         if (targetGroupIds is { Count: > 0 } && scope is not (AnnouncementScopes.Group or AnnouncementScopes.GroupsWithoutTopic or AnnouncementScopes.GroupsUnderstaffed))
             throw new BadRequestException("TargetGroupIds chỉ dùng cho phạm vi group, groups_without_topic và groups_understaffed.");
-        if (targetUserIds is { Count: > 0 } && scope != AnnouncementScopes.StudentsWithoutGroup)
-            throw new BadRequestException("TargetUserIds chỉ dùng cho phạm vi students_without_group.");
+        if (targetUserIds is { Count: > 0 } && scope is not (AnnouncementScopes.Students or AnnouncementScopes.StudentsWithoutGroup))
+            throw new BadRequestException("Chỉ phạm vi sinh viên mới nhận danh sách sinh viên cụ thể.");
+        if (majorId.HasValue && (scope != AnnouncementScopes.Students || majorId == Guid.Empty))
+            throw new BadRequestException("Chuyên ngành chỉ dùng cho thông báo chung dành cho sinh viên.");
+        if (scope == AnnouncementScopes.Students && !string.IsNullOrWhiteSpace(targetRole))
+            throw new BadRequestException("Phạm vi sinh viên không dùng TargetRole.");
     }
 
     private static (int Page, int PageSize) NormalizePagination(int page, int pageSize)

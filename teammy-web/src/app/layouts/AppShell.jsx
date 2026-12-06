@@ -4,8 +4,10 @@ import { Bell, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import Avatar from "@/shared/components/Avatar";
 import Logo from "@/shared/components/Logo";
 import { useClickOutside } from "@/shared/hooks/useClickOutside";
+import { useDocumentTitle } from "@/shared/hooks/useDocumentTitle";
 import { useThemeStore } from "@/shared/stores/themeStore";
 import NavMenu, { NavItem } from "./NavMenu";
+import { findActiveMenuLabel } from "./roleMenus";
 
 // Khung chung sau khi đăng nhập cho mọi vai trò: thanh trên mỏng (logo, menu dạng viên thuốc, chuông, tài khoản).
 // Màn hình hẹp: menu xuống dòng thứ hai và cuộn ngang. Mọi trang dùng chung một bề rộng (CONTAINER)
@@ -113,6 +115,9 @@ function AccountMenu({ userInfo, role, profilePath, onSignOut }) {
 }
 
 export default function AppShell({ menus, homePath, profilePath, userInfo, role, bell, onSignOut, children }) {
+  const { pathname } = useLocation();
+  // Tab trình duyệt hiện tên mục menu đang mở.
+  useDocumentTitle(findActiveMenuLabel(menus, pathname));
   const compact = menus.length > 7;
   const nav = menus.map((item) =>
     item.children ? <NavMenu key={item.key} item={item} compact={compact} /> : <NavItem key={item.key} item={item} compact={compact} />,

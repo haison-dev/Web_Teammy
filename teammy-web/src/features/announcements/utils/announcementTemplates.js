@@ -1,5 +1,6 @@
 ﻿/** Loại người nhận → scope gửi lên backend. */
 export const ANNOUNCEMENT_SCOPES = {
+  students: "students",
   withoutTopic: "groups_without_topic",
   withoutMembers: "groups_understaffed",
   withoutGroups: "students_without_group",
