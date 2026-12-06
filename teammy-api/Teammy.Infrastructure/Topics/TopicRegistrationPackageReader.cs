@@ -7,14 +7,15 @@ using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Topics.Dtos;
-using Teammy.Application.Common.Utils;
+using System.Runtime.CompilerServices;
 
 namespace Teammy.Infrastructure.Topics;
 
-public sealed class TopicRegistrationPackageImportService : ITopicImportService
+public sealed class TopicRegistrationPackageReader(
+    IMajorReadOnlyQueries majorQueries,
+    ISkillDictionaryReadOnlyQueries skillDictionary) : ITopicImportPackageReader
 {
     private static readonly string[] Headers = TopicImportColumns.All;
-    private static readonly string[] AllowedStatuses = { "open", "closed", "archived" };
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".docx", ".txt" };
     private const string LegacyRegistrationHeader = "RegistrationFile";
     private static readonly char[] SkillTokenSeparators =
@@ -22,35 +23,9 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         '\n', '\r', ',', ';', '-', '–', '—', '/', '\\', '|', '•', '○', '●', '◦', '\t', '&', '+', ':'
     };
 
-    private readonly ITopicWriteRepository _repo;
-    private readonly ITopicReadOnlyQueries _read;
-    private readonly ISemesterWriteRepository _semesters;
-    private readonly IMentorLookupService _mentorLookup;
-    private readonly ITopicMentorService _topicMentors;
-    private readonly IMajorReadOnlyQueries _majorQueries;
-    private readonly ISkillDictionaryReadOnlyQueries _skillDictionary;
-
-    public TopicRegistrationPackageImportService(
-        ITopicWriteRepository repo,
-        ITopicReadOnlyQueries read,
-        ISemesterWriteRepository semesters,
-        IMentorLookupService mentorLookup,
-        ITopicMentorService topicMentors,
-        IMajorReadOnlyQueries majorQueries,
-        ISkillDictionaryReadOnlyQueries skillDictionary)
-    {
-        _repo = repo;
-        _read = read;
-        _semesters = semesters;
-        _mentorLookup = mentorLookup;
-        _topicMentors = topicMentors;
-        _majorQueries = majorQueries;
-        _skillDictionary = skillDictionary;
-    }
-
     public async Task<byte[]> BuildTemplateAsync(CancellationToken ct)
     {
-        var majors = await _majorQueries.GetAllMajorNamesAsync(ct);
+        var majors = await majorQueries.GetAllMajorNamesAsync(ct);
         var sampleMajor1 = majors.FirstOrDefault() ?? "Software Engineering";
         var sampleMajor2 = majors.Skip(1).FirstOrDefault() ?? majors.FirstOrDefault() ?? "Information Systems";
 
@@ -105,7 +80,8 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         return zipStream.ToArray();
     }
 
-    public async Task<TopicImportResult> ImportAsync(Stream packageStream, Guid performedBy, CancellationToken ct)
+    public async IAsyncEnumerable<TopicImportPackageRow> ReadRowsAsync(
+        Stream packageStream, [EnumeratorCancellation] CancellationToken ct)
     {
         using var packageBuffer = new MemoryStream();
         await packageStream.CopyToAsync(packageBuffer, ct);
@@ -137,304 +113,35 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         var documents = BuildDocumentLookup(archive, workbookEntry);
         var skillTokens = await LoadSkillDictionaryAsync(ct);
 
-        int total = 0, created = 0, updated = 0, skipped = 0;
-        var errors = new List<string>();
-        var seenTopicKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        for (int row = 2; row <= lastRow; row++)
+        for (var row = 2; row <= lastRow; row++)
         {
             ct.ThrowIfCancellationRequested();
-
-            string rawSemester = sheet.Cell(row, semesterColumn).GetString().Trim();
-            string title = sheet.Cell(row, titleColumn).GetString().Trim();
-            string description = sheet.Cell(row, descriptionColumn).GetString().Trim();
-            string registrationPath = registrationColumn > 0 ? sheet.Cell(row, registrationColumn).GetString().Trim() : string.Empty;
-            string statusRaw = sheet.Cell(row, statusColumn).GetString().Trim();
-            string majorName = sheet.Cell(row, majorColumn).GetString().Trim();
-            string mentorRaw = sheet.Cell(row, mentorColumn).GetString().Trim();
-
-            if (string.IsNullOrWhiteSpace(rawSemester) && string.IsNullOrWhiteSpace(title))
+            var semester = sheet.Cell(row, semesterColumn).GetString().Trim();
+            var title = sheet.Cell(row, titleColumn).GetString().Trim();
+            if (semester.Length == 0 && title.Length == 0)
                 continue;
 
-            total++;
+            var data = new TopicImportPayloadRow(
+                row, semester, title,
+                sheet.Cell(row, descriptionColumn).GetString().Trim(),
+                sheet.Cell(row, statusColumn).GetString().Trim(),
+                sheet.Cell(row, majorColumn).GetString().Trim(),
+                ParseMentorEmails(sheet.Cell(row, mentorColumn).GetString()));
 
-            if (string.IsNullOrWhiteSpace(rawSemester))
+            IReadOnlyList<string>? tags = null;
+            if (semester.Length > 0 && title.Length > 0)
             {
-                errors.Add($"Dòng {row}: thiếu SemesterCode");
-                skipped++;
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                errors.Add($"Dòng {row}: thiếu Title");
-                skipped++;
-                continue;
-            }
-
-            // Không cho trùng tên đề tài trong cùng học kỳ ở một gói import.
-            var dupKey = $"{rawSemester.Trim()}|{title.Trim()}";
-            if (!seenTopicKeys.Add(dupKey))
-            {
-                errors.Add($"Dòng {row}: Title '{title}' bị trùng trong học kỳ '{rawSemester}' (không được phép)");
-                skipped++;
-                continue;
-            }
-
-            // Tệp mô tả không bắt buộc; nếu có thì chỉ đọc để nhận diện kỹ năng.
-            var entry = ResolveDocument(title, registrationPath, documents);
-
-            Guid semesterId;
-            try
-            {
-                semesterId = await _semesters.EnsureByCodeAsync(rawSemester, ct);
-            }
-            catch (AppException ex)
-            {
-                errors.Add($"Dòng {row}: SemesterCode '{rawSemester}' không hợp lệ ({ex.Message})");
-                skipped++;
-                continue;
-            }
-
-            Guid? majorId = null;
-            if (!string.IsNullOrWhiteSpace(majorName))
-            {
-                majorId = await _read.FindMajorIdByNameAsync(majorName, ct);
-                if (majorId is null)
+                var path = registrationColumn > 0 ? sheet.Cell(row, registrationColumn).GetString().Trim() : string.Empty;
+                var document = ResolveDocument(title, path, documents);
+                if (document is not null)
                 {
-                    errors.Add($"Dòng {row}: không tìm thấy chuyên ngành '{majorName}'");
-                    skipped++;
-                    continue;
+                    await using var stream = document.Open();
+                    using var buffer = new MemoryStream();
+                    await stream.CopyToAsync(buffer, ct);
+                    tags = BuildSkillTags(buffer.ToArray(), document.Name, skillTokens);
                 }
             }
-
-            var status = string.IsNullOrWhiteSpace(statusRaw)
-                ? "open"
-                : statusRaw.Trim().ToLowerInvariant();
-
-            if (!AllowedStatuses.Contains(status))
-            {
-                errors.Add($"Dòng {row}: Status phải là open, closed hoặc archived");
-                skipped++;
-                continue;
-            }
-
-            var mentorEmails = ParseMentorEmails(mentorRaw);
-            var mentorIds = new List<Guid>();
-            foreach (var email in mentorEmails)
-            {
-                try
-                {
-                    mentorIds.Add(await _mentorLookup.GetMentorIdByEmailAsync(email, ct));
-                }
-                catch (AppException ex)
-                {
-                    errors.Add($"Dòng {row}: lỗi mentor '{email}': {ex.Message}");
-                }
-            }
-
-            IReadOnlyList<string>? skillTags = null;
-            if (entry is not null)
-            {
-                await using var entryStream = entry.Open();
-                using var ms = new MemoryStream();
-                await entryStream.CopyToAsync(ms, ct);
-                skillTags = BuildSkillTags(ms.ToArray(), entry.Name, skillTokens);
-            }
-
-            var (topicId, isCreated) = await _repo.UpsertAsync(
-                semesterId,
-                title,
-                string.IsNullOrWhiteSpace(description) ? null : description,
-                status,
-                majorId,
-                skillTags,
-                performedBy,
-                ct);
-
-            if (isCreated) created++; else updated++;
-
-            await _topicMentors.ReplaceMentorsAsync(topicId, mentorIds, ct);
-        }
-
-        return new TopicImportResult(total, created, updated, skipped, errors);
-    }
-
-    public async Task<TopicImportValidationResult> ValidateRowsAsync(IReadOnlyList<TopicImportPayloadRow> rows, CancellationToken ct)
-    {
-        var safeRows = rows ?? Array.Empty<TopicImportPayloadRow>();
-        var validations = new List<TopicImportRowValidation>(safeRows.Count);
-        var semesterCache = new Dictionary<string, (bool Valid, string? Error)>(StringComparer.OrdinalIgnoreCase);
-        var majorCache = new Dictionary<string, (bool Valid, string? Error)>(StringComparer.OrdinalIgnoreCase);
-        var mentorCache = new Dictionary<string, (bool Valid, string? Error)>(StringComparer.OrdinalIgnoreCase);
-
-        int validCount = 0, invalidCount = 0;
-        var titleBySemester = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var row in safeRows)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var columns = new List<TopicColumnValidation>(Headers.Length);
-            var rowNumber = row.RowNumber > 0 ? row.RowNumber : validations.Count + 1;
-
-            string semesterCode = row.SemesterCode?.Trim() ?? string.Empty;
-            string title = row.Title?.Trim() ?? string.Empty;
-            string description = row.Description?.Trim() ?? string.Empty;
-            string status = row.Status?.Trim() ?? string.Empty;
-            string majorName = row.MajorName?.Trim() ?? string.Empty;
-            var mentorEmails = row.MentorEmails ?? Array.Empty<string>();
-
-            bool rowEmpty = string.IsNullOrWhiteSpace(semesterCode)
-                            && string.IsNullOrWhiteSpace(title)
-                            && string.IsNullOrWhiteSpace(description)
-                            && string.IsNullOrWhiteSpace(status)
-                            && string.IsNullOrWhiteSpace(majorName)
-                            && mentorEmails.All(string.IsNullOrWhiteSpace);
-
-            if (rowEmpty)
-            {
-                const string emptyMessage = "Dòng trống";
-                foreach (var header in Headers)
-                    columns.Add(new TopicColumnValidation(header, false, emptyMessage));
-                validations.Add(new TopicImportRowValidation(rowNumber, false, columns, new[] { emptyMessage }));
-                invalidCount++;
-                continue;
-            }
-
-            var semesterValidation = ValidateSemester(semesterCode);
-            columns.Add(new TopicColumnValidation(TopicImportColumns.SemesterCode, semesterValidation.Valid, semesterValidation.Error));
-
-            bool titleValid = !string.IsNullOrWhiteSpace(title);
-            string? titleError = titleValid ? null : "Vui lòng nhập tiêu đề.";
-            if (titleValid && !string.IsNullOrWhiteSpace(semesterCode))
-            {
-                var key = $"{semesterCode}|{title}";
-                if (!titleBySemester.Add(key))
-                {
-                    titleValid = false;
-                    titleError = "Title bị trùng trong cùng SemesterCode";
-                }
-            }
-            columns.Add(new TopicColumnValidation(TopicImportColumns.Title, titleValid, titleError));
-            columns.Add(new TopicColumnValidation(TopicImportColumns.Description, true, null));
-
-            bool statusValid = true;
-            string? statusError = null;
-            if (!string.IsNullOrWhiteSpace(status))
-            {
-                var normalized = status.ToLowerInvariant();
-                if (!AllowedStatuses.Contains(normalized))
-                {
-                    statusValid = false;
-                    statusError = "Status phải là open, closed hoặc archived";
-                }
-            }
-            columns.Add(new TopicColumnValidation(TopicImportColumns.Status, statusValid, statusError));
-
-            var majorValidation = await EnsureMajorAsync(majorName);
-            columns.Add(new TopicColumnValidation(TopicImportColumns.MajorName, majorValidation.Valid, majorValidation.Error));
-
-            var mentorErrors = new List<string>();
-            var mentorSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool mentorsValid = true;
-
-            foreach (var raw in mentorEmails)
-            {
-                var email = raw?.Trim();
-                if (string.IsNullOrWhiteSpace(email))
-                    continue;
-
-                if (!mentorSet.Add(email))
-                {
-                    mentorsValid = false;
-                    mentorErrors.Add($"Email mentor '{email}' bị trùng");
-                    continue;
-                }
-
-                if (!IsValidEmail(email))
-                {
-                    mentorsValid = false;
-                    mentorErrors.Add($"Email mentor '{email}' sai định dạng");
-                    continue;
-                }
-
-                var validation = await EnsureMentorAsync(email);
-
-                if (!validation.Valid)
-                {
-                    mentorsValid = false;
-                    mentorErrors.Add(validation.Error ?? $"Không tìm thấy mentor '{email}'");
-                }
-            }
-
-            columns.Add(new TopicColumnValidation(
-                TopicImportColumns.MentorEmails,
-                mentorsValid,
-                mentorErrors.Count == 0 ? null : string.Join("; ", mentorErrors)));
-
-            var rowValid = columns.All(c => c.IsValid);
-            if (rowValid) validCount++; else invalidCount++;
-
-            validations.Add(new TopicImportRowValidation(rowNumber, rowValid, columns, Array.Empty<string>()));
-        }
-
-        var summary = new TopicValidationSummary(safeRows.Count, validCount, invalidCount);
-        return new TopicImportValidationResult(summary, validations);
-
-        (bool Valid, string? Error) ValidateSemester(string code)
-        {
-            if (string.IsNullOrWhiteSpace(code))
-                return (false, "Vui lòng nhập SemesterCode");
-
-            if (semesterCache.TryGetValue(code, out var cached))
-                return cached;
-
-            try
-            {
-                _ = SemesterCode.Parse(code);
-                semesterCache[code] = (true, null);
-            }
-            catch (AppException ex)
-            {
-                semesterCache[code] = (false, ex.Message);
-            }
-
-            return semesterCache[code];
-        }
-
-        async Task<(bool Valid, string? Error)> EnsureMajorAsync(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return (true, null);
-
-            if (majorCache.TryGetValue(name, out var cached))
-                return cached;
-
-            var id = await _read.FindMajorIdByNameAsync(name, ct);
-            var result = id is null
-                ? (false, $"Không tìm thấy chuyên ngành '{name}'")
-                : (true, (string?)null);
-            majorCache[name] = result;
-            return result;
-        }
-
-        async Task<(bool Valid, string? Error)> EnsureMentorAsync(string email)
-        {
-            if (mentorCache.TryGetValue(email, out var cached))
-                return cached;
-
-            try
-            {
-                await _mentorLookup.GetMentorIdByEmailAsync(email, ct);
-                mentorCache[email] = (true, null);
-            }
-            catch (AppException ex)
-            {
-                mentorCache[email] = (false, ex.Message);
-            }
-
-            return mentorCache[email];
+            yield return new TopicImportPackageRow(data, tags);
         }
     }
 
@@ -584,7 +291,7 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
 
     private async Task<IReadOnlyList<SkillDictionaryToken>> LoadSkillDictionaryAsync(CancellationToken ct)
     {
-        var rows = await _skillDictionary.ListAsync(null, null, ct);
+        var rows = await skillDictionary.ListAsync(null, null, ct);
         return rows
             .Select(r => new SkillDictionaryToken(
                 r.Token,
@@ -737,9 +444,6 @@ public sealed class TopicRegistrationPackageImportService : ITopicImportService
         }
         return builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
-
-    private static bool IsValidEmail(string email)
-        => System.Net.Mail.MailAddress.TryCreate(email, out _);
 
     private static List<string> ParseMentorEmails(string raw)
         => string.IsNullOrWhiteSpace(raw)

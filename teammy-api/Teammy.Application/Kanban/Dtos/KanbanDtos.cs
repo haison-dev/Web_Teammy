@@ -1,8 +1,10 @@
 ﻿namespace Teammy.Application.Kanban.Dtos;
 
 public sealed record BoardVm(
-    Guid BoardId, Guid GroupId, string BoardName, IReadOnlyList<ColumnVm> Columns
+    Guid BoardId, Guid GroupId, string BoardName, IReadOnlyList<ColumnVm> Columns, int TotalTasks
 );
+
+public sealed record BoardTaskFilter(string? Status, string? Search, string? Priority, int? Page, int? PageSize);
 
 public sealed record ColumnVm(
     Guid ColumnId, string ColumnName, int Position, bool IsDone, DateTime? DueDate,

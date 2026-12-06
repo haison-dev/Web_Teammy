@@ -21,10 +21,10 @@ public sealed class KanbanService(
 ) : IKanbanService
 {
     // Bảng công việc
-    public async Task<BoardVm> GetBoardAsync(Guid groupId, Guid currentUserId, string? status, int? page, int? pageSize, CancellationToken ct)
+    public async Task<BoardVm> GetBoardAsync(Guid groupId, Guid currentUserId, BoardTaskFilter filter, CancellationToken ct)
     {
         await EnsureViewerAsync(groupId, currentUserId, ct);
-        var vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
+        var vm = await read.GetBoardAsync(groupId, filter, ct);
         if (vm is not null)
             return vm;
 
@@ -32,10 +32,10 @@ public sealed class KanbanService(
         if (!await access.CanMonitorAllGroupsAsync(currentUserId, ct))
         {
             await workspaceWrites.InitializeBoardAsync(groupId, ct);
-            vm = await read.GetBoardAsync(groupId, status, page, pageSize, ct);
+            vm = await read.GetBoardAsync(groupId, filter, ct);
         }
 
-        return vm ?? new BoardVm(Guid.Empty, groupId, "Bảng công việc", Array.Empty<ColumnVm>());
+        return vm ?? new BoardVm(Guid.Empty, groupId, "Bảng công việc", [], 0);
     }
 
     // Cột

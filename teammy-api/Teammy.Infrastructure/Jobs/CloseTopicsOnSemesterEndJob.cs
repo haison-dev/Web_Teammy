@@ -63,7 +63,7 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<AppDbContext>();
-        await services.GetRequiredService<IGroupService>().RunScheduledTransitionsAsync(today, ct);
+        await services.GetRequiredService<IGroupScheduledTransitionsService>().RunScheduledTransitionsAsync(today, ct);
         await services.GetRequiredService<IRecruitmentPostRepository>().ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         await services.GetRequiredService<IInvitationRepository>().ExpirePendingAsync(DateTime.UtcNow, ct);
         await CloseSelectionWindowsAsync(db, today, ct);

@@ -4,14 +4,13 @@ import { boardApi } from "@/features/workspace/api/boardApi";
 import { projectReportApi } from "@/features/workspace/api/projectReportApi";
 import { groupKeys } from "@/features/groups/api/groupQueries";
 import { toList } from "@/shared/utils/collection";
-import { parseListResponse } from "@/features/workspace/utils/taskListUtils";
 
 // Mọi khóa nằm dưới ["group", id] để làm mới cả nhóm là làm mới luôn dữ liệu workspace.
 export const workspaceKeys = {
   backlog: (groupId) => [...groupKeys.all(groupId), "backlog"],
   milestones: (groupId) => [...groupKeys.all(groupId), "milestones"],
   board: (groupId) => [...groupKeys.all(groupId), "board"],
-  boardList: (groupId, params = {}) => [...groupKeys.all(groupId), "board", "list", params],
+  boardList: (groupId, params) => [...groupKeys.all(groupId), "board", "list", ...(params ? [params] : [])],
   files: (groupId) => [...groupKeys.all(groupId), "files"],
   taskFiles: (groupId, taskId) => [...groupKeys.all(groupId), "task", String(taskId), "files"],
   taskComments: (groupId, taskId) => [...groupKeys.all(groupId), "task", String(taskId), "comments"],
@@ -38,8 +37,10 @@ export const workspaceQueries = {
   }),
   boardList: (groupId, params = {}) => ({
     queryKey: workspaceKeys.boardList(groupId, params),
-    // { items, total }: dạng danh sách có phân trang của bảng công việc.
-    queryFn: async () => parseListResponse(await boardApi.get(groupId, params)),
+    queryFn: async () => {
+      const { data } = await boardApi.get(groupId, params);
+      return { items: data.columns.flatMap((column) => column.tasks), total: data.totalTasks };
+    },
     enabled: Boolean(groupId),
   }),
   files: (groupId) => ({
