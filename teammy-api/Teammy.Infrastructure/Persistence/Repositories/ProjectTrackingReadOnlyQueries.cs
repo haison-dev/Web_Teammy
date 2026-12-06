@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.ProjectTracking.Dtos;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Infrastructure.Persistence.Models;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -29,111 +30,72 @@ public sealed class ProjectTrackingReadOnlyQueries(AppDbContext db) : IProjectTr
 
     public async Task<IReadOnlyList<MilestoneVm>> ListMilestonesAsync(Guid groupId, CancellationToken ct)
     {
-        var list = await db.Milestones.AsNoTracking()
+        var milestones = await ProjectMilestones(db.Milestones.AsNoTracking()
             .Where(m => m.GroupId == groupId)
             .OrderBy(m => m.TargetDate)
-            .ThenBy(m => m.Name)
-            .Select(m => new
-            {
-                Milestone = m,
-                Total = m.MilestoneItems.Count(),
-                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
-                Items = m.MilestoneItems
-                    .Select(mi => new
-                    {
-                        mi.BacklogItemId,
-                        Title = mi.BacklogItem.Title,
-                        Status = mi.BacklogItem.Status,
-                        mi.BacklogItem.DueDate,
-                        Task = mi.BacklogItem.Tasks
-                            .OrderByDescending(t => t.UpdatedAt)
-                            .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
-                            .FirstOrDefault()
-                    })
-                    .ToList()
-            })
+            .ThenBy(m => m.Name))
             .ToListAsync(ct);
 
-        return list.Select(x => new MilestoneVm(
-            x.Milestone.MilestoneId,
-            x.Milestone.GroupId,
-            x.Milestone.Name,
-            x.Milestone.Status,
-            x.Milestone.TargetDate,
-            x.Milestone.CompletedAt,
-            x.Milestone.Description,
-            x.Total,
-            x.Completed,
-            CalculatePercent(x.Completed, x.Total),
-            x.Milestone.CreatedAt,
-            x.Milestone.UpdatedAt,
-            x.Items.Count == 0
-                ? null
-                : x.Items.Select(i => new MilestoneItemStatusVm(
-                    i.BacklogItemId,
-                    i.Title,
-                    i.Status,
-                    i.DueDate,
-                    i.Task?.TaskId,
-                    i.Task?.ColumnName,
-                    i.Task?.IsDone
-                )).ToList()
-        )).ToList();
+        return milestones.Select(ToMilestoneVm).ToList();
     }
 
     public async Task<MilestoneVm?> GetMilestoneAsync(Guid milestoneId, CancellationToken ct)
     {
-        var data = await db.Milestones.AsNoTracking()
-            .Where(m => m.MilestoneId == milestoneId)
-            .Select(m => new
-            {
-                Milestone = m,
-                Total = m.MilestoneItems.Count(),
-                Completed = m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
-                Items = m.MilestoneItems
-                    .Select(mi => new
-                    {
-                        mi.BacklogItemId,
-                        Title = mi.BacklogItem.Title,
-                        Status = mi.BacklogItem.Status,
-                        mi.BacklogItem.DueDate,
-                        Task = mi.BacklogItem.Tasks
-                            .OrderByDescending(t => t.UpdatedAt)
-                            .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
-                            .FirstOrDefault()
-                    })
-                    .ToList()
-            })
+        var milestone = await ProjectMilestones(db.Milestones.AsNoTracking()
+            .Where(m => m.MilestoneId == milestoneId))
             .FirstOrDefaultAsync(ct);
 
-        if (data is null) return null;
-
-        return new MilestoneVm(
-            data.Milestone.MilestoneId,
-            data.Milestone.GroupId,
-            data.Milestone.Name,
-            data.Milestone.Status,
-            data.Milestone.TargetDate,
-            data.Milestone.CompletedAt,
-            data.Milestone.Description,
-            data.Total,
-            data.Completed,
-            CalculatePercent(data.Completed, data.Total),
-            data.Milestone.CreatedAt,
-            data.Milestone.UpdatedAt,
-            data.Items.Count == 0
-                ? null
-                : data.Items.Select(i => new MilestoneItemStatusVm(
-                    i.BacklogItemId,
-                    i.Title,
-                    i.Status,
-                    i.DueDate,
-                    i.Task?.TaskId,
-                    i.Task?.ColumnName,
-                    i.Task?.IsDone
-                )).ToList()
-        );
+        return milestone is null ? null : ToMilestoneVm(milestone);
     }
+
+    private static IQueryable<MilestoneProjection> ProjectMilestones(IQueryable<Milestone> query)
+        => query.Select(m => new MilestoneProjection(
+            m,
+            m.MilestoneItems.Count(),
+            m.MilestoneItems.Count(mi => mi.BacklogItem.Status == "completed"),
+            m.MilestoneItems
+                .Select(mi => new
+                {
+                    mi.BacklogItemId,
+                    mi.BacklogItem.Title,
+                    mi.BacklogItem.Status,
+                    mi.BacklogItem.DueDate,
+                    Task = mi.BacklogItem.Tasks
+                        .OrderByDescending(t => t.UpdatedAt)
+                        .Select(t => new { t.TaskId, t.Column.ColumnName, t.Column.IsDone })
+                        .FirstOrDefault()
+                })
+                .Select(item => new MilestoneItemStatusVm(
+                    item.BacklogItemId,
+                    item.Title,
+                    item.Status,
+                    item.DueDate,
+                    item.Task == null ? null : item.Task.TaskId,
+                    item.Task == null ? null : item.Task.ColumnName,
+                    item.Task == null ? null : item.Task.IsDone))
+                .ToList()));
+
+    private static MilestoneVm ToMilestoneVm(MilestoneProjection projection)
+    {
+        var (milestone, total, completed, items) = projection;
+        return new MilestoneVm(
+            milestone.MilestoneId,
+            milestone.GroupId,
+            milestone.Name,
+            milestone.Status,
+            milestone.TargetDate,
+            milestone.CompletedAt,
+            milestone.Description,
+            total,
+            completed,
+            CalculatePercent(completed, total),
+            milestone.CreatedAt,
+            milestone.UpdatedAt,
+            items.Count == 0 ? null : items);
+    }
+
+    private sealed record MilestoneProjection(
+        Milestone Milestone, int Total, int Completed, List<MilestoneItemStatusVm> Items);
 
     public async Task<ProjectReportVm> BuildProjectReportAsync(Guid groupId, Guid? milestoneId, CancellationToken ct)
     {

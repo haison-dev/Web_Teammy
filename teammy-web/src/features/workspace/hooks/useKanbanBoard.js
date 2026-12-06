@@ -5,184 +5,31 @@ import {
   findColumnOfTask,
 } from "@/features/workspace/utils/kanbanUtils";
 import { notify } from "@/shared/feedback/feedbackStore";
-import { groupKeys, groupQueries } from "@/features/groups/api/groupQueries";
-import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
+import { isGroupClosedStatus } from "@/features/groups/utils/groupStatusUtils";
+import { workspaceKeys } from "@/features/workspace/api/workspaceQueries";
 import { queryClient } from "@/shared/api/queryClient";
 import { boardApi } from "@/features/workspace/api/boardApi";
 import { getErrorMessage } from "@/shared/api/apiError";
-import { buildStateFromApi, commentsMetaEqual, enrichCommentsWithMembers, normalizePersonList } from "@/features/workspace/utils/kanbanDataUtils";
+import { useKanbanBoardData } from "./useKanbanBoardData";
 import { createKanbanTaskActions } from "@/features/workspace/utils/kanbanTaskActions";
 import { createKanbanCommentActions } from "@/features/workspace/utils/kanbanCommentActions";
 import { useKanbanDrag } from "./useKanbanDrag";
 
-export function useKanbanBoard(groupId, options = {}) {
-  const { skipApiCalls = false, includeClosed = false, groupStatus } = options;
-  const [columns, setColumns] = useState({});
-  const [columnMeta, setColumnMeta] = useState({});
-  const [groupMembers, setGroupMembers] = useState([]);
-  const [selectedTask, setSelectedTask] = useState(null);
+export function useKanbanBoard(groupId, { includeClosed = false, groupStatus } = {}) {
+  const isGroupClosed = () => isGroupClosedStatus(groupStatus);
+  const canRead = includeClosed || !isGroupClosed();
+  const {
+    columns, setColumns, columnMeta, setColumnMeta, groupMembers, selectedTask, setSelectedTask,
+    loading, error, fetchBoard, fetchGroupMembers,
+  } = useKanbanBoardData(groupId, canRead);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const commentsLoadedRef = useRef(false);
-  const columnsRef = useRef({});
   const selectedTaskRef = useRef(null);
+
   useEffect(() => {
-    columnsRef.current = columns;
     selectedTaskRef.current = selectedTask;
-  });
-
-  const isGroupClosed = () => {
-    if (skipApiCalls) return true;
-    if (!groupStatus) return false;
-    const statusLower = (groupStatus || "").toLowerCase();
-    return statusLower.includes("closed");
-  };
-
-  const canRead = !skipApiCalls && (includeClosed || !isGroupClosed());
-
-
-  /**
-   * Tải bảng qua bộ đệm TanStack Query: lần đầu có bảng đã lưu thì hiện ngay (không vòng chờ) rồi lấy bản mới;
-   * nhiều lời gọi cùng lúc chỉ một request. Gọi sau khi sửa (showLoading: false) thì làm mới cả các dữ liệu phụ thuộc bảng.
-   */
-  const fetchBoard = async ({ showLoading = true } = {}) => {
-    if (!groupId || !canRead) return;
-    const boardKey = workspaceKeys.board(groupId);
-    const cached = showLoading ? queryClient.getQueryData(boardKey) : undefined;
-    try {
-      if (cached) {
-        const seeded = buildStateFromApi(cached, groupMembers);
-        setColumns(seeded.colState);
-        setColumnMeta(seeded.metaState);
-      } else if (showLoading) setLoading(true);
-      setError(null);
-      const data = await queryClient.fetchQuery({ ...workspaceQueries.board(groupId), staleTime: 0 });
-      const { colState, metaState } = buildStateFromApi(data || {}, groupMembers);
-      if (!showLoading) {
-        // Tiến độ dự án, dạng danh sách và đánh giá thành viên tính từ bảng.
-        queryClient.invalidateQueries({ queryKey: groupKeys.project(groupId) });
-        queryClient.invalidateQueries({ queryKey: workspaceKeys.boardList(groupId) });
-        queryClient.invalidateQueries({ queryKey: workspaceKeys.performance(groupId) });
-      }
-      // Bảng không kèm bình luận: giữ bình luận đã tải để tải lại không làm mất chúng.
-      const known = new Map();
-      Object.values(columnsRef.current || {}).forEach((tasks) => (tasks || []).forEach((task) => known.set(task.id, task.comments)));
-      Object.values(colState).forEach((tasks) =>
-        tasks.forEach((task) => {
-          if (known.has(task.id)) task.comments = known.get(task.id);
-        }),
-      );
-      // Công việc đang mở: lấy bản mới, hoặc đóng nếu người khác vừa xóa.
-      setSelectedTask((prev) => {
-        if (!prev) return prev;
-        const fresh = Object.values(colState).flat().find((task) => task.id === prev.id);
-        return fresh ? { ...prev, ...fresh, comments: prev.comments } : null;
-      });
-      setColumns(colState);
-      setColumnMeta(metaState);
-    } catch {
-      setError("Không tải được bảng công việc.");
-      // Đã hiện bảng từ bộ đệm thì giữ nguyên.
-      if (!cached) {
-        setColumns({});
-        setColumnMeta({});
-      }
-    } finally {
-      if (showLoading) setLoading(false);
-    }
-  };
-
-  const fetchGroupMembers = async () => {
-    if (!groupId || !canRead) {
-      setGroupMembers([]);
-      return [];
-    }
-    try {
-      // Dùng chung bộ đệm thành viên với useGroupDetail: cùng trang thì chỉ một request.
-      const rawList = await queryClient.fetchQuery(groupQueries.members(groupId));
-      const normalized = normalizePersonList(rawList);
-      setGroupMembers(normalized);
-      return normalized;
-    } catch {
-
-      setGroupMembers([]);
-      return [];
-    }
-  };
-
-  const reloadRef = useRef({ fetchBoard, fetchGroupMembers });
-  useEffect(() => {
-    reloadRef.current = { fetchBoard, fetchGroupMembers };
-  });
-
-  useEffect(() => {
-    if (!groupId) {
-      // Reset state when groupId is null
-      setColumns({});
-      setColumnMeta({});
-      setGroupMembers([]);
-      setSelectedTask(null);
-      commentsLoadedRef.current = null;
-      return;
-    }
-
-    if (!canRead) {
-      commentsLoadedRef.current = null;
-      setColumns({});
-      setColumnMeta({});
-      setGroupMembers([]);
-      return;
-    }
-
-    // Only load if groupId changed
-    if (commentsLoadedRef.current === groupId) return;
-
-    commentsLoadedRef.current = groupId;
-    void reloadRef.current.fetchBoard();
-    void reloadRef.current.fetchGroupMembers();
-
-  }, [groupId, canRead]);
-
-  useEffect(() => {
-    if (!groupMembers || groupMembers.length === 0) return;
-    setColumns((prev) => {
-      if (!prev || typeof prev !== "object") return prev;
-      let changed = false;
-      const next = {};
-      Object.entries(prev).forEach(([colId, tasks]) => {
-        const updatedTasks = (tasks || []).map((task) => {
-          const updatedComments = enrichCommentsWithMembers(
-            task.comments || [],
-            groupMembers
-          );
-          if (commentsMetaEqual(task.comments || [], updatedComments)) {
-            return task;
-          }
-          changed = true;
-          return { ...task, comments: updatedComments };
-        });
-        next[colId] = updatedTasks;
-      });
-      return changed ? next : prev;
-    });
-    setSelectedTask((prev) => {
-      if (!prev) return prev;
-      const updatedComments = enrichCommentsWithMembers(
-        prev.comments || [],
-        groupMembers
-      );
-      if (commentsMetaEqual(prev.comments || [], updatedComments)) {
-        return prev;
-      }
-      return {
-        ...prev,
-        comments: updatedComments,
-      };
-    });
-  }, [groupMembers]);
+  }, [selectedTask]);
 
   const filteredColumns = useMemo(() => {
     if (!columns || typeof columns !== "object") return {};
@@ -257,12 +104,13 @@ export function useKanbanBoard(groupId, options = {}) {
     groupId, columns, columnMeta, groupMembers, setColumns, setSelectedTask,
     isGroupClosed, fetchBoard, fetchGroupMembers, normalizeStatus, getColumnIdByStatus,
     patchTaskState, getTaskSnapshot,
+    refreshTaskList: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.boardList(groupId) }),
   });
   const { handleDragOver, handleDragEnd, dragProcessingRef } = useKanbanDrag({
     groupId, columns, setColumns, getStatusByColumnId, getTaskSnapshot, isGroupClosed, fetchBoard,
   });
-  const { loadTaskComments, loadAllTasksComments, addTaskComment, updateTaskComment, deleteTaskComment } =
-    createKanbanCommentActions({ groupId, columns, groupMembers, canRead, isGroupClosed, patchTaskState, getTaskSnapshot });
+  const { loadTaskComments, addTaskComment, updateTaskComment, deleteTaskComment } =
+    createKanbanCommentActions({ groupId, groupMembers, canRead, isGroupClosed, patchTaskState, getTaskSnapshot });
 
   // Người khác sửa bảng: tải lại bảng (hoãn nếu mình đang kéo thả) và bình luận của công việc bị đổi.
   const handleRealtimeChange = async (changes) => {
@@ -286,7 +134,7 @@ export function useKanbanBoard(groupId, options = {}) {
   };
 
   useWorkspaceRealtime(groupId, ["task", "column", "comment"], handleRealtimeChange, {
-    enabled: !skipApiCalls && !isGroupClosed(),
+    enabled: !isGroupClosed(),
   });
 
   const updateColumnPositionOptimistic = (columnId, newPosition, swapColumnId, swapPosition) => {
@@ -328,11 +176,9 @@ export function useKanbanBoard(groupId, options = {}) {
     refetchBoard: fetchBoard,
     groupMembers,
     loadTaskComments,
-    loadAllTasksComments,
     addTaskComment,
     updateTaskComment,
     deleteTaskComment,
     updateColumnPositionOptimistic,
   };
 }
-

@@ -61,7 +61,7 @@ public static class DependencyInjection
         // Đề tài
         services.AddScoped<ITopicReadOnlyQueries, TopicReadOnlyQueries>();
         services.AddScoped<ITopicWriteRepository, TopicWriteRepository>();
-        services.AddScoped<ITopicImportService, TopicRegistrationPackageImportService>();
+        services.AddScoped<ITopicImportPackageReader, TopicRegistrationPackageReader>();
         services.AddScoped<IMentorLookupService, MentorLookupService>();
         services.AddScoped<ITopicMentorService, TopicMentorService>();
 

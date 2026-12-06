@@ -5,7 +5,7 @@ import { notifyError } from "@/shared/utils/notifyError";
 import { enrichCommentsWithMembers, normalizeCommentsList } from "./kanbanDataUtils";
 
 export function createKanbanCommentActions({
-  groupId, columns, groupMembers, canRead, isGroupClosed, patchTaskState, getTaskSnapshot,
+  groupId, groupMembers, canRead, isGroupClosed, patchTaskState, getTaskSnapshot,
 }) {
   /** Bình luận của một task (lưu đệm theo task). fresh: luôn lấy bản mới (sau khi sửa hoặc có realtime). */
   const loadTaskComments = async (taskId, { fresh = false } = {}) => {
@@ -21,34 +21,6 @@ export function createKanbanCommentActions({
     } catch {
 
       return [];
-    }
-  };
-
-  const loadAllTasksComments = async () => {
-    if (!groupId || isGroupClosed()) return;
-
-    const taskIds = [];
-
-    Object.values(columns).forEach((tasks) => {
-      if (Array.isArray(tasks)) {
-        tasks.forEach((task) => {
-          if (task?.id && !task?.id?.startsWith('temp-')) {
-            taskIds.push(task.id);
-          }
-        });
-      }
-    });
-
-    if (taskIds.length > 0) {
-      try {
-        await Promise.all(
-          taskIds.map((taskId) =>
-            loadTaskComments(taskId).catch(() => [])
-          )
-        );
-      } catch {
-        // Tải bình luận hàng loạt chỉ để hiện số lượng nên lỗi được bỏ qua.
-      }
     }
   };
 
@@ -125,5 +97,5 @@ export function createKanbanCommentActions({
     }
   };
 
-  return { loadTaskComments, loadAllTasksComments, addTaskComment, updateTaskComment, deleteTaskComment };
+  return { loadTaskComments, addTaskComment, updateTaskComment, deleteTaskComment };
 }

@@ -12,9 +12,8 @@ export const toApiStatusFilter = (value = "") => {
   if (!normalized || normalized === "all") return undefined;
   return normalized === "todo" ? "to_do" : normalized;
 };
-
 /** Ghép người được gán của task với danh sách thành viên để có tên, email, ảnh. */
-export const normalizeAssignees = (assignees, groupMembers = []) => {
+const normalizeAssignees = (assignees, groupMembers = []) => {
   const list = Array.isArray(assignees) ? assignees : assignees ? [assignees] : [];
   return list
     .map((assignee) => {
@@ -53,18 +52,4 @@ export const normalizeListTask = (task, groupMembers) => {
     assignees: normalizeAssignees(task.assignees || task.assignee || task.members || [], groupMembers),
     comments: task.comments || task.commentResponses || [],
   };
-};
-
-/** Lấy danh sách task và tổng số từ phản hồi board (dạng cột hoặc dạng danh sách phân trang). */
-export const parseListResponse = (response) => {
-  const payload = response.data;
-  const fromColumns = Array.isArray(payload?.columns);
-  const items = fromColumns
-    ? payload.columns.flatMap((col) => (Array.isArray(col?.tasks) ? col.tasks : []))
-    : [payload, payload?.data, payload?.items, payload?.results, payload?.tasks].find(Array.isArray) || [];
-  const total = fromColumns
-    ? payload?.page?.totalElements || payload?.page?.totalItems || payload?.totalItems || payload?.total || payload?.totalCount
-    : payload?.totalItems || payload?.total || payload?.totalCount || payload?.page?.totalElements || payload?.page?.totalItems || payload?.meta?.total;
-  const totalNumber = Number(total) || items.length;
-  return { items, total: totalNumber, fromColumns, isServerPaged: totalNumber > items.length };
 };

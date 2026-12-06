@@ -8,7 +8,7 @@ namespace Teammy.Api.Controllers;
 
 [Route("api/moderator/groups/{groupId:guid}")]
 [HasPermission(Permissions.Groups.LifecycleOverride)]
-public sealed class ModeratorGroupLifecycleController(IGroupService service) : BaseApiController
+public sealed class ModeratorGroupLifecycleController(IGroupLifecycleService service) : BaseApiController
 {
     public sealed record LifecycleOverrideRequest(string? Reason);
 

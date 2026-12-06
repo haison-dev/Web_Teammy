@@ -25,7 +25,7 @@ function Body({ page, task, readOnly }) {
     groupDetail: null,
     columnMeta: board.columnMeta,
     groupId: page.groupId,
-    board: page.listView && page.boardView === "list" ? page.listView.boardWithListSync : board,
+    board,
     onClose: () => board.setSelectedTask(null),
     readOnly,
   });

@@ -14,6 +14,7 @@ namespace Teammy.Api.Controllers;
 [Route("api/groups")]
 public sealed class GroupsController(
     IGroupService service,
+    IGroupLifecycleService lifecycle,
     IGroupPendingService pending,
     IInvitationService invitations,
     IGroupChatService chat,
@@ -84,7 +85,7 @@ public sealed class GroupsController(
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> Activate([FromRoute] Guid id, CancellationToken ct)
     {
-        await service.ConfirmActiveAsync(id, CurrentUserId, ct);
+        await lifecycle.ConfirmActiveAsync(id, CurrentUserId, ct);
         return Success();
     }
 
@@ -92,7 +93,7 @@ public sealed class GroupsController(
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> Close([FromRoute] Guid id, CancellationToken ct)
     {
-        await service.RequestCloseGroupAsync(id, CurrentUserId, ct);
+        await lifecycle.RequestCloseGroupAsync(id, CurrentUserId, ct);
         return Success();
     }
 
@@ -100,7 +101,7 @@ public sealed class GroupsController(
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> ConfirmClose([FromRoute] Guid id, CancellationToken ct)
     {
-        await service.ConfirmCloseGroupAsync(id, CurrentUserId, ct);
+        await lifecycle.ConfirmCloseGroupAsync(id, CurrentUserId, ct);
         return Success();
     }
 
@@ -108,7 +109,7 @@ public sealed class GroupsController(
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> RejectClose([FromRoute] Guid id, CancellationToken ct)
     {
-        await service.RejectCloseGroupAsync(id, CurrentUserId, ct);
+        await lifecycle.RejectCloseGroupAsync(id, CurrentUserId, ct);
         return Success();
     }
 
