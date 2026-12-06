@@ -123,8 +123,8 @@ export const GUIDES = {
       { title: "Liệt kê hạng mục (Backlog)", text: "Ghi mọi việc cần làm của đồ án thành từng hạng mục." },
       { title: "Chia giai đoạn (Cột mốc)", text: "Trưởng nhóm tạo cột mốc có hạn chót và gán hạng mục vào từng giai đoạn." },
       { title: "Giao việc (Bảng)", text: "Đưa hạng mục sắp làm lên bảng, chọn người thực hiện và hạn cho từng công việc." },
-      { title: "Cập nhật tiến độ", text: "Kéo thẻ sang cột kế tiếp mỗi khi bắt đầu hoặc làm xong. Mọi người thấy ngay." },
-      { title: "Theo dõi", text: "Xem Dòng thời gian, Báo cáo đóng góp và nhật ký Hoạt động của nhóm." },
+      { title: "Cập nhật tiến độ", text: "Kéo thẻ sang cột kế tiếp khi bắt đầu hoặc làm xong. Mở Lịch để xem hạn các cột mốc." },
+      { title: "Theo dõi", text: "Xem Báo cáo đóng góp, Đánh giá và nhật ký Hoạt động của nhóm." },
     ],
     tip: "Không biết làm gì tiếp? Mở tab Tổng quan: hệ thống chỉ ra bước nhóm đang ở và nút đi thẳng tới đó.",
   },
@@ -167,10 +167,17 @@ export const GUIDES = {
     ],
     tip: "Việc chỉ được tính là xong khi nằm ở cột đánh dấu \"hoàn thành\". Hãy giao người thực hiện và đặt hạn cho từng công việc để điểm phản ánh đúng.",
   },
+  workspaceTimeline: {
+    title: "Xem lịch cột mốc",
+    steps: [
+      "Dùng mũi tên để chuyển tháng hoặc bấm Hôm nay để quay về tháng hiện tại.",
+      "Mỗi cột mốc là một thanh chạy từ ngày tạo đến hạn, phần tô đậm là tiến độ; công việc của cột mốc nằm ngay bên dưới, kèm avatar người thực hiện. Bấm thanh cột mốc để xem công việc liên quan.",
+      "Giữ chuột kéo ngang để xem thanh dài hơn một tháng; lịch hiện cả tháng trước và tháng sau. Bấm Ẩn công việc để chỉ xem các cột mốc.",
+    ],
+  },
   workspaceTracking: {
     title: "Theo dõi tiến độ",
     steps: [
-      { title: "Dòng thời gian", text: "Các cột mốc theo thời gian và tiến độ của từng cột mốc." },
       { title: "Báo cáo", text: "Tổng hợp công việc theo trạng thái và điểm đóng góp của từng thành viên." },
       { title: "Đánh giá", text: "Điểm hiệu suất của từng thành viên theo việc được giao, độ phức tạp và tiến độ." },
       { title: "Hoạt động", text: "Nhật ký ai làm gì, khi nào; cập nhật theo thời gian thực." },
