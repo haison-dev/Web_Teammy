@@ -1028,6 +1028,10 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "MentorId", "StartUtc" }, "ix_meeting_bookings_mentor");
 
+                    b.HasIndex(new[] { "GroupId", "StartUtc" }, "ux_meeting_bookings_active_group_slot")
+                        .IsUnique()
+                        .HasFilter("[status] IN ('pending','confirmed')");
+
                     b.HasIndex(new[] { "MentorId", "StartUtc" }, "ux_meeting_bookings_active_slot")
                         .IsUnique()
                         .HasFilter("[status] IN ('pending','confirmed')");

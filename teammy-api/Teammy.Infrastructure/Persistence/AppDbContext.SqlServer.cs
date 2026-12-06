@@ -7,6 +7,8 @@ namespace Teammy.Infrastructure.Persistence;
 
 public partial class AppDbContext
 {
+    internal const string ActiveGroupMeetingIndex = "ux_meeting_bookings_active_group_slot";
+
     // datetime2 không lưu DateTimeKind. Mọi mốc thời gian được lưu và đọc lại theo UTC,
     // nhờ đó API vẫn trả về giá trị có hậu tố "Z".
     private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
@@ -46,11 +48,16 @@ public partial class AppDbContext
             .IsUnique()
             .HasFilter("[status] = 'pending'");
 
-        // Mỗi mentor chỉ có một lịch hẹn còn hiệu lực ở một giờ bắt đầu, chặn hai nhóm đặt cùng lúc.
+        // Một mentor hoặc một nhóm chỉ có một lịch hẹn còn hiệu lực ở mỗi giờ bắt đầu.
+        const string activeMeetingFilter = "[status] IN ('pending','confirmed')";
         modelBuilder.Entity<MeetingBooking>()
             .HasIndex(e => new { e.MentorId, e.StartUtc }, "ux_meeting_bookings_active_slot")
             .IsUnique()
-            .HasFilter("[status] IN ('pending','confirmed')");
+            .HasFilter(activeMeetingFilter);
+        modelBuilder.Entity<MeetingBooking>()
+            .HasIndex(e => new { e.GroupId, e.StartUtc }, ActiveGroupMeetingIndex)
+            .IsUnique()
+            .HasFilter(activeMeetingFilter);
 
         // Bảng có trigger: EF Core không được dùng mệnh đề OUTPUT khi lưu.
         modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));

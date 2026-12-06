@@ -38,6 +38,10 @@ public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
         {
             await db.SaveChangesAsync(ct);
         }
+        catch (DuplicateKeyException ex) when (ex.Violates(AppDbContext.ActiveGroupMeetingIndex))
+        {
+            throw new ConflictException("Nhóm đã có lịch hẹn khác ở khung giờ này.", ex);
+        }
         catch (DuplicateKeyException)
         {
             // Hai nhóm bấm đặt cùng lúc: index duy nhất chỉ cho một nhóm giữ được khung giờ.
@@ -62,6 +66,10 @@ public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
         try
         {
             await db.SaveChangesAsync(ct);
+        }
+        catch (DuplicateKeyException ex) when (ex.Violates(AppDbContext.ActiveGroupMeetingIndex))
+        {
+            throw new ConflictException("Nhóm đã có lịch hẹn khác ở khung giờ này.", ex);
         }
         catch (DuplicateKeyException)
         {

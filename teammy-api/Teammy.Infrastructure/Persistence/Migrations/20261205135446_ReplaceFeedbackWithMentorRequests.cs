@@ -11,6 +11,17 @@ namespace Teammy.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Giữ nguyên phản hồi cũ để tra cứu. Bản lưu độc lập với vòng đời của nhóm và người dùng.
+            migrationBuilder.Sql("""
+                EXEC(N'
+                    SELECT feedback_id, acknowledged_by, group_id, mentor_id, semester_id,
+                           acknowledged_at, acknowledged_note, blockers, category, created_at,
+                           details, next_steps, rating, status, summary, updated_at
+                    INTO [teammy].[group_feedback_archive]
+                    FROM [teammy].[group_feedback] WITH (TABLOCKX, HOLDLOCK);
+                ');
+                """);
+
             migrationBuilder.DropTable(
                 name: "group_feedback",
                 schema: "teammy");
@@ -249,6 +260,23 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                 schema: "teammy",
                 table: "group_feedback",
                 column: "semester_id");
+
+            // Cơ sở dữ liệu từng chạy bản migration cũ có thể chưa có bảng lưu trữ.
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[teammy].[group_feedback_archive]', N'U') IS NOT NULL
+                    EXEC(N'
+                        INSERT INTO [teammy].[group_feedback] (
+                            feedback_id, acknowledged_by, group_id, mentor_id, semester_id,
+                            acknowledged_at, acknowledged_note, blockers, category, created_at,
+                            details, next_steps, rating, status, summary, updated_at
+                        )
+                        SELECT feedback_id, acknowledged_by, group_id, mentor_id, semester_id,
+                               acknowledged_at, acknowledged_note, blockers, category, created_at,
+                               details, next_steps, rating, status, summary, updated_at
+                        FROM [teammy].[group_feedback_archive];
+                        DROP TABLE [teammy].[group_feedback_archive];
+                    ');
+                """);
         }
     }
 }
