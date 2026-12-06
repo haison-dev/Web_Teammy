@@ -5,6 +5,7 @@ export const FIRST_HOUR = 7;
 export const LAST_HOUR = 19;
 export const HOURS = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
 export const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+export const MAX_REPEAT_WEEKS = 12;
 
 export const MEETING_TYPES = { in_person: "Trực tiếp", online: "Trực tuyến" };
 export const MEETING_STATUS = {

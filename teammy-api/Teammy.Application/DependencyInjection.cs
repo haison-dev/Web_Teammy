@@ -4,6 +4,7 @@ using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
+using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Dashboard.Services;
 using Teammy.Application.MentorRequests.Services;
 using Teammy.Application.Groups.Services;
@@ -47,6 +48,9 @@ public static class DependencyInjection
         services.AddScoped<IGroupChatService, GroupChatService>();
         services.AddScoped<IGroupPendingService, GroupPendingService>();
         services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<GroupLifecycleService>();
+        services.AddScoped<IGroupLifecycleService>(provider => provider.GetRequiredService<GroupLifecycleService>());
+        services.AddScoped<IGroupScheduledTransitionsService>(provider => provider.GetRequiredService<GroupLifecycleService>());
         services.AddScoped<IGroupMonitoringService, GroupMonitoringService>();
         services.AddScoped<IGroupMembershipService, GroupMembershipService>();
         services.AddScoped<IGroupInterventionService, GroupInterventionService>();
@@ -70,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ITodoService, TodoService>();
         services.AddScoped<IForumModerationService, ForumModerationService>();
         services.AddScoped<ITopicService, TopicService>();
+        services.AddScoped<ITopicImportService, TopicImportService>();
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         return services;

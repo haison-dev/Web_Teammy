@@ -78,6 +78,7 @@ public sealed class MentorRequestService(
 
         // Lưu nội dung tệp trước; ghi DB lỗi thì xóa lại các tệp vừa lưu.
         var stored = new List<StoredRequestFile>();
+        Guid submissionId;
         try
         {
             for (var i = 0; i < input.Files.Count; i++)
@@ -88,21 +89,27 @@ public sealed class MentorRequestService(
                 stored.Add(new StoredRequestFile(key, rules[i].FileName, contentType[..Math.Min(contentType.Length, 100)], file.Length));
             }
 
-            var submissionId = await unitOfWork.ExecuteAsync(async () =>
+            submissionId = await unitOfWork.ExecuteAsync(async () =>
             {
-                var id = await repository.AddSubmissionAsync(requestId, userId, note, link, stored, ct);
-                await repository.SetStatusAsync(requestId, "submitted", ct);
-                return id;
+                await SetStatusAsync(request, "submitted", ct);
+                return await repository.AddSubmissionAsync(requestId, userId, note, link, stored, ct);
             }, ct);
-
-            await NotifyAsync(userId, "MENTOR_REQUEST_SUBMITTED", groupId, requestId, $"Nhóm đã nộp bài cho yêu cầu: {request.Title}.", [request.MentorId], ct);
-            return submissionId;
         }
         catch
         {
             await DeleteStoredAsync(stored.Select(f => f.StorageKey));
             throw;
         }
+
+        try
+        {
+            await NotifyAsync(userId, "MENTOR_REQUEST_SUBMITTED", groupId, requestId, $"Nhóm đã nộp bài cho yêu cầu: {request.Title}.", [request.MentorId], ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không gửi được thông báo cho bài nộp {SubmissionId}.", submissionId);
+        }
+        return submissionId;
     }
 
     public async Task ReviewAsync(Guid groupId, Guid requestId, Guid submissionId, Guid mentorId, ReviewSubmissionRequest req, CancellationToken ct)
@@ -127,14 +134,12 @@ public sealed class MentorRequestService(
         if (submission.Review is not null)
             throw new ConflictException("Lần nộp này đã được duyệt.");
 
-        var reviewed = await unitOfWork.ExecuteAsync(async () =>
+        await unitOfWork.ExecuteAsync(async () =>
         {
-            var saved = await repository.ReviewAsync(submissionId, decision, comment, req.Rating, mentorId, ct);
-            if (saved) await repository.SetStatusAsync(requestId, decision, ct);
-            return saved;
+            await SetStatusAsync(request, decision, ct);
+            if (!await repository.ReviewAsync(submissionId, decision, comment, req.Rating, mentorId, ct))
+                throw new ConflictException("Lần nộp này đã được duyệt.");
         }, ct);
-        if (!reviewed)
-            throw new ConflictException("Lần nộp này đã được duyệt.");
 
         var message = decision == "approved"
             ? $"Mentor đã duyệt đạt yêu cầu: {request.Title}."
@@ -149,7 +154,7 @@ public sealed class MentorRequestService(
         if (request.Status is "approved" or "cancelled")
             throw new ConflictException("Yêu cầu đã kết thúc, không thể hủy.");
 
-        await repository.SetStatusAsync(requestId, "cancelled", ct);
+        await SetStatusAsync(request, "cancelled", ct);
         await NotifyAsync(mentorId, "MENTOR_REQUEST_CANCELLED", groupId, requestId, $"Mentor đã hủy yêu cầu: {request.Title}.", null, ct);
     }
 
@@ -191,6 +196,12 @@ public sealed class MentorRequestService(
         return request is null || request.GroupId != groupId
             ? throw new NotFoundException("Không tìm thấy yêu cầu trong nhóm.")
             : WithOverdue(request);
+    }
+
+    private async Task SetStatusAsync(MentorRequestDto request, string status, CancellationToken ct)
+    {
+        if (!await repository.TrySetStatusAsync(request.RequestId, request.Status, request.UpdatedAt, status, ct))
+            throw new ConflictException("Yêu cầu vừa thay đổi. Vui lòng tải lại trang.");
     }
 
     // Quá hạn chỉ tính khi nhóm còn việc phải nộp (chưa nộp hoặc đang phải sửa).

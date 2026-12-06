@@ -29,6 +29,12 @@ public sealed class MeetingsController(IMeetingService service) : BaseApiControl
         return Success();
     }
 
+    /// <summary>Chép giờ rảnh của tuần weekStart sang các tuần sau (tối đa 12 tuần).</summary>
+    [HttpPost("mentors/me/availability/repeat")]
+    [Authorize(Roles = "mentor")]
+    public async Task<ActionResult<ResponseData<CountDto>>> RepeatAvailability([FromBody] RepeatAvailabilityRequest req, CancellationToken ct)
+        => Success(new CountDto(await service.RepeatAvailabilityAsync(CurrentUserId, req, ct)));
+
     [HttpPost("groups/{groupId:guid}/meetings")]
     [Authorize]
     public async Task<ActionResult<ResponseData<CreatedDto>>> Create(Guid groupId, [FromBody] CreateMeetingRequest req, CancellationToken ct)
@@ -39,6 +45,14 @@ public sealed class MeetingsController(IMeetingService service) : BaseApiControl
     public async Task<ActionResult<ResponseData<object>>> Update(Guid id, [FromBody] UpdateMeetingRequest req, CancellationToken ct)
     {
         await service.UpdateAsync(id, CurrentUserId, req, ct);
+        return Success();
+    }
+
+    [HttpPost("meetings/{id:guid}/reschedule")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> Reschedule(Guid id, [FromBody] RescheduleMeetingRequest req, CancellationToken ct)
+    {
+        await service.RescheduleAsync(id, CurrentUserId, req, ct);
         return Success();
     }
 

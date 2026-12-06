@@ -3,6 +3,7 @@ import { HOURS, WEEKDAYS } from "@/features/meetings/utils/meetingUtils";
 
 // Bảng lịch tuần: hàng là giờ, cột là thứ. Mỗi ô lấy mô tả từ cellFor(time) ở hook:
 // { tone: free | off | booked | pending | confirmed, label?, title?, disabled?, onClick? }.
+// onDayClick(day) (không bắt buộc): bấm tên ngày để chọn hoặc bỏ cả ngày.
 const TONES = {
   free: "bg-emerald-100 text-emerald-800 enabled:hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200",
   off: "bg-sunken text-ink-faint enabled:hover:bg-line",
@@ -19,7 +20,7 @@ const LEGEND = [
   ["off", "Ngoài giờ nhận họp"],
 ];
 
-export default function WeekGrid({ weekStart, cellFor }) {
+export default function WeekGrid({ weekStart, cellFor, onDayClick }) {
   const days = WEEKDAYS.map((_, i) => weekStart.add(i, "day"));
   const today = dayjs();
 
@@ -32,7 +33,13 @@ export default function WeekGrid({ weekStart, cellFor }) {
               <th className="w-14" />
               {days.map((day, i) => (
                 <th key={i} className={`rounded-lg py-1.5 font-semibold ${day.isSame(today, "day") ? "bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200" : "text-ink-soft"}`}>
-                  {WEEKDAYS[i]} <span className="font-normal">{day.format("DD/MM")}</span>
+                  {onDayClick ? (
+                    <button type="button" title="Chọn hoặc bỏ cả ngày" onClick={() => onDayClick(day)} className="w-full rounded-lg hover:bg-black/5 dark:hover:bg-white/10">
+                      {WEEKDAYS[i]} <span className="font-normal">{day.format("DD/MM")}</span>
+                    </button>
+                  ) : (
+                    <>{WEEKDAYS[i]} <span className="font-normal">{day.format("DD/MM")}</span></>
+                  )}
                 </th>
               ))}
             </tr>

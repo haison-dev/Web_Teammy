@@ -27,7 +27,7 @@ const normalizeDueDate = (value) => {
 export function createKanbanTaskActions({
   groupId, columns, columnMeta, groupMembers, setColumns, setSelectedTask,
   isGroupClosed, fetchBoard, fetchGroupMembers, normalizeStatus, getColumnIdByStatus,
-  patchTaskState, getTaskSnapshot,
+  patchTaskState, getTaskSnapshot, refreshTaskList,
 }) {
   const createTask = async (payload) => {
     if (!groupId || isGroupClosed()) return;
@@ -236,9 +236,10 @@ export function createKanbanTaskActions({
         const targetColumnId =
           normalizedChanges.columnId || resolvedColumnId || normalizedChanges.status;
         if (targetColumnId && columns[targetColumnId] !== undefined) {
-          moveTaskToColumn(taskId, targetColumnId);
+          await moveTaskToColumn(taskId, targetColumnId);
         }
       }
+      await refreshTaskList();
     } catch (error) {
       notifyError(error);
 
@@ -266,6 +267,7 @@ export function createKanbanTaskActions({
       await boardApi.replaceTaskAssignees(groupId, taskId, {
         userIds,
       });
+      await refreshTaskList();
     } catch (error) {
       notifyError(error);
 

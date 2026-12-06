@@ -254,12 +254,18 @@ export default function ProfilePage() {
         {activeTab === "groups" && isOwnProfile && <GroupsTab groups={groups} isOwnProfile={isOwnProfile} />}
         {activeTab === "posts" && <PostsTab posts={posts} />}
         {activeTab === "settings" && isOwnProfile && (
-          <>
+          <div className="space-y-6">
             {isStaff ? <StaffProfileForm settings={staffSettings} /> : <ProfileSettingsForm settings={settings} />}
-            <button type="button" className="btn-outline mt-4" onClick={security.logoutAll} disabled={security.pending}>
-              Đăng xuất mọi thiết bị
-            </button>
-          </>
+            <section className="card-raised flex flex-wrap items-center justify-between gap-4 p-6">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold text-ink">Bảo mật tài khoản</h2>
+                <p className="mt-1 text-sm text-ink-soft">Đăng xuất tài khoản khỏi mọi trình duyệt và thiết bị, kể cả thiết bị này.</p>
+              </div>
+              <button type="button" className="btn-outline" onClick={security.logoutAll} disabled={security.pending}>
+                Đăng xuất mọi thiết bị
+              </button>
+            </section>
+          </div>
         )}
       </div>
     </div>

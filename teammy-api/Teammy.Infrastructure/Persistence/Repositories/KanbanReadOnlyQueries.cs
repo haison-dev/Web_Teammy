@@ -6,7 +6,11 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class KanbanReadOnlyQueries(AppDbContext db) : IKanbanReadOnlyQueries
 {
-public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? page, int? pageSize, CancellationToken ct)
+    // "To Do", "to_do" và "todo" quy về cùng một khóa.
+    private static string NormalizeStatus(string value)
+        => new([.. value.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+
+public async Task<BoardVm?> GetBoardAsync(Guid groupId, BoardTaskFilter? filter, CancellationToken ct)
 {
     var board = await db.Boards.AsNoTracking()
         .FirstOrDefaultAsync(b => b.GroupId == groupId, ct);
@@ -24,23 +28,42 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
     var taskQuery = db.Tasks.AsNoTracking()
         .Where(t => t.GroupId == groupId && Enumerable.Contains<Guid>(colIds, t.ColumnId));
 
-    if (!string.IsNullOrWhiteSpace(status))
+    if (!string.IsNullOrWhiteSpace(filter?.Status))
     {
-        var normalized = status.Trim().ToLowerInvariant();
-        taskQuery = taskQuery.Where(t => t.Status != null && t.Status.ToLower() == normalized);
+        // Trạng thái hiển thị trên giao diện là tên cột, nên lọc theo cột ("to_do", "todo" và "To Do" cùng một cột).
+        // Không lọc theo tasks.status vì trường này là chữ tự do, có thể trống hoặc lệch với cột.
+        var wanted = NormalizeStatus(filter.Status);
+        var matchingColumnIds = cols.Where(c => NormalizeStatus(c.ColumnName) == wanted).Select(c => c.ColumnId).ToArray();
+        taskQuery = taskQuery.Where(t => Enumerable.Contains<Guid>(matchingColumnIds, t.ColumnId));
+    }
+
+    if (!string.IsNullOrWhiteSpace(filter?.Search))
+    {
+        var search = filter.Search.Trim().ToLowerInvariant();
+        taskQuery = taskQuery.Where(t => t.Title.ToLower().Contains(search)
+            || (t.Description != null && t.Description.ToLower().Contains(search)));
+    }
+
+    if (!string.IsNullOrWhiteSpace(filter?.Priority))
+    {
+        var priority = filter.Priority.Trim().ToLowerInvariant();
+        taskQuery = taskQuery.Where(t => t.Priority != null && t.Priority.ToLower() == priority);
     }
 
     taskQuery = taskQuery
         .OrderBy(t => t.ColumnId)
         .ThenBy(t => t.SortOrder)
-        .ThenBy(t => t.CreatedAt);
+        .ThenBy(t => t.CreatedAt)
+        .ThenBy(t => t.TaskId);
 
-    if (page.HasValue || pageSize.HasValue)
+    int? total = null;
+    if (filter is not null && (filter.Page.HasValue || filter.PageSize.HasValue))
     {
-        var normalizedPage = Math.Max(page ?? 1, 1);
-        var normalizedSize = Math.Clamp(pageSize ?? 50, 1, 200);
-        var offset = (normalizedPage - 1) * normalizedSize;
-        taskQuery = taskQuery.Skip(offset).Take(normalizedSize);
+        total = await taskQuery.CountAsync(ct);
+        var normalizedPage = Math.Max(filter.Page ?? 1, 1);
+        var normalizedSize = Math.Clamp(filter.PageSize ?? 50, 1, 200);
+        var offset = (long)(normalizedPage - 1) * normalizedSize;
+        taskQuery = offset >= total.Value ? taskQuery.Take(0) : taskQuery.Skip((int)offset).Take(normalizedSize);
     }
 
     var tasks = await taskQuery
@@ -110,7 +133,7 @@ public async Task<BoardVm?> GetBoardAsync(Guid groupId, string? status, int? pag
              .ToList()
     )).ToList();
 
-    return new BoardVm(board.BoardId, groupId, board.BoardName, colVms);
+    return new BoardVm(board.BoardId, groupId, board.BoardName, colVms, total ?? tasks.Count);
 }
 
 

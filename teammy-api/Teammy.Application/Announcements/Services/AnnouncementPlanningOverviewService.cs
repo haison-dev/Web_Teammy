@@ -27,21 +27,21 @@ public sealed class AnnouncementPlanningOverviewService(
         var label = BuildSemesterLabel(semesterInfo.Season, semesterInfo.Year)
             ?? semesterId.ToString();
 
-        var majorList = await majorQueries.ListAsync(ct);
-        var majorName = majorList.FirstOrDefault(m => m.MajorId == request.MajorId).MajorName;
-        if (string.IsNullOrWhiteSpace(majorName))
-            majorName = null;
+        var majorId = request.MajorId == Guid.Empty ? null : request.MajorId;
+        var majorName = majorId.HasValue
+            ? (await majorQueries.ListAsync(ct)).FirstOrDefault(m => m.MajorId == majorId.Value).MajorName
+            : null;
 
         var groupsWithoutTopicAll = await planningQueries.ListGroupsWithoutTopicAsync(semesterId, ct);
         var groupsWithoutTopic = groupsWithoutTopicAll
             .Where(g => !string.Equals(g.Status, "closed", StringComparison.OrdinalIgnoreCase))
-            .Where(g => g.MajorId.HasValue && g.MajorId.Value == request.MajorId)
+            .Where(g => !majorId.HasValue || g.MajorId == majorId)
             .Select(ToGroupItem)
             .ToList();
 
         // Nhóm cần thành viên là nhóm còn chỗ trống trong học kỳ này.
-        var allMajorGroups = await groupQueries.ListGroupsAsync(status: null, majorId: request.MajorId, topicId: null, ct);
-        var groupsWithoutMember = allMajorGroups
+        var semesterGroups = await groupQueries.ListGroupsAsync(status: null, majorId: majorId, topicId: null, ct);
+        var groupsWithoutMember = semesterGroups
             .Where(g => g.Semester.SemesterId == semesterId)
             .Where(g => !string.Equals(g.Status, "closed", StringComparison.OrdinalIgnoreCase))
             .Where(g => g.CurrentMembers < g.MaxMembers)
@@ -56,7 +56,7 @@ public sealed class AnnouncementPlanningOverviewService(
                 g.Status))
             .ToList();
 
-        var unassigned = await planningQueries.ListUnassignedStudentsAsync(semesterId, request.MajorId, ct);
+        var unassigned = await planningQueries.ListUnassignedStudentsAsync(semesterId, majorId, ct);
         var studentsWithoutGroup = unassigned
             .Select(s => new PlanningStudentItemDto(
                 s.UserId,
@@ -70,7 +70,7 @@ public sealed class AnnouncementPlanningOverviewService(
             semesterId,
             label,
             semesterDetail,
-            request.MajorId,
+            majorId,
             majorName,
             groupsWithoutTopic.Count,
             groupsWithoutMember.Count,

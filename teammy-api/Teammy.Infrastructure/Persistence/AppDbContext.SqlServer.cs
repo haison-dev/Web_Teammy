@@ -7,6 +7,8 @@ namespace Teammy.Infrastructure.Persistence;
 
 public partial class AppDbContext
 {
+    internal const string ActiveGroupMeetingIndex = "ux_meeting_bookings_active_group_slot";
+
     // datetime2 không lưu DateTimeKind. Mọi mốc thời gian được lưu và đọc lại theo UTC,
     // nhờ đó API vẫn trả về giá trị có hậu tố "Z".
     private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
@@ -46,11 +48,16 @@ public partial class AppDbContext
             .IsUnique()
             .HasFilter("[status] = 'pending'");
 
-        // Mỗi mentor chỉ có một lịch hẹn còn hiệu lực ở một giờ bắt đầu, chặn hai nhóm đặt cùng lúc.
+        // Một mentor hoặc một nhóm chỉ có một lịch hẹn còn hiệu lực ở mỗi giờ bắt đầu.
+        const string activeMeetingFilter = "[status] IN ('pending','confirmed')";
         modelBuilder.Entity<MeetingBooking>()
             .HasIndex(e => new { e.MentorId, e.StartUtc }, "ux_meeting_bookings_active_slot")
             .IsUnique()
-            .HasFilter("[status] IN ('pending','confirmed')");
+            .HasFilter(activeMeetingFilter);
+        modelBuilder.Entity<MeetingBooking>()
+            .HasIndex(e => new { e.GroupId, e.StartUtc }, ActiveGroupMeetingIndex)
+            .IsUnique()
+            .HasFilter(activeMeetingFilter);
 
         // Bảng có trigger: EF Core không được dùng mệnh đề OUTPUT khi lưu.
         modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));
@@ -136,7 +143,7 @@ public partial class AppDbContext
         Check<Milestone>(modelBuilder, "ck_milestones_status", "[status] IN ('planned','in_progress','completed','blocked','archived','slipped')");
         Check<ChatSession>(modelBuilder, "ck_chat_sessions_type", "[type] IN ('dm','group','project')");
         Check<Announcement>(modelBuilder, "ck_announcements_scope",
-            "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group')");
+            "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group','students')");
         Check<UserReport>(modelBuilder, "ck_user_reports_status", "[status] IN ('open','in_progress','resolved','dismissed')");
         Check<UserReport>(modelBuilder, "ck_user_reports_target_type", "[target_type] IN ('post','message','task_comment','user','file')");
     }

@@ -3,7 +3,7 @@
 namespace Teammy.Application.Announcements.Dtos;
 
 public sealed record AnnouncementPlanningOverviewRequest(
-    Guid MajorId,
+    Guid? MajorId,
     Guid? SemesterId
 );
 
@@ -11,7 +11,7 @@ public sealed record AnnouncementPlanningOverviewDto(
     Guid SemesterId,
     string SemesterLabel,
     SemesterDetailDto Semester,
-    Guid MajorId,
+    Guid? MajorId,
     string? MajorName,
     int GroupsWithoutTopicCount,
     int GroupsWithoutMemberCount,
@@ -35,7 +35,7 @@ public sealed record PlanningGroupItemDto(
 public sealed record PlanningStudentItemDto(
     Guid StudentId,
     string DisplayName,
-    Guid MajorId,
+    Guid? MajorId,
     string? PrimaryRole,
     IReadOnlyList<string> SkillTags
 );

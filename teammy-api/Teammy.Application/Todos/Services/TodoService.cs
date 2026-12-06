@@ -174,7 +174,7 @@ public sealed class TodoService(
 
     private async Task AddDueTasksAsync(List<TodoItemDto> items, MyGroupDto group, Guid userId, CancellationToken ct)
     {
-        var board = await kanbanQueries.GetBoardAsync(group.GroupId, null, null, null, ct);
+        var board = await kanbanQueries.GetBoardAsync(group.GroupId, null, ct);
         if (board is null) return;
 
         var limit = DateTime.UtcNow.Add(TaskDueWindow);

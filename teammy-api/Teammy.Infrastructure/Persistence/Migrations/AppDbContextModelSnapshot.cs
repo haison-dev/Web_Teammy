@@ -193,7 +193,7 @@ namespace Teammy.Infrastructure.Persistence.Migrations
 
                     b.ToTable("announcements", "teammy", t =>
                         {
-                            t.HasCheckConstraint("ck_announcements_scope", "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group')");
+                            t.HasCheckConstraint("ck_announcements_scope", "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group','students')");
                         });
                 });
 
@@ -1027,6 +1027,10 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "GroupId", "StartUtc" }, "ix_meeting_bookings_group");
 
                     b.HasIndex(new[] { "MentorId", "StartUtc" }, "ix_meeting_bookings_mentor");
+
+                    b.HasIndex(new[] { "GroupId", "StartUtc" }, "ux_meeting_bookings_active_group_slot")
+                        .IsUnique()
+                        .HasFilter("[status] IN ('pending','confirmed')");
 
                     b.HasIndex(new[] { "MentorId", "StartUtc" }, "ux_meeting_bookings_active_slot")
                         .IsUnique()

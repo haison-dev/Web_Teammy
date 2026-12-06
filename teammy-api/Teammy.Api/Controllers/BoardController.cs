@@ -15,10 +15,12 @@ public sealed class BoardController(IKanbanService service) : BaseApiController
     public async Task<ActionResult<ResponseData<BoardVm>>> GetBoard(
         Guid groupId,
         [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromQuery] string? priority,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
         CancellationToken ct)
-        => Success(await service.GetBoardAsync(groupId, CurrentUserId, status, page, pageSize, ct));
+        => Success(await service.GetBoardAsync(groupId, CurrentUserId, new BoardTaskFilter(status, search, priority, page, pageSize), ct));
 
     // Cột
     [HttpPost("columns")]

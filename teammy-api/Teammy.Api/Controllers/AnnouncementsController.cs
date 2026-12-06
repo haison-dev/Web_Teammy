@@ -35,6 +35,6 @@ public sealed class AnnouncementsController(
 
     [HttpGet("planning-overview")]
     [HasPermission(Permissions.Announcements.AnyScope)]
-    public async Task<ActionResult<ResponseData<AnnouncementPlanningOverviewDto>>> GetPlanningOverview([FromQuery] Guid majorId, [FromQuery] Guid? semesterId, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<AnnouncementPlanningOverviewDto>>> GetPlanningOverview([FromQuery] Guid? majorId, [FromQuery] Guid? semesterId, CancellationToken ct)
         => Success(await overviewService.GetOverviewAsync(new AnnouncementPlanningOverviewRequest(majorId, semesterId), ct));
 }

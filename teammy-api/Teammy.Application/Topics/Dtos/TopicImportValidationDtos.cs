@@ -14,6 +14,8 @@ public sealed record TopicImportPayloadRow(
     IReadOnlyList<string>? MentorEmails
 );
 
+public sealed record TopicImportPackageRow(TopicImportPayloadRow Data, IReadOnlyList<string>? SkillTags);
+
 public sealed record TopicImportValidationResult(
     TopicValidationSummary Summary,
     IReadOnlyList<TopicImportRowValidation> Rows

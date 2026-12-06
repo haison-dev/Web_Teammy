@@ -61,7 +61,7 @@ function ConversationList({ page }) {
             <span className="icon-tile h-11 w-11 bg-sunken text-ink-faint dark:text-ink-faint">
               <MessageSquare size={20} />
             </span>
-            <p className="font-semibold text-ink">Chưa có cuộc trò chuyệnào</p>
+            <p className="font-semibold text-ink">Chưa có cuộc trò chuyện nào</p>
             <p className="text-sm text-ink-faint dark:text-ink-faint">
               {page.isMentorRoute ? "Mở hồ sơ sinh viên để nhắn riêng, hoặc chọn nhóm bạn hướng dẫn." : "Nhắn từ hồ sơ của một người hoặc chọn nhóm của bạn."}
             </p>
@@ -197,7 +197,7 @@ function EmptyPane({ mentor }) {
       </span>
       <p className="font-display text-xl font-bold text-ink">Chọn một cuộc trò chuyện</p>
       <p className="max-w-sm text-sm leading-6 text-ink-faint dark:text-ink-faint">
-        {mentor ? "Trao đổi với sinh viên hoặcác nhóm bạn đang hướng dẫn." : "Nhắn riêng với bạn bè, mentor hoặc trao đổi trong nhóm của bạn."}
+        {mentor ? "Trao đổi với sinh viên hoặc các nhóm bạn đang hướng dẫn." : "Nhắn riêng với bạn bè, mentor hoặc trao đổi trong nhóm của bạn."}
       </p>
     </section>
   );
@@ -208,7 +208,7 @@ export default function MessagesPage() {
   const showChat = page.selectedSession && page.showChatView;
 
   return (
-    <div className={page.isMentorRoute ? "h-[calc(100dvh-9rem)] min-h-[480px] p-4 sm:p-6 md:h-full" : "mx-auto h-[calc(100vh-11rem)] min-h-[480px]"}>
+    <div className="mx-auto h-[calc(100dvh-11rem)] min-h-[480px]">
       <div className="card-raised grid h-full overflow-hidden md:grid-cols-[22rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)]">
         <div className={`min-h-0 ${showChat ? "hidden md:grid" : "grid"} grid-rows-1`}>
           <ConversationList page={page} />

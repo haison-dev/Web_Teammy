@@ -27,11 +27,16 @@ public sealed class MentorRequestRepository(AppDbContext db) : IMentorRequestRep
         return entity.RequestId;
     }
 
-    public async Task SetStatusAsync(Guid requestId, string status, CancellationToken ct)
+    public async Task<bool> TrySetStatusAsync(Guid requestId, string expectedStatus, DateTime expectedUpdatedAt, string status, CancellationToken ct)
     {
-        var rows = await db.MentorRequests.Where(r => r.RequestId == requestId)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.UpdatedAt, DateTime.UtcNow), ct);
-        if (rows == 0) throw new NotFoundException("Không tìm thấy yêu cầu.");
+        var updatedAt = DateTime.UtcNow;
+        if (updatedAt <= expectedUpdatedAt)
+            updatedAt = expectedUpdatedAt.AddTicks(1);
+
+        var rows = await db.MentorRequests
+            .Where(r => r.RequestId == requestId && r.Status == expectedStatus && r.UpdatedAt == expectedUpdatedAt)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.UpdatedAt, updatedAt), ct);
+        return rows > 0;
     }
 
     public async Task<Guid> AddSubmissionAsync(Guid requestId, Guid submittedBy, string? note, string? linkUrl,

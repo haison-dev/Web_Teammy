@@ -1,8 +1,8 @@
-﻿import { CalendarClock, ExternalLink, MapPin, Pencil, Users, Video } from "lucide-react";
+﻿import { ArrowRightLeft, CalendarClock, ExternalLink, MapPin, Pencil, Users, Video } from "lucide-react";
 import Badge from "@/shared/components/ui/Badge";
 import { MEETING_STATUS, effectiveStatus, formatMeetingTime, isActiveMeeting } from "@/features/meetings/utils/meetingUtils";
 
-// Danh sách lịch hẹn. mentor: xác nhận / từ chối / sửa / hủy. canManage (trưởng nhóm): sửa / hủy.
+// Danh sách lịch hẹn. mentor: xác nhận / từ chối / sửa / dời / hủy. canManage (trưởng nhóm): sửa / dời / hủy.
 // Lịch đã qua giờ kết thúc hiện "Đã xong" (hoặc "Quá hạn" nếu chưa được xác nhận) và không còn nút thao tác.
 export default function MeetingList({ meetings, actions, mentor = false, canManage = false, emptyText = "Chưa có lịch hẹn nào trong tuần này." }) {
   if (meetings.length === 0) return <p className="text-sm text-ink-faint">{emptyText}</p>;
@@ -51,6 +51,9 @@ export default function MeetingList({ meetings, actions, mentor = false, canMana
                   </>
                 )}
                 <div className="ml-auto flex items-center gap-1">
+                  <button type="button" className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => actions.startReschedule(meeting)}>
+                    <ArrowRightLeft size={13} /> Dời lịch
+                  </button>
                   <button type="button" className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => actions.openEdit(meeting)}>
                     <Pencil size={13} /> Sửa
                   </button>

@@ -2,6 +2,10 @@
 
 public sealed record SaveAvailabilityRequest(DateTime WeekStart, IReadOnlyList<DateTime>? Slots);
 
+public sealed record RepeatAvailabilityRequest(DateTime WeekStart, int Weeks);
+
+public sealed record RescheduleMeetingRequest(DateTime StartUtc);
+
 public sealed record CreateMeetingRequest(Guid MentorId, DateTime StartUtc, string? Topic, string? MeetingType, string? Location, string? MeetingLink);
 
 public sealed record UpdateMeetingRequest(string? Topic, string? MeetingType, string? Location, string? MeetingLink);

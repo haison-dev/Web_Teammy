@@ -44,8 +44,8 @@ export const useBookMentor = () => {
       tone: "free",
       label: "Rảnh",
       disabled: !bookable,
-      title: ms <= Date.now() ? "Giờ này đã qua" : canBook ? "Bấm để đặt lịch" : "Chỉ trưởng nhóm được đặt lịch",
-      onClick: () => actions.openCreate(slot.startUtc),
+      title: ms <= Date.now() ? "Giờ này đã qua" : canBook ? (actions.rescheduling ? "Bấm để dời lịch về giờ này" : "Bấm để đặt lịch") : "Chỉ trưởng nhóm được đặt lịch",
+      onClick: () => (actions.rescheduling ? actions.moveTo(slot.startUtc) : actions.openCreate(slot.startUtc)),
     };
   };
 

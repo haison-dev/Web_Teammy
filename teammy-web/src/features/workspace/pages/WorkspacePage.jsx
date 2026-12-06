@@ -37,12 +37,12 @@ const TAB_GROUPS = [
     tabs: [
       { key: "board", label: "Bảng", icon: KanbanSquare, tone: "blue" },
       { key: "list", label: "Danh sách", icon: ListChecks, tone: "blue" },
+      { key: "timeline", label: "Lịch", icon: CalendarRange, tone: "blue" },
     ],
   },
   {
     label: "3 · Theo dõi",
     tabs: [
-      { key: "timeline", label: "Dòng thời gian", icon: CalendarRange, tone: "emerald" },
       { key: "report", label: "Báo cáo", icon: BarChart3, tone: "emerald" },
       { key: "performance", label: "Đánh giá", icon: Trophy, tone: "emerald" },
       { key: "activity", label: "Hoạt động", icon: History, tone: "emerald" },
@@ -56,7 +56,7 @@ const TAB_GUIDES = {
   milestones: GUIDES.workspaceMilestones,
   board: GUIDES.workspaceBoard,
   list: GUIDES.workspaceBoard,
-  timeline: GUIDES.workspaceTracking,
+  timeline: GUIDES.workspaceTimeline,
   report: GUIDES.workspaceTracking,
   performance: GUIDES.memberPerformance,
   activity: GUIDES.workspaceTracking,
@@ -68,7 +68,7 @@ const TAB_HINTS = {
   milestones: "Chia đồ án thành giai đoạn có hạn chót; gán hạng mục backlog vào từng cột mốc.",
   board: "Kéo thẻ sang cột kế tiếp khi bắt đầu hoặc làm xong. Bấm vào thẻ để giao người và đặt hạn.",
   list: "Cùng dữ liệu với Bảng, xem dạng danh sách để rà nhanh hạn và người thực hiện.",
-  timeline: "Các cột mốc theo thời gian và tiến độ của từng giai đoạn.",
+  timeline: "Xem hạn và tiến độ của từng cột mốc trên lịch tháng.",
   report: "Tổng hợp công việc và điểm đóng góp của từng thành viên.",
   performance: "Điểm của từng thành viên theo việc được giao, độ phức tạp và tiến độ; bấm vào một người để xem chi tiết.",
   activity: "Nhật ký ai làm gì, khi nào, cập nhật theo thời gian thực.",
@@ -124,7 +124,7 @@ export default function WorkspacePage() {
           <h1 className="mt-1 font-display text-2xl font-bold text-ink">{page.group?.title || "Không gian làm việc"}</h1>
         </div>
         <div className="flex items-center gap-3">
-          <AvatarStack people={board.groupMembers || []} max={5} size="h-8 w-8" />
+          <AvatarStack people={board.groupMembers || []} max={5} size="sm" />
           <GuideButton guide={guide} />
           {page.canEditWork && (
             <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary px-4 py-2 text-sm">

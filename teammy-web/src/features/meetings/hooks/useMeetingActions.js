@@ -5,6 +5,7 @@ import { meetingKeys } from "@/features/meetings/api/meetingQueries";
 import { notify, confirm } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
 import { useFormState } from "@/shared/hooks/useFormState";
+import { formatSlot } from "@/features/meetings/utils/meetingUtils";
 
 const EMPTY = { topic: "", meetingType: "in_person", location: "", meetingLink: "" };
 
@@ -28,13 +29,14 @@ const RESPONSES = {
 
 /**
  * Thao tác trên lịch hẹn dùng chung cho mentor và nhóm: hộp thoại đặt lịch / sửa thông tin họp
- * và xác nhận, từ chối, hủy. Ghi xong làm mới mọi truy vấn lịch.
+ * và xác nhận, từ chối, hủy, dời lịch (chọn ô rảnh mới trên bảng tuần). Ghi xong làm mới mọi truy vấn lịch.
  * target: { startUtc } khi đặt mới, { meeting } khi sửa, null khi đóng.
  */
 export const useMeetingActions = () => {
   const queryClient = useQueryClient();
   const [target, setTarget] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [rescheduling, setRescheduling] = useState(null); // lịch hẹn đang chờ chọn giờ mới trên bảng tuần
   const form = useFormState({ initialValues: EMPTY, rules });
   const refresh = () => queryClient.invalidateQueries({ queryKey: meetingKeys.all() });
 
@@ -79,6 +81,27 @@ export const useMeetingActions = () => {
     }
   };
 
+  // Chọn một ô rảnh làm giờ mới cho lịch đang dời. Nhóm dời thì mentor phải xác nhận lại.
+  const moveTo = async (startUtc) => {
+    if (!rescheduling) return;
+    const ok = await confirm({
+      title: "Dời lịch hẹn",
+      content: `Dời "${rescheduling.topic}" sang ${formatSlot(startUtc)}?`,
+      okText: "Dời lịch",
+      cancelText: "Đóng",
+    });
+    if (!ok) return;
+    try {
+      await meetingApi.reschedule(rescheduling.bookingId, startUtc);
+      notify.success("Đã dời lịch hẹn.");
+      setRescheduling(null);
+    } catch (error) {
+      notifyError(error, "Không thể dời lịch hẹn.");
+    } finally {
+      await refresh();
+    }
+  };
+
   const respond = async (kind, meeting) => {
     const { api, title, okText, done, danger } = RESPONSES[kind];
     if (!(await confirm({ title, content: `Lịch hẹn "${meeting.topic}" của nhóm ${meeting.groupName}.`, okText, cancelText: "Đóng", danger }))) return;
@@ -91,5 +114,8 @@ export const useMeetingActions = () => {
     }
   };
 
-  return { target, saving, form, openCreate, openEdit, close, submit, respond };
+  return {
+    target, saving, form, openCreate, openEdit, close, submit, respond,
+    rescheduling, startReschedule: setRescheduling, stopReschedule: () => setRescheduling(null), moveTo,
+  };
 };

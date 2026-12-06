@@ -31,6 +31,8 @@ public sealed class MeetingServiceTests
         public List<MeetingDto> Meetings = [];
         public int Created;
         public int Replaced;
+        public int Added;
+        public string? RescheduledStatus;
         public readonly List<string> Logged = [];
 
         public MeetingService Service() => new(
@@ -45,7 +47,9 @@ public sealed class MeetingServiceTests
                 ("GetViewerGroupIdAsync", _ => ViewerGroupId)),
             Stub<IMeetingRepository>.Create(
                 ("CreateAsync", _ => { Created++; return Guid.NewGuid(); }),
-                ("ReplaceAvailabilityAsync", _ => { Replaced++; return null; })),
+                ("ReplaceAvailabilityAsync", _ => { Replaced++; return null; }),
+                ("AddAvailabilityAsync", a => { Added = ((IReadOnlyCollection<DateTime>)a[1]!).Count; return null; }),
+                ("RescheduleAsync", a => { RescheduledStatus = (string)a[2]!; return null; })),
             Stub<IMentorQueries>.Create(("IsActiveMentorAsync", _ => true)),
             Stub<IGroupReadOnlyQueries>.Create(("GetGroupAsync", _ => new GroupDetailDto(GroupId, Guid.NewGuid(), "Nhóm A", null, GroupStatus, 6, null, null, 4, null, null))),
             Stub<IGroupAccessQueries>.Create(
@@ -237,5 +241,98 @@ public sealed class MeetingServiceTests
 
         Assert.Equal("mentor", week.ViewerRole);
         Assert.Single(week.Meetings);
+    }
+
+    private static readonly DateTime NewStart = Start.AddDays(1);
+
+    [Fact]
+    public async Task Repeat_adds_the_source_week_to_every_following_week()
+    {
+        var env = new Env { Availability = [Start] };
+        var added = await env.Service().RepeatAvailabilityAsync(MentorId, new RepeatAvailabilityRequest(Start.Date, 4), default);
+
+        Assert.Equal(4, added);
+        Assert.Equal(4, env.Added);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(13)]
+    public async Task Repeat_rejects_weeks_out_of_range(int weeks)
+    {
+        var env = new Env { Availability = [Start] };
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RepeatAvailabilityAsync(MentorId, new RepeatAvailabilityRequest(Start.Date, weeks), default));
+    }
+
+    [Fact]
+    public async Task Repeat_rejects_empty_source_week()
+    {
+        var env = new Env();
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RepeatAvailabilityAsync(MentorId, new RepeatAvailabilityRequest(Start.Date, 2), default));
+        Assert.Equal(0, env.Added);
+    }
+
+    [Fact]
+    public async Task Reschedule_by_leader_needs_the_mentor_to_confirm_again()
+    {
+        var env = new Env();
+        var meeting = env.Meeting("confirmed", Start);
+        env.Meetings.Add(meeting);
+        await env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default);
+
+        Assert.Equal("pending", env.RescheduledStatus);
+        Assert.Equal(["MEETING_RESCHEDULED"], env.Logged);
+    }
+
+    [Fact]
+    public async Task Reschedule_by_mentor_keeps_the_meeting_confirmed()
+    {
+        var env = new Env { IsLeader = false };
+        var meeting = env.Meeting("pending", Start);
+        env.Meetings.Add(meeting);
+        await env.Service().RescheduleAsync(meeting.BookingId, MentorId, new RescheduleMeetingRequest(NewStart), default);
+
+        Assert.Equal("confirmed", env.RescheduledStatus);
+    }
+
+    [Fact]
+    public async Task Reschedule_rejects_user_who_is_neither_mentor_nor_leader()
+    {
+        var env = new Env { IsLeader = false };
+        var meeting = env.Meeting("confirmed", Start);
+        env.Meetings.Add(meeting);
+        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().RescheduleAsync(meeting.BookingId, Guid.NewGuid(), new RescheduleMeetingRequest(NewStart), default));
+    }
+
+    [Fact]
+    public async Task Reschedule_rejects_past_and_same_time()
+    {
+        var env = new Env();
+        var meeting = env.Meeting("confirmed", Start);
+        env.Meetings.Add(meeting);
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(DateTime.UtcNow.AddDays(-1)), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(Start), default));
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task Reschedule_rejects_unavailable_or_busy_slot(bool hasAvailability, bool mentorBusy, bool groupBusy)
+    {
+        var env = new Env { HasAvailability = hasAvailability, MentorBusy = mentorBusy, GroupBusy = groupBusy };
+        var meeting = env.Meeting("confirmed", Start);
+        env.Meetings.Add(meeting);
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default));
+        Assert.Null(env.RescheduledStatus);
+    }
+
+    [Fact]
+    public async Task Reschedule_rejects_meeting_that_already_ended()
+    {
+        var env = new Env();
+        var meeting = env.Meeting("confirmed", DateTime.UtcNow.AddDays(-2));
+        env.Meetings.Add(meeting);
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default));
     }
 }

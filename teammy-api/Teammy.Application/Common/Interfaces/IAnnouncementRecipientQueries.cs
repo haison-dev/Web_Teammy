@@ -12,7 +12,8 @@ public interface IAnnouncementRecipientQueries
         Guid? targetGroupId,
         IReadOnlyList<Guid>? targetGroupIds,
         IReadOnlyList<Guid>? targetUserIds,
-        CancellationToken ct);
+        CancellationToken ct,
+        Guid? majorId = null);
 
     Task<PaginatedResult<AnnouncementRecipient>> ListRecipientsAsync(
         string scope,
@@ -23,7 +24,8 @@ public interface IAnnouncementRecipientQueries
         IReadOnlyList<Guid>? targetUserIds,
         int page,
         int pageSize,
-        CancellationToken ct);
+        CancellationToken ct,
+        Guid? majorId = null);
 
     Task<IReadOnlyList<Guid>> ResolveTargetGroupIdsAsync(
         string scope,

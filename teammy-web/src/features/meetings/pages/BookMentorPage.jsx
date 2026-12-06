@@ -6,6 +6,7 @@ import WeekGrid from "@/features/meetings/components/WeekGrid";
 import WeekToolbar from "@/features/meetings/components/WeekToolbar";
 import MeetingList from "@/features/meetings/components/MeetingList";
 import MeetingFormModal from "@/features/meetings/components/MeetingFormModal";
+import RescheduleBanner from "@/features/meetings/components/RescheduleBanner";
 import { useBookMentor } from "@/features/meetings/hooks/useBookMentor";
 
 // Đặt lịch hẹn với mentor (nhóm): bảng giờ rảnh của mentor theo tuần. Logic: useBookMentor.
@@ -24,6 +25,7 @@ export default function BookMentorPage() {
         guide={GUIDES.bookMentor}
       />
       <WeekToolbar week={page.week} />
+      <RescheduleBanner actions={page.actions} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <WeekGrid weekStart={page.week.weekStart} cellFor={page.cellFor} />
         <div className="space-y-6">

@@ -17,9 +17,10 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         Guid? targetGroupId,
         IReadOnlyList<Guid>? targetGroupIds,
         IReadOnlyList<Guid>? targetUserIds,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? majorId = null)
     {
-        var query = BuildScopeQuery(scope, semesterId, targetRole, targetGroupId, targetGroupIds, targetUserIds);
+        var query = BuildScopeQuery(scope, semesterId, targetRole, targetGroupId, targetGroupIds, targetUserIds, majorId);
         if (query is null)
             return Array.Empty<AnnouncementRecipient>();
 
@@ -35,9 +36,10 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         IReadOnlyList<Guid>? targetUserIds,
         int page,
         int pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? majorId = null)
     {
-        var query = BuildScopeQuery(scope, semesterId, targetRole, targetGroupId, targetGroupIds, targetUserIds);
+        var query = BuildScopeQuery(scope, semesterId, targetRole, targetGroupId, targetGroupIds, targetUserIds, majorId);
         if (query is null)
             return new PaginatedResult<AnnouncementRecipient>(0, page, pageSize, Array.Empty<AnnouncementRecipient>());
 
@@ -49,6 +51,7 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         var items = await ProjectRecipients(query
                 .OrderBy(user => user.DisplayName ?? user.Email)
                 .ThenBy(user => user.Email)
+                .ThenBy(user => user.UserId)
                 .Skip(skip)
                 .Take(pageSize))
             .ToListAsync(ct);
@@ -146,7 +149,8 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
         string? targetRole,
         Guid? targetGroupId,
         IReadOnlyList<Guid>? targetGroupIds,
-        IReadOnlyList<Guid>? targetUserIds)
+        IReadOnlyList<Guid>? targetUserIds,
+        Guid? majorId)
     {
         var normalizedScope = scope?.Trim().ToLowerInvariant() ?? string.Empty;
         var normalizedRole = targetRole?.Trim().ToLowerInvariant();
@@ -166,6 +170,7 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             var s when s == AnnouncementScopes.Group && groupFilter is { Count: > 0 } => QueryGroupUsers(groupFilter),
             var s when s == AnnouncementScopes.GroupsWithoutTopic && semesterId.HasValue => QueryGroupsWithoutTopic(semesterId.Value, groupFilter),
             var s when s == AnnouncementScopes.GroupsUnderstaffed && semesterId.HasValue => QueryUnderstaffedGroups(semesterId.Value, groupFilter),
+            var s when s == AnnouncementScopes.Students && semesterId.HasValue => QueryEnrolledStudents(semesterId.Value, majorId, userFilter),
             var s when s == AnnouncementScopes.StudentsWithoutGroup && semesterId.HasValue => QueryStudentsWithoutGroup(semesterId.Value, userFilter),
             _ => null
         };
@@ -257,6 +262,20 @@ public sealed class AnnouncementRecipientQueries(AppDbContext db) : IAnnouncemen
             query = query.Where(x => groupIds.Contains(x.GroupId));
 
         return QueryUsersByIds(query.Select(x => x.UserId));
+    }
+
+    private IQueryable<User> QueryEnrolledStudents(Guid semesterId, Guid? majorId, IReadOnlySet<Guid>? userIds)
+    {
+        var query = QueryAllActiveUsers().Where(user =>
+            user.UserRoles.Any(role => role.Role.Name == "student") &&
+            db.StudentSemesters.Any(link => link.SemesterId == semesterId && link.UserId == user.UserId));
+
+        if (majorId.HasValue)
+            query = query.Where(user => user.MajorId == majorId.Value);
+        if (userIds is { Count: > 0 })
+            query = query.Where(user => userIds.Contains(user.UserId));
+
+        return query;
     }
 
     private IQueryable<User> QueryStudentsWithoutGroup(Guid semesterId, IReadOnlySet<Guid>? userIds)

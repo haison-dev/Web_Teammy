@@ -8,18 +8,21 @@ export function Avatar({ name, url, size = "h-7 w-7 text-[11px]", className = ""
   return <SharedAvatar name={name} url={url} size={size} className={className} />;
 }
 
-/** Nhiều avatar chồng lên nhau; quá max thì hiện "+n". */
+// Cỡ cho ô "+n"; khớp với SIZES của Avatar để chữ luôn nằm gọn trong vòng tròn.
+const BOX = { xs: "h-6 w-6 text-[10px]", sm: "h-8 w-8 text-xs", md: "h-10 w-10 text-sm" };
+
+/** Nhiều avatar chồng lên nhau; quá max thì hiện "+n". size: "xs" | "sm" | "md" hoặc chuỗi class có cả cỡ chữ. */
 export function AvatarStack({ people = [], max = 3, size = "h-7 w-7 text-[11px]" }) {
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   if (!people.length) return null;
   return (
-    <span className="flex items-center -space-x-2">
+    <span className="flex items-center -space-x-1.5">
       {shown.map((p, i) => (
         <Avatar key={p.id || p.email || i} name={p.name} url={p.avatarUrl} size={size} className="ring-2 ring-surface" />
       ))}
       {rest > 0 && (
-        <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-sunken text-[11px] font-bold text-ink-soft ring-2 ring-surface`}>
+        <span className={`${BOX[size] || size} flex shrink-0 items-center justify-center rounded-full bg-sunken font-bold text-ink-soft ring-2 ring-surface`}>
           +{rest}
         </span>
       )}

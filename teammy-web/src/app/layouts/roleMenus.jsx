@@ -98,3 +98,20 @@ const isAllowed = (item, permissions) =>
 
 export const getRoleMenus = (role, permissions = []) =>
   (MENUS[role] || []).filter((item) => isAllowed(item, permissions));
+
+// Độ dài tiền tố đường dẫn khớp với pathname (0 nếu không khớp); `end` chỉ khớp đúng cả đường dẫn.
+const matchLength = (pathname, prefixes, end) =>
+  Math.max(0, ...prefixes.filter((p) => (end ? pathname === p : pathname === p || pathname.startsWith(`${p}/`))).map((p) => p.length));
+
+/**
+ * Nhãn của mục menu ứng với trang đang mở, dùng làm tiêu đề tab. Mục khớp tiền tố dài nhất thắng;
+ * bằng nhau thì mục con thắng mục cha (ví dụ "Chuyên ngành" thay vì "Danh mục"). Không khớp mục nào thì trả null.
+ */
+export const findActiveMenuLabel = (menus, pathname) => {
+  const candidates = menus.flatMap((item) => [
+    ...(item.children || []).map((child) => ({ label: child.label, length: matchLength(pathname, [child.path], child.end) })),
+    { label: item.label, length: matchLength(pathname, [item.path, ...(item.match || [])].filter(Boolean), item.end) },
+  ]);
+  const best = candidates.reduce((top, c) => (c.length > top.length ? c : top), { label: null, length: 0 });
+  return best.label;
+};
