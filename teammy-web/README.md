@@ -57,7 +57,6 @@ src/
 ```
 
 Quy tắc viết code xem [docs/QUY_CHUAN_FRONTEND.md](docs/QUY_CHUAN_FRONTEND.md).
-Việc còn dang dở xem [docs/VIEC_CON_LAI.md](docs/VIEC_CON_LAI.md).
 
 ## Triển khai
 

@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IMentorRequestQueries, MentorRequestQueries>();
         services.AddScoped<IMeetingQueries, MeetingQueries>();
         services.AddScoped<IMeetingRepository, MeetingRepository>();
+        services.AddScoped<IScheduleQueries, ScheduleQueries>();
+        services.AddScoped<IScheduleRepository, ScheduleRepository>();
 
         // Bài tuyển thành viên và bài hồ sơ
         services.AddScoped<IRecruitmentPostRepository, RecruitmentPostRepository>();
