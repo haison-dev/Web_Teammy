@@ -33,6 +33,9 @@ const shouldReplace = (existing, incoming) => {
   return !!(incoming.lastMessage || incoming.otherDisplayName || incoming.groupName);
 };
 
+// API chỉ trả updatedAt của phiên chat; coi đó là giờ tin cuối khi phiên đã có tin nhắn.
+const withLastMessageAt = (c) => ({ ...c, lastMessageAt: c.lastMessageAt ?? (c.lastMessage ? c.updatedAt : undefined) });
+
 const mergeInto = (map, conversation, keepGroupName) => {
   const normalized = normalizeSession(conversation);
   if (!normalized) return;
@@ -103,11 +106,19 @@ export const useMessagesPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramUserId, conversations, conversationsQuery.isLoading]);
 
-  // Hội thoại nhóm lấy từ danh sách nhóm (kể cả nhóm mentor hướng dẫn), nên bỏ bản nhóm trong API chat.
+  // Hội thoại nhóm lấy từ danh sách nhóm (kể cả nhóm mentor hướng dẫn). Bản nhóm trong API chat khóa theo id phiên chat
+  // nên không gộp thẳng được; chỉ mượn tin cuối của nó, khớp theo groupId.
   const mergedConversations = useMemo(() => {
     const map = new Map();
-    conversations.filter((c) => getType(c) !== "group").forEach((c) => mergeInto(map, c, false));
-    groupConversations.forEach((c) => mergeInto(map, c, true));
+    const groupSummaries = new Map();
+    conversations.forEach((c) => {
+      if (getType(c) !== "group") mergeInto(map, withLastMessageAt(c), false);
+      else if (c.groupId) groupSummaries.set(String(c.groupId).toLowerCase(), withLastMessageAt(c));
+    });
+    groupConversations.forEach((g) => {
+      const summary = groupSummaries.get(String(g.groupId).toLowerCase());
+      mergeInto(map, summary ? { ...g, lastMessage: summary.lastMessage, lastMessageAt: summary.lastMessageAt } : g, true);
+    });
     return [...map.values()];
   }, [conversations, groupConversations]);
 
@@ -116,8 +127,11 @@ export const useMessagesPage = () => {
   const handleNewMessage = ({ sessionId, message }) => {
     if (!sessionId || !message) return;
     const patch = { lastMessage: message.content, lastMessageAt: message.createdAt || new Date().toISOString() };
+    // Hội thoại nhóm mở theo groupId, còn bản trong bộ đệm khóa theo id phiên chat, nên so cả groupId.
     queryClient.setQueryData(chatKeys.conversations(), (prev) =>
-      (prev || []).map((c) => (String(c.sessionId || c.id || c.groupId) === String(sessionId) ? { ...c, ...patch } : c)),
+      (prev || []).map((c) =>
+        String(c.sessionId || c.id) === String(sessionId) || (c.groupId && String(c.groupId) === String(sessionId)) ? { ...c, ...patch } : c,
+      ),
     );
     setSelectedSession((prev) => (prev && String(prev.sessionId || prev.id || prev.groupId) === String(sessionId) ? { ...prev, ...patch } : prev));
   };

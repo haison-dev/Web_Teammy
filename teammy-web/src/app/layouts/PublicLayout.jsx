@@ -25,7 +25,8 @@ export default function PublicLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      <header className="sticky top-0 z-40 border-b border-line bg-surface">
+      {/* Nền mờ trong suốt để nội dung trang chủ lướt bên dưới khi cuộn. */}
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4">
           <Link to="/" aria-label="Trang chủ Teammy">
             <Logo />
@@ -34,7 +35,7 @@ export default function PublicLayout({ children }) {
           {pathname === "/" && (
             <nav className="hidden items-center gap-7 text-sm text-ink-soft dark:text-ink-faint md:flex">
               {SECTIONS.map((s) => (
-                <a key={s.href} href={s.href} className="hover:text-ink">
+                <a key={s.href} href={s.href} className="transition-colors hover:text-ink">
                   {s.label}
                 </a>
               ))}

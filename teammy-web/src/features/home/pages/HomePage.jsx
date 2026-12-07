@@ -1,101 +1,145 @@
 ﻿import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   BookOpen,
+  CalendarCheck,
+  CalendarClock,
+  Check,
   ClipboardList,
   GraduationCap,
   KanbanSquare,
-  MessageSquare,
+  ListTodo,
   MessagesSquare,
-  ShieldCheck,
+  Sparkles,
   UserCog,
   Users,
 } from "lucide-react";
 import { useHomePage } from "@/features/home/hooks/useHomePage";
+import Reveal from "@/features/home/components/Reveal";
+import {
+  BoardIllustration,
+  ChatIllustration,
+  HeroIllustration,
+  MatchIllustration,
+  ScheduleIllustration,
+  TodoIllustration,
+} from "@/features/home/components/HomeIllustrations";
 import Logo from "@/shared/components/Logo";
-import Marquee from "@/shared/components/Marquee";
-import { BoardIllustration, ChatIllustration, HeroIllustration } from "@/features/home/components/HomeIllustrations";
 
-// Trang giới thiệu, phong cách học thuật: chữ grotesk đậm (font-display) cho tiêu đề, nền trắng/stone, viền mảnh, không đổ bóng.
-// Logic: useHomePage.
+// Trang giới thiệu theo hệ màu ấm của ứng dụng: nền kem, thẻ bo lớn, nút viên thuốc. Logic: useHomePage.
+// Chuyển động chỉ chạy khi cuộn: nội dung hiện dần (Reveal), hình hero trôi lệch nhau và đường quy trình tô dần
+// (biến --progress). Tất cả tắt khi người dùng bật "giảm chuyển động".
+
+const TILE = {
+  brand: "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300",
+  emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  sky: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+  violet: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
+  rose: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+};
+
+const HERO_POINTS = ["Gợi ý theo kỹ năng", "Backlog, bảng và cột mốc", "Lịch review và bảo vệ"];
 
 const STEPS = [
-  { title: "Hoàn thiện hồ sơ", text: "Khai báo chuyên ngành, vị trí mong muốn và các kỹ năng chính để hệ thống gợi ý nhóm phù hợp." },
-  { title: "Lập nhóm", text: "Đăng bài tuyển thành viên hoặc ứng tuyển vào nhóm trên diễn đàn; trưởng nhóm duyệt đơn và gửi lời mời." },
-  { title: "Chọn đề tài và mentor", text: "Duyệt kho đề tài của học kỳ, gửi yêu cầu tới mentor phụ trách và chờ xác nhận." },
-  { title: "Thực hiện đồ án", text: "Quản lý backlog, bảng công việc và các cột mốc; mentor theo dõi tiến độ và gửi phản hồi." },
-];
-
-const FEATURES = [
-  { icon: <MessagesSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Diễn đàn tuyển thành viên", text: "Bài tuyển của nhóm và hồ sơ cá nhân của sinh viên, lọc theo vị trí và kỹ năng." },
-  { icon: <BookOpen size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Kho đề tài", text: "Đề tài theo học kỳ và chuyên ngành, kèm mentor phụ trách và trạng thái đăng ký." },
-  { icon: <KanbanSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Không gian làm việc", text: "Backlog, bảng Kanban, cột mốc và báo cáo tiến độ cho từng nhóm." },
-  { icon: <ClipboardList size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Yêu cầu của mentor", text: "Mentor giao yêu cầu như viết SRS; nhóm nộp tệp hoặc link, mentor duyệt hoặc yêu cầu sửa cho đến khi đạt." },
-  { icon: <MessageSquare size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Nhắn tin", text: "Trò chuyện trong nhóm và nhắn tin trực tiếp, cập nhật theo thời gian thực." },
-  { icon: <ShieldCheck size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Quy định học kỳ", text: "Mốc thời gian lập nhóm, chọn đề tài và quy mô nhóm do nhà trường thiết lập." },
+  {
+    title: "Hoàn thiện hồ sơ",
+    text: "Khai báo chuyên ngành, vị trí mong muốn và kỹ năng để hệ thống gợi ý bài tuyển, ứng viên và đề tài phù hợp.",
+    tags: ["Hồ sơ", "Kỹ năng"],
+  },
+  {
+    title: "Lập nhóm",
+    text: "Tạo nhóm rồi mời bạn qua email, hoặc đăng bài tuyển trên diễn đàn và duyệt đơn ứng tuyển.",
+    tags: ["Diễn đàn", "Lời mời"],
+  },
+  {
+    title: "Chọn đề tài và mentor",
+    text: "Lọc kho đề tài theo chuyên ngành, gửi lời mời tới mentor phụ trách và chờ mentor nhận nhóm.",
+    tags: ["Đề tài", "Mentor"],
+  },
+  {
+    title: "Thực hiện đồ án",
+    text: "Chia backlog theo cột mốc, giao việc trên bảng, đặt lịch họp với mentor và nộp các yêu cầu mentor giao.",
+    tags: ["Workspace", "Lịch hẹn"],
+  },
+  {
+    title: "Review và bảo vệ",
+    text: "Xem lịch các buổi review và bảo vệ của nhóm: thời gian, phòng, giảng viên; có thông báo khi lịch thay đổi.",
+    tags: ["Lịch đồ án", "Thông báo"],
+  },
 ];
 
 const ROLES = [
-  { icon: <GraduationCap size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Sinh viên", text: "Lập nhóm, chọn đề tài, thực hiện và báo cáo đồ án." },
-  { icon: <BookOpen size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Mentor", text: "Đề xuất đề tài, nhận hướng dẫn nhóm và đánh giá tiến độ." },
-  { icon: <Users size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Điều phối viên", text: "Quản lý đề tài, nhóm và gửi thông báo trong học kỳ." },
-  { icon: <UserCog size={20} strokeWidth={1.5} className="text-brand-700 dark:text-brand-300" />, title: "Quản trị viên", text: "Quản lý người dùng, danh mục, học kỳ và nhật ký hệ thống." },
+  {
+    icon: <GraduationCap size={22} />,
+    tone: TILE.brand,
+    title: "Sinh viên",
+    text: "Lập nhóm, chọn đề tài và làm đồ án cùng nhóm.",
+    tasks: ["Tìm nhóm hoặc thành viên phù hợp", "Giao việc và theo dõi cột mốc", "Xem lịch review và bảo vệ"],
+  },
+  {
+    icon: <BookOpen size={22} />,
+    tone: TILE.amber,
+    title: "Mentor",
+    text: "Đề xuất đề tài và hướng dẫn tối đa 3 nhóm mỗi kỳ.",
+    tasks: ["Nhận hoặc từ chối lời mời của nhóm", "Mở giờ rảnh để nhóm đặt lịch họp", "Giao yêu cầu và duyệt bài nộp"],
+  },
+  {
+    icon: <Users size={22} />,
+    tone: TILE.emerald,
+    title: "Điều phối viên",
+    text: "Vận hành học kỳ: đề tài, nhóm và lịch đồ án.",
+    tasks: ["Quản lý đề tài và giám sát nhóm", "Xếp lịch review và bảo vệ", "Gửi thông báo tới sinh viên"],
+  },
+  {
+    icon: <UserCog size={22} />,
+    tone: TILE.violet,
+    title: "Quản trị viên",
+    text: "Quản lý tài khoản, danh mục và phân quyền.",
+    tasks: ["Người dùng, ngành và học kỳ", "Cấu hình quyền cho từng vai trò", "Xem nhật ký hệ thống"],
+  },
 ];
 
-const HIGHLIGHTS = ["Lập nhóm", "Chọn đề tài", "Kết nối mentor", "Quản lý công việc", "Theo dõi cột mốc", "Phản hồi định kỳ"];
-
-const DISCIPLINES = [
-  "Software Engineering",
-  "Information Systems",
-  "Digital Product Design",
-  "Frontend",
-  "Backend",
-  "Mobile",
-  "DevOps",
-  "QA / Tester",
-  "UI/UX Designer",
-  "Business Analyst",
-];
-
-function SectionHeading({ index, eyebrow, title, children }) {
+function SectionHeading({ eyebrow, title, center = false, children }) {
   return (
-    <div className="max-w-2xl">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
-        {index} · {eyebrow}
-      </p>
-      <h2 className="mt-4 font-display text-3xl font-bold leading-snug text-ink md:text-4xl">{title}</h2>
-      {children && <p className="mt-5 text-lg leading-8 text-ink-soft dark:text-ink-faint">{children}</p>}
-    </div>
+    <Reveal className={center ? "mx-auto max-w-2xl text-center" : "max-w-xl"}>
+      <p className="text-sm font-semibold text-brand-600 dark:text-brand-400">{eyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight text-ink md:text-[2.75rem]">{title}</h2>
+      {children && <p className="mt-5 text-lg leading-8 text-ink-soft">{children}</p>}
+    </Reveal>
   );
 }
 
-function FeatureList({ items }) {
+/** Thẻ tính năng; children là hình minh họa nhỏ đặt dưới phần chữ. */
+function FeatureCard({ icon, tone, title, text, children }) {
   return (
-    <ul className="space-y-10">
-      {items.map(({ icon, title, text }) => (
-        <li key={title} className="flex gap-5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface">{icon}</span>
-          <div>
-            <h3 className="text-lg font-semibold text-ink">{title}</h3>
-            <p className="mt-2 leading-7 text-ink-soft dark:text-ink-faint">{text}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <article className="card-raised flex h-full flex-col p-6 transition duration-300 hover:-translate-y-1 hover:shadow-pop motion-reduce:hover:translate-y-0 sm:p-7">
+      <span className={`icon-tile h-11 w-11 ${tone}`}>{icon}</span>
+      <h3 className="mt-5 text-lg font-semibold text-ink">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-ink-soft">{text}</p>
+      {children && <div className="mt-6 flex flex-1 flex-col">{children}</div>}
+    </article>
   );
 }
 
 /** Nút chính: đã đăng nhập thì vào ứng dụng, chưa thì mở modal đăng nhập. */
 function CtaButton({ page, className }) {
+  const content = (
+    <>
+      {page.isAuthenticated ? "Vào ứng dụng" : "Đăng nhập để bắt đầu"}
+      <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+    </>
+  );
   if (page.isAuthenticated) {
     return (
-      <Link to={page.ctaPath} className={className}>
-        Vào ứng dụng
+      <Link to={page.ctaPath} className={`group ${className}`}>
+        {content}
       </Link>
     );
   }
   return (
-    <button type="button" onClick={page.openLogin} className={className}>
-      Đăng nhập để bắt đầu
+    <button type="button" onClick={page.openLogin} className={`group ${className}`}>
+      {content}
     </button>
   );
 }
@@ -104,125 +148,263 @@ export default function HomePage() {
   const page = useHomePage();
 
   return (
-    <>
+    <div data-home>
       {/* Mở đầu */}
-      <section id="gioi-thieu" className="overflow-hidden border-b border-line bg-sunken">
-        <div className="mx-auto grid max-w-6xl items-center gap-16 px-4 py-24 md:grid-cols-2 md:py-32">
+      <section id="gioi-thieu" ref={page.heroRef} className="relative overflow-hidden border-b border-line bg-canvas">
+        {/* Quầng sáng tĩnh phía sau, không chuyển động */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_55%_at_85%_25%,var(--color-brand-100),transparent_70%),radial-gradient(35%_45%_at_5%_95%,var(--color-amber-100),transparent_70%)] dark:opacity-15"
+        />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-24 pt-16 md:pt-24 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:pb-32">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">Nền tảng hỗ trợ đồ án Capstone</p>
-            <h1 className="mt-6 font-display text-4xl font-bold leading-[1.25] text-ink md:text-5xl">
-              Lập nhóm, chọn đề tài và thực hiện đồ án trên một nền tảng.
-            </h1>
-            <p className="mt-8 max-w-xl text-lg leading-8 text-ink-soft dark:text-ink-faint">
-              Teammy kết nối sinh viên, mentor và nhà trường trong suốt học kỳ: từ khi tìm thành viên đến khi hoàn
-              thành sản phẩm cuối cùng.
-            </p>
-            <div className="mt-12 flex flex-wrap items-center gap-6">
-              <CtaButton page={page} className="btn-primary px-6 py-3 text-sm" />
-              <a href="#quy-trinh" className="text-sm font-medium text-ink-soft dark:text-ink-faint underline underline-offset-4 hover:text-ink">
+            <Reveal>
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-surface px-3.5 py-1.5 text-xs font-semibold text-brand-700 dark:border-brand-500/30 dark:text-brand-300">
+                <Sparkles size={14} /> Nền tảng hỗ trợ đồ án Capstone
+              </span>
+            </Reveal>
+            <Reveal delay={80}>
+              <h1 className="mt-7 font-display text-[2.1rem] font-extrabold leading-[1.15] tracking-tight text-ink sm:text-5xl lg:text-[3.6rem]">
+                Từ lập nhóm đến bảo vệ đồ án, trên{" "}
+                <span className="relative whitespace-nowrap text-brand-600 dark:text-brand-400">
+                  cùng một nền tảng
+                  {/* Nét gạch chân vẽ dần một lần khi tải trang */}
+                  <svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3 w-full">
+                    <path
+                      d="M3 10C80 3 170 2 297 7"
+                      pathLength="1"
+                      strokeDasharray="1"
+                      fill="none"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      className="animate-draw stroke-brand-300 motion-reduce:animate-none dark:stroke-brand-500/60"
+                    />
+                  </svg>
+                </span>
+                .
+              </h1>
+            </Reveal>
+            <Reveal delay={160}>
+              <p className="mt-8 max-w-xl text-lg leading-8 text-ink-soft">
+                Teammy đồng hành cùng sinh viên, mentor và nhà trường suốt học kỳ: tìm thành viên, chọn đề tài, giao việc,
+                họp với mentor và theo dõi các mốc review cho tới buổi bảo vệ.
+              </p>
+            </Reveal>
+            <Reveal delay={240} className="mt-10 flex flex-wrap items-center gap-3">
+              <CtaButton page={page} className="btn-primary px-6 py-3" />
+              <a href="#quy-trinh" className="btn-outline px-6 py-3">
                 Xem quy trình
               </a>
-            </div>
+            </Reveal>
+            <Reveal delay={320}>
+              <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-ink-soft">
+                {HERO_POINTS.map((point) => (
+                  <li key={point} className="flex items-center gap-2">
+                    <span className="icon-tile h-5 w-5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <Check size={12} strokeWidth={3} />
+                    </span>
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
           </div>
 
-          <div className="py-10 sm:px-10">
+          <Reveal from="zoom" delay={200}>
             <HeroIllustration />
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* Dải chữ chạy: hoạt động chính (nền đậm) và chuyên ngành, vị trí (nền sáng, chạy ngược) */}
-      <section aria-label="Điểm nổi bật" className="border-b border-line">
-        <Marquee
-          items={HIGHLIGHTS}
-          className="bg-brand-900 py-6 text-white"
-          itemClassName="font-display text-2xl font-bold md:text-4xl"
-        />
-        <Marquee
-          items={DISCIPLINES}
-          reverse
-          separator="/"
-          className="bg-surface py-4 text-ink-faint dark:text-ink-faint"
-          itemClassName="text-sm font-medium uppercase tracking-[0.2em]"
-        />
-      </section>
+      {/* Quy trình: tiêu đề đứng yên bên trái, đường nối các bước tô màu theo tiến độ cuộn.
+          overflow-x-clip thay cho overflow-hidden để không làm hỏng sticky. */}
+      <section id="quy-trinh" className="scroll-mt-16 overflow-x-clip border-b border-line bg-surface">
+        <div className="mx-auto grid max-w-6xl gap-14 px-4 py-24 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20 lg:py-32">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <SectionHeading eyebrow="Quy trình" title="Năm bước của một học kỳ đồ án">
+              Mỗi học kỳ có các mốc thời gian riêng do nhà trường quy định. Teammy dẫn nhóm đi qua từng bước đúng hạn, không
+              bỏ sót việc nào.
+            </SectionHeading>
+          </div>
 
-      {/* Quy trình */}
-      <section id="quy-trinh" className="scroll-mt-16 border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 py-24">
-          <SectionHeading index="I" eyebrow="Quy trình" title="Bốn bước của một đồ án">
-            Mỗi học kỳ có các mốc thời gian riêng do nhà trường quy định. Teammy hướng dẫn sinh viên đi qua từng bước
-            theo đúng mốc đó.
-          </SectionHeading>
-          <ol className="mt-14 grid gap-px border border-line bg-sunken sm:grid-cols-2 lg:grid-cols-4">
+          {/* Đường nối chạy từ tâm chấm đầu tới đáy danh sách; --progress tô màu tới ngang 60% màn hình. */}
+          <ol ref={page.processRef} className="relative space-y-6">
+            <span aria-hidden="true" className="absolute bottom-0 left-6 top-6 w-0.5 -translate-x-1/2 bg-line" />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-6 top-6 w-0.5 origin-top -translate-x-1/2 scale-y-[var(--progress,1)] bg-brand-500"
+            />
             {STEPS.map((step, i) => (
-              <li key={step.title} className="bg-surface p-8">
-                <span className="font-display text-4xl font-bold text-ink-faint dark:text-ink-soft">{String(i + 1).padStart(2, "0")}</span>
-                <h3 className="mt-6 text-lg font-semibold text-ink">{step.title}</h3>
-                <p className="mt-3 text-sm leading-7 text-ink-soft dark:text-ink-faint">{step.text}</p>
+              <li key={step.title} className="relative">
+                {/* Che phần đường thừa dưới chấm cuối; nằm ngoài Reveal để không mờ theo hiệu ứng hiện. */}
+                {i === STEPS.length - 1 && <span aria-hidden="true" className="absolute bottom-0 left-6 top-12 w-2 -translate-x-1/2 bg-surface" />}
+                <Reveal from="right" className="relative flex gap-5 sm:gap-6">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-brand-500 bg-surface font-display text-sm font-bold text-brand-700 dark:text-brand-300">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div className="card-raised flex-1 p-6 transition duration-300 hover:-translate-y-0.5 hover:shadow-pop motion-reduce:hover:translate-y-0">
+                    <h3 className="text-lg font-semibold text-ink">{step.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-ink-soft">{step.text}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {step.tags.map((tag) => (
+                        <span key={tag} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-ink-soft">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </Reveal>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      {/* Tính năng */}
-      <section id="tinh-nang" className="scroll-mt-16 border-b border-line bg-sunken">
-        <div className="mx-auto max-w-6xl px-4 py-24">
-          <SectionHeading index="II" eyebrow="Tính năng" title="Công cụ cho từng giai đoạn" />
-          <div className="mt-16 grid items-center gap-14 lg:grid-cols-[1fr_1.3fr]">
-            <FeatureList items={FEATURES.slice(0, 3)} />
-            <BoardIllustration />
-          </div>
+      {/* Tính năng: lưới bento */}
+      <section id="tinh-nang" className="scroll-mt-16 border-b border-line bg-canvas">
+        <div className="mx-auto max-w-6xl px-4 py-24 lg:py-32">
+          <SectionHeading center eyebrow="Tính năng" title="Đủ công cụ cho từng giai đoạn">
+            Từ lúc tìm người đến buổi bảo vệ, mọi việc của nhóm nằm ở một chỗ và cập nhật theo thời gian thực.
+          </SectionHeading>
 
-          <div className="mt-24 grid items-center gap-14 lg:grid-cols-[1.3fr_1fr]">
-            <div className="order-2 lg:order-1">
-              <ChatIllustration />
-            </div>
-            <div className="order-1 lg:order-2">
-              <FeatureList items={FEATURES.slice(3)} />
-            </div>
+          {/* dense: ở 2 cột, thẻ lẻ được kéo lên lấp chỗ trống cạnh thẻ chiếm 2 cột */}
+          <div className="mt-16 grid grid-flow-row-dense gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <Reveal className="md:col-span-2 lg:row-span-2">
+              <FeatureCard
+                icon={<KanbanSquare size={22} />}
+                tone={TILE.brand}
+                title="Không gian làm việc của nhóm"
+                text="Backlog, bảng Kanban và cột mốc có hạn chót; báo cáo đóng góp và điểm đánh giá của từng thành viên."
+              >
+                <BoardIllustration />
+              </FeatureCard>
+            </Reveal>
+            <Reveal delay={100}>
+              <FeatureCard
+                icon={<Sparkles size={22} />}
+                tone={TILE.emerald}
+                title="Gợi ý phù hợp"
+                text="Bài tuyển, ứng viên và đề tài được xếp theo mức khớp kỹ năng, kèm nhãn Phù hợp %."
+              >
+                <MatchIllustration />
+              </FeatureCard>
+            </Reveal>
+            <Reveal delay={150}>
+              <FeatureCard
+                icon={<CalendarCheck size={22} />}
+                tone={TILE.amber}
+                title="Lịch đồ án"
+                text="Mốc review và bảo vệ của học kỳ, buổi của từng nhóm cùng thời gian, phòng và giảng viên."
+              >
+                <ScheduleIllustration />
+              </FeatureCard>
+            </Reveal>
+
+            <Reveal>
+              <FeatureCard
+                icon={<BookOpen size={22} />}
+                tone={TILE.sky}
+                title="Kho đề tài và mentor"
+                text="Đề tài theo học kỳ và chuyên ngành; xem mentor còn nhận nhóm và nhắn tin trước khi gửi lời mời."
+              />
+            </Reveal>
+            <Reveal delay={100}>
+              <FeatureCard
+                icon={<CalendarClock size={22} />}
+                tone={TILE.violet}
+                title="Lịch hẹn với mentor"
+                text="Mentor mở giờ rảnh, trưởng nhóm chọn ô trống để đặt lịch; dời hay hủy lịch đều có thông báo."
+              />
+            </Reveal>
+            <Reveal delay={200}>
+              <FeatureCard
+                icon={<ClipboardList size={22} />}
+                tone={TILE.rose}
+                title="Yêu cầu của mentor"
+                text="Mentor giao yêu cầu như viết SRS; nhóm nộp tệp hoặc link, mentor duyệt hoặc yêu cầu sửa đến khi đạt."
+              />
+            </Reveal>
+
+            <Reveal className="md:col-span-2">
+              <article className="card-raised grid h-full items-center gap-8 p-6 transition duration-300 hover:-translate-y-1 hover:shadow-pop motion-reduce:hover:translate-y-0 sm:p-7 lg:grid-cols-[0.8fr_1fr]">
+                <div>
+                  <span className={`icon-tile h-11 w-11 ${TILE.brand}`}>
+                    <MessagesSquare size={22} />
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold text-ink">Nhắn tin theo thời gian thực</h3>
+                  <p className="mt-2 text-sm leading-6 text-ink-soft">
+                    Trò chuyện trong nhóm, nhắn riêng với mentor và nhận phản hồi ngay trong luồng tin, không cần ứng dụng
+                    khác.
+                  </p>
+                </div>
+                <ChatIllustration />
+              </article>
+            </Reveal>
+            <Reveal delay={100}>
+              <FeatureCard
+                icon={<ListTodo size={22} />}
+                tone={TILE.amber}
+                title="Việc cần làm và thông báo"
+                text="Gom lời mời, đơn chờ duyệt, hạn sắp tới và thông báo của nhà trường vào một danh sách."
+              >
+                <TodoIllustration />
+              </FeatureCard>
+            </Reveal>
           </div>
         </div>
       </section>
 
       {/* Vai trò */}
-      <section id="vai-tro" className="scroll-mt-16 border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 py-24">
-          <SectionHeading index="III" eyebrow="Vai trò" title="Mỗi người một phần việc">
+      <section id="vai-tro" className="scroll-mt-16 border-b border-line bg-surface">
+        <div className="mx-auto max-w-6xl px-4 py-24 lg:py-32">
+          <SectionHeading eyebrow="Vai trò" title="Mỗi người một phần việc">
             Quyền và giao diện được thiết kế riêng cho từng vai trò tham gia học kỳ.
           </SectionHeading>
-          <dl className="mt-14 divide-y divide-line dark:divide-line border-y border-line">
-            {ROLES.map(({ icon, title, text }) => (
-              <div key={title} className="grid gap-3 py-8 md:grid-cols-[18rem_1fr] md:items-center">
-                <dt className="flex items-center gap-3 font-display text-xl font-bold text-ink">
-                  {icon}
-                  {title}
-                </dt>
-                <dd className="leading-7 text-ink-soft dark:text-ink-faint">{text}</dd>
-              </div>
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {ROLES.map((role, i) => (
+              <Reveal key={role.title} delay={i * 100}>
+                <article className="card-raised h-full p-6 transition duration-300 hover:-translate-y-1 hover:shadow-pop motion-reduce:hover:translate-y-0">
+                  <span className={`icon-tile h-12 w-12 ${role.tone}`}>{role.icon}</span>
+                  <h3 className="mt-5 font-display text-xl font-bold text-ink">{role.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-ink-soft">{role.text}</p>
+                  <ul className="mt-5 space-y-2.5 border-t border-line pt-5 text-sm text-ink-soft">
+                    {role.tasks.map((task) => (
+                      <li key={task} className="flex gap-2">
+                        <Check size={16} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
+                        {task}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              </Reveal>
             ))}
-          </dl>
+          </div>
         </div>
       </section>
 
       {/* Kêu gọi */}
-      <section className="bg-brand-900 text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-20 md:flex-row md:items-center">
-          <div>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Sẵn sàng cho học kỳ mới?</h2>
-            <p className="mt-3 text-lg text-brand-100">Đăng nhập bằng tài khoản do nhà trường cấp để bắt đầu.</p>
+      <section className="bg-canvas px-4 py-24">
+        <Reveal from="zoom" className="mx-auto max-w-6xl">
+          <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 to-brand-700 px-8 py-16 text-center text-white sm:px-16 md:py-20">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border-[40px] border-brand-50/10" />
+            <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 -left-16 h-80 w-80 rounded-full bg-brand-50/10" />
+            <h2 className="relative font-display text-3xl font-extrabold tracking-tight md:text-5xl">Sẵn sàng cho học kỳ mới?</h2>
+            <p className="relative mx-auto mt-4 max-w-xl text-lg text-brand-50">Đăng nhập bằng tài khoản do nhà trường cấp để bắt đầu.</p>
+            <CtaButton page={page} className="btn-ink relative mt-10 px-7 py-3.5" />
           </div>
-          <CtaButton page={page} className="rounded-md bg-surface px-6 py-3 text-sm font-medium text-brand-700 hover:bg-brand-50" />
-        </div>
+        </Reveal>
       </section>
 
       <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-ink-faint dark:text-ink-faint md:flex-row md:items-center">
-          <Logo className="h-8" />
-          <p>© {new Date().getFullYear()} Teammy · Nền tảng hỗ trợ đồ án Capstone</p>
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-10 text-sm text-ink-faint md:flex-row md:items-center">
+          <div className="flex items-center gap-4">
+            <Logo className="h-8" />
+            <span className="hidden h-5 w-px bg-line sm:block" />
+            <span className="hidden sm:block">Nền tảng hỗ trợ đồ án Capstone</span>
+          </div>
+          <p>© {new Date().getFullYear()} Teammy</p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

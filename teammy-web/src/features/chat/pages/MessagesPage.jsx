@@ -27,14 +27,14 @@ function ChatAvatar({ name, group, online, size = "lg" }) {
       ) : (
         <Avatar name={name} size={size} />
       )}
-      {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}
+      {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface bg-emerald-500" />}
     </span>
   );
 }
 
 function ConversationList({ page }) {
   return (
-    <aside className="flex min-h-0 flex-col border border-line md:border-r">
+    <aside className="flex min-h-0 min-w-0 flex-col border-line md:border-r">
       <div className="border-b border-line p-4">
         <h1 className="font-display text-xl font-bold text-ink">Tin nhắn</h1>
         <div className="mt-3 flex gap-2">
@@ -191,7 +191,7 @@ function ChatPane({ page }) {
 
 function EmptyPane({ mentor }) {
   return (
-    <section className="hidden flex flex-col items-center justify-center gap-3 bg-sunken px-6 text-center md:flex">
+    <section className="hidden flex-col items-center justify-center gap-3 bg-sunken px-6 text-center md:flex">
       <span className="icon-tile h-16 w-16 rounded-2xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
         <MessageSquare size={28} />
       </span>
@@ -209,12 +209,14 @@ export default function MessagesPage() {
 
   return (
     <div className="mx-auto h-[calc(100dvh-11rem)] min-h-[480px]">
-      <div className="card-raised grid h-full overflow-hidden md:grid-cols-[22rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)]">
-        <div className={`min-h-0 ${showChat ? "hidden md:grid" : "grid"} grid-rows-1`}>
+      {/* grid-cols-1 = minmax(0, 1fr): không khai báo cột thì lưới tạo cột auto, bị dòng xem trước tin nhắn
+          (truncate, không xuống dòng) kéo rộng hơn khung và tràn sang khung chat. */}
+      <div className="card-raised grid h-full grid-cols-1 overflow-hidden md:grid-cols-[22rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <div className={`min-h-0 min-w-0 ${showChat ? "hidden md:grid" : "grid"} grid-cols-1 grid-rows-1`}>
           <ConversationList page={page} />
         </div>
         {page.selectedSession ? (
-          <div className={`min-h-0 ${showChat ? "grid" : "hidden md:grid"} grid-rows-1`}>
+          <div className={`min-h-0 min-w-0 ${showChat ? "grid" : "hidden md:grid"} grid-cols-1 grid-rows-1`}>
             <ChatPane page={page} />
           </div>
         ) : (
