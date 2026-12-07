@@ -207,6 +207,24 @@ public sealed class MentorRequestServiceTests
     }
 
     [Fact]
+    public async Task Review_succeeds_when_notification_fails()
+    {
+        var env = new Env { RequestStatus = "submitted", FailNotification = true };
+        await env.Service().ReviewAsync(GroupId, RequestId, SubmissionId, MentorId, Review("approved"), default);
+
+        Assert.Equal("approved", env.SavedDecision);
+    }
+
+    [Fact]
+    public async Task Cancel_succeeds_when_notification_fails()
+    {
+        var env = new Env { FailNotification = true };
+        await env.Service().CancelAsync(GroupId, RequestId, MentorId, default);
+
+        Assert.Equal("cancelled", env.SavedStatus);
+    }
+
+    [Fact]
     public async Task Review_changes_requested_needs_a_comment()
     {
         var env = new Env { RequestStatus = "submitted" };

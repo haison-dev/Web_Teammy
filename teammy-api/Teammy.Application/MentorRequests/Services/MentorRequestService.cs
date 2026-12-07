@@ -101,14 +101,7 @@ public sealed class MentorRequestService(
             throw;
         }
 
-        try
-        {
-            await NotifyAsync(userId, "MENTOR_REQUEST_SUBMITTED", groupId, requestId, $"Nhóm đã nộp bài cho yêu cầu: {request.Title}.", [request.MentorId], ct);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Không gửi được thông báo cho bài nộp {SubmissionId}.", submissionId);
-        }
+        await NotifyAsync(userId, "MENTOR_REQUEST_SUBMITTED", groupId, requestId, $"Nhóm đã nộp bài cho yêu cầu: {request.Title}.", [request.MentorId], ct);
         return submissionId;
     }
 
@@ -215,15 +208,25 @@ public sealed class MentorRequestService(
         return trimmed.Length > maxLength ? throw new BadRequestException($"{label} tối đa {maxLength} ký tự.") : trimmed;
     }
 
-    private Task NotifyAsync(Guid actorId, string action, Guid groupId, Guid requestId, string message, IReadOnlyCollection<Guid>? userIds, CancellationToken ct)
-        => activityLog.LogAsync(new ActivityLogCreateRequest(actorId, "group", action)
+    // Chỉ gọi sau khi dữ liệu đã lưu: lỗi gửi thông báo không được làm thao tác báo thất bại.
+    private async Task NotifyAsync(Guid actorId, string action, Guid groupId, Guid requestId, string message, IReadOnlyCollection<Guid>? userIds, CancellationToken ct)
+    {
+        try
         {
-            GroupId = groupId,
-            EntityId = requestId,
-            Message = message,
-            NotifyUserIds = userIds,
-            NotifyGroup = userIds is null
-        }, ct);
+            await activityLog.LogAsync(new ActivityLogCreateRequest(actorId, "group", action)
+            {
+                GroupId = groupId,
+                EntityId = requestId,
+                Message = message,
+                NotifyUserIds = userIds,
+                NotifyGroup = userIds is null
+            }, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không gửi được thông báo {Action} cho yêu cầu {RequestId}.", action, requestId);
+        }
+    }
 
     private async Task DeleteStoredAsync(IEnumerable<string> keys)
     {

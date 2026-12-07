@@ -8,8 +8,7 @@ public sealed record AdminCreateUserRequest(
     string? Gender,
     Guid? MajorId,
     double? Gpa,
-    string? Position,
-    Guid? SemesterId
+    string? Position
 );
 
 public sealed record AdminUpdateUserRequest(
