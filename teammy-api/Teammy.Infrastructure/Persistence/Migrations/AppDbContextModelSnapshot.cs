@@ -1653,6 +1653,151 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("role_permissions", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleMilestone", b =>
+                {
+                    b.Property<Guid>("MilestoneId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("semester_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("MilestoneId")
+                        .HasName("schedule_milestones_pkey");
+
+                    b.HasIndex(new[] { "SemesterId", "Name" }, "ux_schedule_milestones_semester_name")
+                        .IsUnique();
+
+                    b.ToTable("schedule_milestones", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_milestones_dates", "[end_date] >= [start_date]");
+
+                            t.HasCheckConstraint("ck_schedule_milestones_kind", "[kind] IN ('review','defense')");
+                        });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleSession", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("session_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("end_utc");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("MilestoneId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Room")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("room");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("start_utc");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("SessionId")
+                        .HasName("schedule_sessions_pkey");
+
+                    b.HasIndex(new[] { "GroupId", "StartUtc" }, "ix_schedule_sessions_group");
+
+                    b.HasIndex(new[] { "MilestoneId", "StartUtc" }, "ix_schedule_sessions_milestone");
+
+                    b.ToTable("schedule_sessions", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_sessions_time", "[end_utc] > [start_utc]");
+                        });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleSessionLecturer", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("LecturerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("lecturer_id");
+
+                    b.HasKey("SessionId", "LecturerId")
+                        .HasName("schedule_session_lecturers_pkey");
+
+                    b.HasIndex(new[] { "LecturerId" }, "ix_schedule_session_lecturers_lecturer");
+
+                    b.ToTable("schedule_session_lecturers", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>
                 {
                     b.Property<Guid>("SemesterId")
@@ -3070,6 +3215,58 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleMilestone", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .IsRequired()
+                        .HasConstraintName("schedule_milestones_semester_id_fkey");
+
+                    b.Navigation("Semester");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleSession", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("schedule_sessions_group_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ScheduleMilestone", "Milestone")
+                        .WithMany("Sessions")
+                        .HasForeignKey("MilestoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("schedule_sessions_milestone_id_fkey");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Milestone");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleSessionLecturer", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Lecturer")
+                        .WithMany()
+                        .HasForeignKey("LecturerId")
+                        .IsRequired()
+                        .HasConstraintName("schedule_session_lecturers_lecturer_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ScheduleSession", "Session")
+                        .WithMany("Lecturers")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("schedule_session_lecturers_session_id_fkey");
+
+                    b.Navigation("Lecturer");
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.SemesterPolicy", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.Semester", "Semester")
@@ -3406,6 +3603,16 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("RolePermissions");
 
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleMilestone", b =>
+                {
+                    b.Navigation("Sessions");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.ScheduleSession", b =>
+                {
+                    b.Navigation("Lecturers");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Semester", b =>

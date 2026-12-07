@@ -12,6 +12,7 @@ using Teammy.Application.Invitations.Services;
 using Teammy.Application.Kanban.Services;
 using Teammy.Application.Majors.Services;
 using Teammy.Application.Meetings.Services;
+using Teammy.Application.Schedule.Services;
 using Teammy.Application.Mentors.Services;
 using Teammy.Application.Positions.Services;
 using Teammy.Application.Posts.Services;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IMentorDirectoryService, MentorDirectoryService>();
         services.AddScoped<IMeetingService, MeetingService>();
+        services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAnnouncementPlanningOverviewService, AnnouncementPlanningOverviewService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();

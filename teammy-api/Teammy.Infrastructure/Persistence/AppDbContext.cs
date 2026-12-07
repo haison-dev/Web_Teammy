@@ -41,6 +41,9 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<RequestSubmissionFile> RequestSubmissionFiles { get; set; }
     public virtual DbSet<MentorAvailability> MentorAvailabilities { get; set; }
     public virtual DbSet<MeetingBooking> MeetingBookings { get; set; }
+    public virtual DbSet<ScheduleMilestone> ScheduleMilestones { get; set; }
+    public virtual DbSet<ScheduleSession> ScheduleSessions { get; set; }
+    public virtual DbSet<ScheduleSessionLecturer> ScheduleSessionLecturers { get; set; }
 
     public virtual DbSet<Invitation> Invitations { get; set; }
 
@@ -580,6 +583,70 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Mentor).WithMany()
                 .HasForeignKey(d => d.MentorId)
                 .HasConstraintName("meeting_bookings_mentor_id_fkey");
+        });
+
+        modelBuilder.Entity<ScheduleMilestone>(entity =>
+        {
+            entity.HasKey(e => e.MilestoneId).HasName("schedule_milestones_pkey");
+
+            entity.ToTable("schedule_milestones", "teammy");
+
+            entity.HasIndex(e => new { e.SemesterId, e.Name }, ScheduleMilestoneNameIndex).IsUnique();
+
+            entity.Property(e => e.MilestoneId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Kind).HasMaxLength(16);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Semester).WithMany()
+                .HasForeignKey(d => d.SemesterId)
+                .HasConstraintName("schedule_milestones_semester_id_fkey");
+        });
+
+        modelBuilder.Entity<ScheduleSession>(entity =>
+        {
+            entity.HasKey(e => e.SessionId).HasName("schedule_sessions_pkey");
+
+            entity.ToTable("schedule_sessions", "teammy");
+
+            entity.HasIndex(e => new { e.MilestoneId, e.StartUtc }, "ix_schedule_sessions_milestone");
+            entity.HasIndex(e => new { e.GroupId, e.StartUtc }, "ix_schedule_sessions_group");
+
+            entity.Property(e => e.SessionId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.Room).HasMaxLength(100);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Milestone).WithMany(p => p.Sessions)
+                .HasForeignKey(d => d.MilestoneId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("schedule_sessions_milestone_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany()
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("schedule_sessions_group_id_fkey");
+        });
+
+        modelBuilder.Entity<ScheduleSessionLecturer>(entity =>
+        {
+            entity.HasKey(e => new { e.SessionId, e.LecturerId }).HasName("schedule_session_lecturers_pkey");
+
+            entity.ToTable("schedule_session_lecturers", "teammy");
+
+            entity.HasIndex(e => e.LecturerId, "ix_schedule_session_lecturers_lecturer");
+
+            entity.HasOne(d => d.Session).WithMany(p => p.Lecturers)
+                .HasForeignKey(d => d.SessionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("schedule_session_lecturers_session_id_fkey");
+
+            entity.HasOne(d => d.Lecturer).WithMany()
+                .HasForeignKey(d => d.LecturerId)
+                .HasConstraintName("schedule_session_lecturers_lecturer_id_fkey");
         });
 
         modelBuilder.Entity<Invitation>(entity =>

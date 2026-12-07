@@ -36,6 +36,8 @@ const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"));
 const DiscoverTopicsPage = lazy(() => import("@/features/topics/pages/DiscoverTopicsPage"));
 const MentorDirectoryPage = lazy(() => import("@/features/mentors/pages/MentorDirectoryPage"));
 const BookMentorPage = lazy(() => import("@/features/meetings/pages/BookMentorPage"));
+const MySchedulePage = lazy(() => import("@/features/schedule/pages/MySchedulePage"));
+const ScheduleManagementPage = lazy(() => import("@/features/schedule/pages/ScheduleManagementPage"));
 const ForumPage = lazy(() => import("@/features/posts/pages/ForumPage"));
 const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePage"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
@@ -91,6 +93,7 @@ const routes = [
           { path: "/discover", element: <DiscoverTopicsPage /> },
           { path: "/mentors", element: <MentorDirectoryPage /> },
           { path: "/mentors/:mentorId/schedule", element: <BookMentorPage /> },
+          { path: "/project-schedule", element: <MySchedulePage /> },
           { path: "/forum", element: <ForumPage /> },
           { path: "/my-group", element: <MyGroupsPage /> },
           { path: "/my-group/:id", element: <GroupDetailPage /> },
@@ -144,6 +147,7 @@ const routes = [
           { path: "my-topics", element: <MentorTopicsPage /> },
           { path: "my-groups", element: <MentorGroupsPage /> },
           { path: "schedule", element: <MentorSchedulePage /> },
+          { path: "project-schedule", element: <MySchedulePage mentor /> },
           { path: "notifications", element: <MentorNotificationsPage /> },
           { path: "announcements", element: <AnnouncementsPage scope="group" /> },
           { path: "my-groups/:id", element: <MentorGroupDetailPage /> },
@@ -171,6 +175,10 @@ const routes = [
           { path: "group/:id/workspace", element: <ModeratorGroupWorkspacePage /> },
           { path: "topic", element: <TopicManagementPage /> },
           { path: "semester-students", element: <SemesterStudentsPage /> },
+          {
+            element: <ProtectedRoute allowedRoles={["moderator", "admin"]} permission={["schedule.manage", "business.view"]} />,
+            children: [{ path: "project-schedule", element: <ScheduleManagementPage /> }],
+          },
           { path: "semesters", element: <ManageSemestersPage /> },
           { path: "reports", element: <ReportsPage /> },
           { path: "announcements", element: <AnnouncementsPage /> },

@@ -43,17 +43,7 @@ export const formatSlot = (startUtc) => {
   return `${start.format("HH:mm")}–${start.add(1, "hour").format("HH:mm")}, ${start.format("DD/MM/YYYY")}`;
 };
 
-/** Còn bao lâu tới giờ hẹn: "Còn 20 phút", "Hôm nay, còn 3 giờ", "Ngày mai", "Còn 4 ngày". */
-export const countdownLabel = (startUtc) => {
-  const start = dayjs(startUtc);
-  const now = dayjs();
-  const minutes = start.diff(now, "minute");
-  if (minutes <= 0) return "Đang diễn ra";
-  if (minutes < 60) return `Còn ${minutes} phút`;
-  if (start.isSame(now, "day")) return `Hôm nay, còn ${Math.floor(minutes / 60)} giờ`;
-  const days = start.startOf("day").diff(now.startOf("day"), "day");
-  return days === 1 ? "Ngày mai" : `Còn ${days} ngày`;
-};
+export { countdownLabel } from "@/shared/utils/countdown";
 
 /** Trong vòng 24 giờ tới thì nhấn mạnh. */
 export const isSoon = (meeting) => dayjs(meeting.startUtc).diff(dayjs(), "hour", true) < 24;

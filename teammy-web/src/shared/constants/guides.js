@@ -223,4 +223,23 @@ export const GUIDES = {
       "Chấp nhận thì đề tài và mentor được gắn vào nhóm ngay; các lời mời khác đang chờ sẽ bị hủy.",
     ],
   },
+  mySchedule: {
+    title: "Lịch đồ án",
+    steps: [
+      "Cột trái là các mốc chính thức của học kỳ (review, bảo vệ), đánh dấu đã qua, đang diễn ra hoặc sắp tới.",
+      "Cột phải là các buổi của bạn: ngày, giờ, phòng và giảng viên nếu là buổi review. Lọc theo mốc hoặc theo ngày.",
+      "Buổi bảo vệ chỉ có ngày, giờ và phòng; Teammy không cho biết hội đồng gồm những ai.",
+    ],
+    tip: "Khi nhà trường đổi giờ hoặc phòng, bạn nhận thông báo ở chuông.",
+  },
+  scheduleManagement: {
+    title: "Quản lý lịch đồ án",
+    steps: [
+      "Chọn học kỳ, bấm Thêm mốc để tạo Review 1, Review 2, Bảo vệ kèm khoảng ngày diễn ra.",
+      "Chọn một mốc rồi bấm Xếp buổi, hoặc bấm Xếp cạnh nhóm ở danh sách Nhóm chưa có buổi. Buổi review cần ít nhất 1 giảng viên; buổi bảo vệ chỉ cần ngày, giờ và phòng.",
+      "Nhập nhiều buổi bằng Excel: tải mẫu, điền tên nhóm, ngày (yyyy-MM-dd), giờ (HH:mm), phòng, email giảng viên cách nhau bằng dấu chấm phẩy, rồi bấm Nhập Excel vào mốc này.",
+      "Teammy chặn trùng phòng, trùng nhóm và trùng giảng viên trong cùng khung giờ. Nhóm gặp lại cùng giảng viên trong một mốc review chỉ bị cảnh báo.",
+    ],
+    tip: "Buổi đã diễn ra được giữ lại làm lịch sử, không sửa hay xóa được.",
+  },
 };
