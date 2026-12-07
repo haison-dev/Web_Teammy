@@ -19,10 +19,11 @@ const COLORS = [
   "bg-cyan-700 text-white dark:bg-cyan-600",
 ];
 
+// Chỉ lấy từ bắt đầu bằng chữ hoặc số, để "Hà Linh (mẫu)" ra "HL" thay vì "L(".
 const getInitials = (name = "") =>
   String(name)
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((word) => /^[\p{L}\p{N}]/u.test(word))
     .slice(-2)
     .map((w) => w[0])
     .join("")
