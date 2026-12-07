@@ -8,6 +8,7 @@ namespace Teammy.Infrastructure.Persistence;
 public partial class AppDbContext
 {
     internal const string ActiveGroupMeetingIndex = "ux_meeting_bookings_active_group_slot";
+    internal const string ScheduleMilestoneNameIndex = "ux_schedule_milestones_semester_name";
 
     // datetime2 không lưu DateTimeKind. Mọi mốc thời gian được lưu và đọc lại theo UTC,
     // nhờ đó API vẫn trả về giá trị có hậu tố "Z".
@@ -134,6 +135,9 @@ public partial class AppDbContext
         Check<MentorRequest>(modelBuilder, "ck_mentor_requests_status", "[status] IN ('open','submitted','changes_requested','approved','cancelled')");
         Check<RequestSubmission>(modelBuilder, "ck_request_submissions_decision", "[decision] IS NULL OR [decision] IN ('approved','changes_requested')");
         Check<MeetingBooking>(modelBuilder, "ck_meeting_bookings_type", "[meeting_type] IN ('in_person','online')");
+        Check<ScheduleMilestone>(modelBuilder, "ck_schedule_milestones_kind", "[kind] IN ('review','defense')");
+        Check<ScheduleMilestone>(modelBuilder, "ck_schedule_milestones_dates", "[end_date] >= [start_date]");
+        Check<ScheduleSession>(modelBuilder, "ck_schedule_sessions_time", "[end_utc] > [start_utc]");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
             "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");

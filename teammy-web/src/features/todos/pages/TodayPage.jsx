@@ -8,6 +8,7 @@ import { GroupStatusBadge } from "@/shared/components/ui/Badge";
 import Avatar from "@/shared/components/Avatar";
 import { GUIDES } from "@/shared/constants/guides";
 import UpcomingMeetings from "@/features/meetings/components/UpcomingMeetings";
+import UpcomingSchedule from "@/features/schedule/components/UpcomingSchedule";
 
 // Trang chủ của sinh viên: việc cần làm chia theo mức ưu tiên (cột trái), nhóm hiện tại và lối tắt (cột phải).
 // Logic: useTodayPage.
@@ -132,6 +133,7 @@ export default function TodayPage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-8">
+          <UpcomingSchedule to="/project-schedule" />
           <UpcomingMeetings />
           {page.loading ? (
             <ListSkeleton />
