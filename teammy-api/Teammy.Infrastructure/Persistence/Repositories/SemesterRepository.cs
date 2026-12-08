@@ -72,6 +72,16 @@ public sealed class SemesterRepository : ISemesterRepository
         if (sem is null) return false;
 
         var policy = sem.SemesterPolicy;
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+        if (policy != null && policy.TeamSelfSelectEnd < today && req.TeamSelfSelectEnd >= today)
+        {
+            // Gia hạn chính sách không mở lại bài và đơn đã hết hạn khi worker chưa kịp chạy.
+            await _db.RecruitmentPosts.Where(p => p.SemesterId == semesterId && p.Status == "open")
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, "expired").SetProperty(p => p.UpdatedAt, now), ct);
+            await _db.Candidates.Where(c => c.Post.SemesterId == semesterId && c.Status == "pending")
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "expired").SetProperty(c => c.UpdatedAt, now), ct);
+        }
         if (policy is null)
         {
             policy = new SemesterPolicy

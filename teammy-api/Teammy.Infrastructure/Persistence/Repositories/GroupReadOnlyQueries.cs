@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Groups.Dtos;
+using DomainSemesterPolicy = Teammy.Domain.Semesters.SemesterPolicy;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
 
@@ -222,36 +223,20 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             .Where(m => m.GroupId == groupId).OrderByDescending(m => m.IsPrimary).ThenBy(m => m.UserId)
             .Select(m => new GroupMentorDto(m.UserId, m.User.Email!, m.User.DisplayName!, m.User.AvatarUrl));
 
-    public async Task<IReadOnlyList<Teammy.Application.Groups.Dtos.GroupMemberDto>> ListActiveMembersAsync(Guid groupId, CancellationToken ct)
+    public async Task<IReadOnlyList<GroupMemberDto>> ListActiveMembersAsync(Guid groupId, CancellationToken ct)
+        => (await ListActiveMembersByGroupAsync([groupId], ct))[groupId].ToList();
+
+    public async Task<ILookup<Guid, GroupMemberDto>> ListActiveMembersByGroupAsync(Guid[] groupIds, CancellationToken ct)
     {
-        var members = await (from m in db.GroupMembers.AsNoTracking()
-                             join u in db.Users.AsNoTracking() on m.UserId equals u.UserId
-                             where m.GroupId == groupId && (m.Status == "member" || m.Status == "leader")
-                             orderby m.Status descending, m.JoinedAt
-                             select new { Member = m, User = u }).ToListAsync(ct);
-
-        var memberIds = members.Select(x => x.Member.GroupMemberId).ToList();
-        var rolesLookup = await db.GroupMemberRoles.AsNoTracking()
-            .Where(r => memberIds.Contains(r.GroupMemberId))
-            .GroupBy(r => r.GroupMemberId)
-            .Select(g => new
-            {
-                GroupMemberId = g.Key,
-                Role = g
-                    .OrderByDescending(r => r.AssignedAt)
-                    .Select(r => r.RoleName)
-                    .FirstOrDefault()
-            })
-            .ToDictionaryAsync(x => x.GroupMemberId, x => x.Role, ct);
-
-        return members.Select(x => new Teammy.Application.Groups.Dtos.GroupMemberDto(
-            x.User.UserId,
-            x.User.Email!,
-            x.User.DisplayName!,
-            x.Member.Status,
-            x.Member.JoinedAt,
-            x.User.AvatarUrl,
-            rolesLookup.TryGetValue(x.Member.GroupMemberId, out var role) ? role : null)).ToList();
+        if (groupIds.Length == 0) return Enumerable.Empty<(Guid Key, GroupMemberDto Member)>().ToLookup(x => x.Key, x => x.Member);
+        var rows = await db.GroupMembers.AsNoTracking()
+            .Where(m => groupIds.Contains(m.GroupId) && (m.Status == "member" || m.Status == "leader"))
+            .OrderBy(m => m.GroupId).ThenByDescending(m => m.Status).ThenBy(m => m.JoinedAt).ThenBy(m => m.GroupMemberId)
+            .Select(m => new { m.GroupId, Member = new GroupMemberDto(m.UserId, m.User.Email, m.User.DisplayName,
+                m.Status, m.JoinedAt, m.User.AvatarUrl, db.GroupMemberRoles.Where(r => r.GroupMemberId == m.GroupMemberId)
+                    .OrderByDescending(r => r.AssignedAt).ThenBy(r => r.RoleName).Select(r => r.RoleName).FirstOrDefault()) })
+            .ToListAsync(ct);
+        return rows.ToLookup(x => x.GroupId, x => x.Member);
     }
 
     public Task<bool> IsActiveMemberAsync(Guid groupId, Guid userId, CancellationToken ct)
@@ -315,8 +300,8 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
             .Select(p => new { p.DesiredGroupSizeMin, p.DesiredGroupSizeMax })
             .FirstOrDefaultAsync(ct);
         if (policy is null)
-            return (4, 6);
-        var min = policy.DesiredGroupSizeMin <= 0 ? 4 : policy.DesiredGroupSizeMin;
+            return (DomainSemesterPolicy.DefaultGroupSizeMin, DomainSemesterPolicy.DefaultGroupSizeMax);
+        var min = policy.DesiredGroupSizeMin <= 0 ? DomainSemesterPolicy.DefaultGroupSizeMin : policy.DesiredGroupSizeMin;
         var max = policy.DesiredGroupSizeMax < min ? min : policy.DesiredGroupSizeMax;
         return (min, max);
     }
@@ -334,7 +319,7 @@ public sealed class GroupReadOnlyQueries(AppDbContext db) : IGroupReadOnlyQuerie
     public async Task<IReadOnlyList<Teammy.Application.Groups.Dtos.GroupPendingItemDto>> GetUnifiedPendingAsync(Guid groupId, CancellationToken ct)
     {
         var apps = await (
-            from c in db.Candidates.AsNoTracking()
+            from c in db.CandidatesWithEffectiveStatus
             join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
             join u in db.Users.AsNoTracking() on c.ApplicantUserId equals u.UserId
             where p.GroupId == groupId && c.Status == "pending" && c.ApplicantUserId != null

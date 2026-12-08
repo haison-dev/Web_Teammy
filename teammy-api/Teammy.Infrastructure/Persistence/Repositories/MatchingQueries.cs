@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Infrastructure.Persistence.Repositories;
@@ -39,7 +39,7 @@ public sealed class MatchingQueries(AppDbContext db) : IMatchingQueries
     public async Task<IReadOnlyList<OpenPostRequirement>> ListOpenPostRequirementsAsync(Guid semesterId, Guid majorId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        return await db.RecruitmentPosts.AsNoTracking()
+        return await db.PostsWithEffectiveStatus
             .Where(p => p.SemesterId == semesterId && p.PostType == "group_hiring" && p.Status == "open"
                 && p.GroupId != null && p.MajorId == majorId
                 && (p.ApplicationDeadline == null || p.ApplicationDeadline > now)
@@ -50,13 +50,13 @@ public sealed class MatchingQueries(AppDbContext db) : IMatchingQueries
     }
 
     public async Task<OpenPostRequirement?> GetPostRequirementAsync(Guid postId, CancellationToken ct)
-        => await db.RecruitmentPosts.AsNoTracking()
+        => await db.PostsWithEffectiveStatus
             .Where(p => p.PostId == postId && p.GroupId != null)
             .Select(p => new OpenPostRequirement(p.PostId, p.GroupId!.Value, p.MajorId, p.RequiredSkills, p.RequiredSkillSpecs))
             .FirstOrDefaultAsync(ct);
 
     public async Task<OpenPostRequirement?> GetOpenPostOfGroupAsync(Guid groupId, CancellationToken ct)
-        => await db.RecruitmentPosts.AsNoTracking()
+        => await db.PostsWithEffectiveStatus
             .Where(p => p.GroupId == groupId && p.PostType == "group_hiring" && p.Status == "open")
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new OpenPostRequirement(p.PostId, p.GroupId!.Value, p.MajorId, p.RequiredSkills, p.RequiredSkillSpecs))
