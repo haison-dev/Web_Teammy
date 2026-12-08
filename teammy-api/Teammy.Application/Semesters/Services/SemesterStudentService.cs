@@ -29,7 +29,7 @@ public sealed class SemesterStudentService(
     private static readonly string[] Headers = ["Email", "DisplayName", "StudentCode", "MajorName"];
 
     public byte[] Template()
-        => spreadsheets.CreateTemplate("Sinh viên", Headers, ["sinhvien@example.com", "Nguyễn Văn An", "SV001", ""]);
+        => spreadsheets.CreateTemplate("Sinh viên", Headers, ["sinhvien@example.com", "Nguyễn Văn An", "SV001", "Software Engineering"]);
 
     public async Task<IReadOnlyList<SemesterStudentDto>> ListAsync(Guid semesterId, CancellationToken ct)
     {
@@ -61,10 +61,12 @@ public sealed class SemesterStudentService(
             foreach (var id in ids.Distinct().Order())
             {
                 if (!await groupRepository.LockMembershipUserAsync(id, ct)
-                    || await users.GetAdminDetailAsync(id, ct) is not { Role: "student", IsActive: true })
+                    || await users.GetAdminDetailAsync(id, ct) is not { Role: "student", IsActive: true } student)
                     throw new ConflictException("Danh sách có tài khoản không phải sinh viên đang hoạt động.");
                 if (await students.GetCurrentSemesterIdAsync(id, ct) == semesterId)
                     continue;
+                if (!student.MajorId.HasValue)
+                    throw new ConflictException("Cần bổ sung chuyên ngành của sinh viên trước khi thêm vào học kỳ.");
                 // Đổi kỳ hiện tại sẽ làm sinh viên mất quyền vào nhóm đang học ở kỳ khác.
                 if (await students.HasOpenGroupInOtherSemesterAsync(id, semesterId, ct))
                     throw new ConflictException("Danh sách có sinh viên đang ở trong nhóm của học kỳ khác.");
@@ -101,7 +103,7 @@ public sealed class SemesterStudentService(
             {
                 var email = row["Email"];
                 var name = row["DisplayName"];
-                var code = row["StudentCode"];
+                var code = row["StudentCode"].Trim();
                 if (!MailAddress.TryCreate(email, out var address) || !string.Equals(address.Address, email, StringComparison.OrdinalIgnoreCase)
                     || string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(code))
                     throw RowError(row, "Vui lòng nhập email hợp lệ, họ tên và mã sinh viên.");
@@ -109,8 +111,8 @@ public sealed class SemesterStudentService(
                     throw RowError(row, "Email hoặc mã sinh viên bị trùng trong tệp.");
 
                 var userId = await users.GetUserIdByEmailAsync(email, ct);
-                var codeOwner = await users.GetByStudentCodeAsync(code, ct);
-                if (codeOwner is not null && codeOwner.UserId != userId)
+                var codeOwner = await users.GetUserIdByStudentCodeAsync(code, ct);
+                if (codeOwner is not null && codeOwner != userId)
                     throw RowError(row, "Mã sinh viên thuộc tài khoản khác.");
 
                 if (userId is Guid existingId)
@@ -121,20 +123,22 @@ public sealed class SemesterStudentService(
                             && !string.Equals(existing.StudentCode, code, StringComparison.OrdinalIgnoreCase)))
                         throw RowError(row, "Email hoặc mã sinh viên không khớp với tài khoản sinh viên hiện có.");
 
-                    if (await students.GetCurrentSemesterIdAsync(existingId, ct) != semesterId
-                        && await students.HasOpenGroupInOtherSemesterAsync(existingId, semesterId, ct))
+                    if (await students.GetCurrentSemesterIdAsync(existingId, ct) == semesterId)
+                        continue;
+                    if (!existing.MajorId.HasValue)
+                        throw RowError(row, "Cần bổ sung chuyên ngành của sinh viên trước khi thêm vào học kỳ.");
+                    if (await students.HasOpenGroupInOtherSemesterAsync(existingId, semesterId, ct))
                         throw RowError(row, "Sinh viên đang ở trong nhóm của học kỳ khác.");
 
                     await enrollment.SetCurrentSemesterAsync(existingId, semesterId, ct);
                     continue;
                 }
 
-                Guid? majorId = null;
-                if (row["MajorName"] is { Length: > 0 } majorName)
-                {
-                    majorId = await majors.FindMajorIdByNameAsync(majorName, ct)
-                        ?? throw RowError(row, "Không tìm thấy chuyên ngành trong danh mục.");
-                }
+                var majorName = row["MajorName"].Trim();
+                if (majorName.Length == 0)
+                    throw RowError(row, "Sinh viên mới phải có chuyên ngành.");
+                var majorId = await majors.FindMajorIdByNameAsync(majorName, ct)
+                    ?? throw RowError(row, "Không tìm thấy chuyên ngành trong danh mục.");
 
                 var password = temporaryPasswords.Issue();
                 var newId = await userWrites.CreateUserAsync(email, name, code, null, majorId, null, null, password.Credential, ct);

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { groupApi } from "@/features/groups/api/groupApi";
 import { groupKeys } from "@/features/groups/api/groupQueries";
 import { semesterQueries } from "@/features/semesters/api/semesterQueries";
+import { DEFAULT_GROUP_SIZE } from "@/features/semesters/utils/semesterUtils";
 import { todoKeys } from "@/features/todos/api/todoQueries";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { notify } from "@/shared/feedback/feedbackStore";
@@ -12,7 +13,6 @@ import { useFormState } from "@/shared/hooks/useFormState";
 
 export const GROUP_NAME_MAX = 100;
 export const GROUP_DESCRIPTION_MAX = 500;
-const DEFAULT_SIZE = { min: 4, max: 6 };
 
 /**
  * Tạo nhóm mới (sinh viên). Người tạo thành trưởng nhóm; chuyên ngành của nhóm lấy theo người tạo (backend tự gán).
@@ -32,9 +32,9 @@ export const useCreateGroup = ({ onCreated } = {}) => {
   const policy = activeQuery.data?.policy || null;
   const policyLoading = open && activeQuery.isLoading;
   const size = useMemo(() => {
-    if (!policy) return DEFAULT_SIZE;
-    const min = policy.desiredGroupSizeMin || DEFAULT_SIZE.min;
-    return { min, max: Math.max(min, policy.desiredGroupSizeMax || DEFAULT_SIZE.max) };
+    if (!policy) return DEFAULT_GROUP_SIZE;
+    const min = policy.desiredGroupSizeMin || DEFAULT_GROUP_SIZE.min;
+    return { min, max: Math.max(min, policy.desiredGroupSizeMax || DEFAULT_GROUP_SIZE.max) };
   }, [policy]);
   /** { start, end, isOpen } hoặc null nếu chưa có quy định. */
   const selectWindow = useMemo(() => {

@@ -16,7 +16,6 @@ public sealed class AdminUserService(
     IPositionReadOnlyQueries positions,
     IGroupReadOnlyQueries groups,
     IGroupRepository groupRepository,
-    IStudentSemesterReadOnlyQueries studentSemesterQueries,
     IUserRepository accounts,
     IAccountSessionNotifier sessions,
     IAccountAuditService audit,
@@ -43,9 +42,10 @@ public sealed class AdminUserService(
         if (await repository.EmailExistsAnyAsync(request.Email, ct))
             throw new ConflictException("Email đã tồn tại.");
 
+        request = request with { StudentCode = request.StudentCode?.Trim() };
         if (!string.IsNullOrWhiteSpace(request.StudentCode)
             && await repository.StudentCodeExistsAnyAsync(request.StudentCode, ct))
-            throw new ConflictException("Mã sinh viên (StudentCode) đã tồn tại.");
+            throw new StudentCodeConflictException();
 
         var roleId = await ResolveRoleIdAsync(request.Role, ct);
         EnsureValidGpa(request.Gpa);
@@ -104,11 +104,12 @@ public sealed class AdminUserService(
         EnsureRequired(request.DisplayName, "DisplayName");
         EnsureRequired(request.Role, "Role");
 
+        request = request with { StudentCode = request.StudentCode?.Trim() };
         if (!string.IsNullOrWhiteSpace(request.StudentCode))
         {
-            var owner = await users.GetByStudentCodeAsync(request.StudentCode, ct);
-            if (owner is not null && owner.UserId != userId)
-                throw new ConflictException("Mã sinh viên (StudentCode) đã tồn tại.");
+            var owner = await users.GetUserIdByStudentCodeAsync(request.StudentCode, ct);
+            if (owner is not null && owner != userId)
+                throw new StudentCodeConflictException();
         }
 
         var roleId = await ResolveRoleIdAsync(request.Role, ct);
@@ -134,12 +135,8 @@ public sealed class AdminUserService(
                 && (roleChanged || (request.SemesterId.HasValue && request.SemesterId != current.Semester?.SemesterId)))
                 throw new BadRequestException("Điều phối viên thêm sinh viên vào học kỳ bằng danh sách đủ điều kiện.");
 
-            if (string.Equals(current.Role, "student", StringComparison.OrdinalIgnoreCase) && request.MajorId != current.MajorId
-                && await studentSemesterQueries.GetCurrentSemesterIdAsync(userId, ct) is Guid currentSemesterId
-                && (await groups.CheckUserGroupAsync(userId, currentSemesterId, includePending: false, ct)).HasGroup)
-            {
-                throw new ConflictException("Không thể đổi chuyên ngành khi sinh viên đang tham gia nhóm trong học kỳ hiện tại.");
-            }
+            if (current.Role == RoleNames.Student && current.MajorId.HasValue && !request.MajorId.HasValue)
+                throw new BadRequestException("Vui lòng chọn chuyên ngành của sinh viên.");
 
             await repository.UpdateUserAsync(
                 userId,

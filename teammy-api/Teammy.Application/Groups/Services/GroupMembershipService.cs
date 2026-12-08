@@ -86,7 +86,8 @@ public sealed class GroupMembershipService(
             throw new ConflictException("Tài khoản đang bị khóa không được tham gia nhóm.");
         if (await semesters.GetCurrentSemesterIdAsync(userId, ct) != group.SemesterId)
             throw new ConflictException("Sinh viên phải thuộc cùng học kỳ với nhóm.");
-        if (group.MajorId.HasValue && user.MajorId != group.MajorId)
+        if ((!user.MajorId.HasValue || (group.MajorId.HasValue && user.MajorId != group.MajorId))
+            && group.SemesterId == await groups.GetActiveSemesterIdAsync(ct))
             throw new ConflictException("Chuyên ngành của sinh viên không khớp với chuyên ngành của nhóm.");
         if (await groups.HasActiveMembershipInSemesterAsync(userId, group.SemesterId, ct))
             throw new ConflictException("Người dùng đã tham gia hoặc đang chờ vào một nhóm trong học kỳ này.");

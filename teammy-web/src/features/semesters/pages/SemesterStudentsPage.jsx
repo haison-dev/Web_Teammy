@@ -39,7 +39,7 @@ export default function SemesterStudentsPage() {
             </select>
           </Field>
           {canEdit && (
-            <Field label="Danh sách sinh viên đủ điều kiện" hint="Tệp Excel chứa email, họ tên, mã sinh viên và chuyên ngành nếu có.">
+            <Field label="Danh sách sinh viên đủ điều kiện" hint="Tệp Excel gồm email, họ tên, mã sinh viên và chuyên ngành. Sinh viên mới phải có chuyên ngành trong danh mục.">
               <input key={page.semesterId} className="field-input" type="file" accept=".xlsx"
                 onChange={(event) => page.setFile(event.target.files?.[0] ?? null)} disabled={!page.semesterId || page.pending} />
             </Field>

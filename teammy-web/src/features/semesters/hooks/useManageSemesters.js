@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSemesters } from "@/features/semesters/hooks/useSemesters";
+import { DEFAULT_GROUP_SIZE } from "@/features/semesters/utils/semesterUtils";
 import { semesterKeys, semesterQueries } from "@/features/semesters/api/semesterQueries";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -174,8 +175,15 @@ export const useManageSemesters = () => {
         beforeSemesterStart,
         follow("topicSelfSelectEnd", "Ngày bắt đầu gợi ý đề tài phải sau ngày kết thúc tự chọn đề tài.", true),
       ],
-      desiredGroupSizeMin: [{ required: true, message: "Vui lòng nhập sĩ số tối thiểu." }, { type: "number" }],
-      desiredGroupSizeMax: [{ required: true, message: "Vui lòng nhập sĩ số tối đa." }, { type: "number" }],
+      desiredGroupSizeMin: [
+        { required: true, message: "Vui lòng nhập sĩ số tối thiểu." },
+        { validator: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 ? undefined : "Sĩ số tối thiểu phải là số nguyên dương." },
+      ],
+      desiredGroupSizeMax: [
+        { required: true, message: "Vui lòng nhập sĩ số tối đa." },
+        { validator: (v, values) => Number.isInteger(Number(v)) && Number(v) >= Number(values.desiredGroupSizeMin)
+          ? undefined : "Sĩ số tối đa phải là số nguyên và bằng hoặc lớn hơn sĩ số tối thiểu." },
+      ],
     },
   });
 
@@ -223,8 +231,8 @@ export const useManageSemesters = () => {
       const policy = data.policy || {};
       policyForm.resetFields({
         ...Object.fromEntries(POLICY_DATE_FIELDS.map((field) => [field, toDateInput(policy[field])])),
-        desiredGroupSizeMin: policy.desiredGroupSizeMin ?? "",
-        desiredGroupSizeMax: policy.desiredGroupSizeMax ?? "",
+        desiredGroupSizeMin: policy.desiredGroupSizeMin ?? DEFAULT_GROUP_SIZE.min,
+        desiredGroupSizeMax: policy.desiredGroupSizeMax ?? DEFAULT_GROUP_SIZE.max,
       });
       setIsPolicyModalOpen(true);
     } catch {

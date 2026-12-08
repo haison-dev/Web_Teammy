@@ -17,3 +17,5 @@ export const toOptionArray = (payload) =>
 
 /** Bỏ trùng lựa chọn bộ lọc theo id. */
 export const uniqueOptions = (items) => [...new Map(items.map((item) => [String(item.id), item])).values()];
+
+export const DEFAULT_GROUP_SIZE = { min: 3, max: 5 };

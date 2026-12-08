@@ -19,7 +19,7 @@ public interface IUserReadOnlyQueries
     Task<IReadOnlyList<AdminUserListItemDto>> GetAllForAdminAsync(CancellationToken ct);
 
     Task<AdminUserDetailDto?> GetAdminDetailAsync(Guid userId, CancellationToken ct);
-    Task<AdminUserDetailDto?> GetByStudentCodeAsync(string studentCode, CancellationToken ct);
+    Task<Guid?> GetUserIdByStudentCodeAsync(string studentCode, CancellationToken ct);
     Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct);
 
     Task<IReadOnlyList<AdminMajorStatsDto>> GetMajorStatsAsync(Guid semesterId, CancellationToken ct);

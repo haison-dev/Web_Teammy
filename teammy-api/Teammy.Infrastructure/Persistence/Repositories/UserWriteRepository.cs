@@ -21,7 +21,19 @@ public sealed class UserWriteRepository : IUserWriteRepository
           => _db.Users.AsNoTracking().AnyAsync(u => u.DisplayName.ToLower() == displayName.ToLower(), ct);
 
     public Task<bool> StudentCodeExistsAnyAsync(string studentCode, CancellationToken ct)
-        => _db.Users.AsNoTracking().AnyAsync(u => u.StudentCode == studentCode, ct);
+    {
+        var code = studentCode.Trim();
+        return _db.Users.AnyAsync(u => u.StudentCode == code, ct);
+    }
+
+    private static string? NormalizeStudentCode(string? value)
+    {
+        var code = value?.Trim();
+        if (code?.Length > 30)
+            throw new BadRequestException("Mã sinh viên tối đa 30 ký tự.");
+        return string.IsNullOrEmpty(code) ? null : code;
+    }
+
     public async Task<Guid> CreateUserAsync(
         string email,
         string displayName,
@@ -44,7 +56,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
             DisplayName = displayName,
             AvatarUrl = null,
             Phone = null,
-            StudentCode = studentCode,
+            StudentCode = NormalizeStudentCode(studentCode),
             Gender = gender,
             MajorId = majorId,
             Gpa = gpa,
@@ -58,7 +70,15 @@ public sealed class UserWriteRepository : IUserWriteRepository
         };
 
         _db.Users.Add(entity);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (StudentCodeConflictException)
+        {
+            _db.Entry(entity).State = EntityState.Detached;
+            throw;
+        }
         return entity.UserId;
     }
 
@@ -97,7 +117,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
         if (!string.IsNullOrWhiteSpace(email))
             entity.Email = email;
         entity.DisplayName = displayName;
-        entity.StudentCode = studentCode;
+        entity.StudentCode = NormalizeStudentCode(studentCode);
         entity.Gender = gender;
         entity.MajorId = majorId;
         entity.Gpa = gpa;
@@ -139,9 +159,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
         Guid userId,
         string displayName,
         string? phone,
-        string? studentCode,
         string? gender,
-        Guid? majorId,
         string? skillsJson,
         string? skillLevelsJson,
         bool skillsCompleted,
@@ -154,9 +172,7 @@ public sealed class UserWriteRepository : IUserWriteRepository
 
         entity.DisplayName = displayName;
         entity.Phone = phone;
-        entity.StudentCode = studentCode;
         entity.Gender = gender;
-        entity.MajorId = majorId;
         entity.Skills = skillsJson;
         entity.SkillLevels = skillLevelsJson;
         entity.SkillsCompleted = skillsCompleted;
