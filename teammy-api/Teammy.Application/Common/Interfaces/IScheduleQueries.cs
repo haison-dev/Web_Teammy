@@ -13,9 +13,11 @@ public interface IScheduleQueries
     /// <summary>Các buổi của học kỳ giao với khoảng [from, to).</summary>
     Task<IReadOnlyList<ScheduleSlotRow>> ListOverlappingAsync(Guid semesterId, DateTime from, DateTime to, CancellationToken ct);
     Task<IReadOnlyList<ScheduleSlotRow>> ListGroupSlotsAsync(Guid milestoneId, Guid groupId, CancellationToken ct);
+    Task<IReadOnlyList<ScheduleSlotRow>> ListGroupSlotsForImportAsync(Guid milestoneId, Guid[] groupIds, CancellationToken ct);
     /// <summary>Giờ bắt đầu sớm nhất và muộn nhất của các buổi trong mốc; null khi mốc chưa có buổi.</summary>
     Task<(DateTime FirstStartUtc, DateTime LastStartUtc)?> GetSessionRangeAsync(Guid milestoneId, CancellationToken ct);
-    Task<Guid?> GetGroupIdByNameAsync(Guid semesterId, string name, CancellationToken ct);
+    Task<Dictionary<string, Guid>> GetImportGroupIdsAsync(Guid semesterId, string[] names, CancellationToken ct);
+    Task<Dictionary<string, Guid>> GetImportUserIdsAsync(string[] emails, CancellationToken ct);
     /// <summary>Nhóm chưa đóng của học kỳ, để chọn khi xếp buổi.</summary>
     Task<IReadOnlyList<ScheduleGroupOptionDto>> ListGroupOptionsAsync(Guid semesterId, CancellationToken ct);
 }

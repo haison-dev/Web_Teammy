@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging.Abstractions;
+using ClosedXML.Excel;
 using Teammy.Application.Activity.Dtos;
 using Teammy.Application.Activity.Services;
 using Teammy.Application.Common.Exceptions;
@@ -9,6 +10,7 @@ using Teammy.Application.Schedule.Dtos;
 using Teammy.Application.Schedule.Services;
 using Teammy.Application.Semesters.Dtos;
 using Teammy.Domain.Semesters;
+using Teammy.Infrastructure.Excel;
 using Teammy.Tests.Meetings;
 
 namespace Teammy.Tests.Schedule;
@@ -36,6 +38,8 @@ public sealed class ScheduleServiceTests
         public Guid GroupSemesterId = SemesterId;
         public string GroupStatus = "active";
         public bool FailNotification;
+        public Action? OnLock;
+        public ScheduleSessionDto? CurrentSession;
         public (DateTime, DateTime)? SessionRange;
         public readonly List<ScheduleSlotRow> Existing = [];
         public readonly List<ScheduleSessionModel> Created = [];
@@ -47,23 +51,28 @@ public sealed class ScheduleServiceTests
         public ScheduleService Service() => new(
             Stub<IScheduleQueries>.Create(
                 ("GetMilestoneAsync", _ => Milestone),
+                ("GetSessionAsync", _ => CurrentSession),
+                ("GetImportGroupIdsAsync", a => ((string[])a[1]!).ToDictionary(k => k, _ => GroupId)),
+                ("ListGroupSlotsForImportAsync", a => (IReadOnlyList<ScheduleSlotRow>)Existing
+                    .Where(s => s.MilestoneId == (Guid)a[0]! && ((Guid[])a[1]!).Contains(s.GroupId)).ToList()),
+                ("GetImportUserIdsAsync", a => ((string[])a[0]!).ToDictionary(k => k, _ => LecturerA)),
                 ("GetSessionRangeAsync", _ => SessionRange),
                 ("ListOverlappingAsync", a => (IReadOnlyList<ScheduleSlotRow>)Existing
                     .Where(s => s.StartUtc < (DateTime)a[2]! && (DateTime)a[1]! < s.EndUtc).ToList()),
                 ("ListGroupSlotsAsync", a => (IReadOnlyList<ScheduleSlotRow>)Existing.Where(s => s.GroupId == (Guid)a[1]!).ToList())),
             Stub<IScheduleRepository>.Create(
                 ("CreateSessionAsync", a => { Created.Add((ScheduleSessionModel)a[0]!); return Guid.NewGuid(); }),
+                ("UpdateSessionAsync", a => { Created.Add((ScheduleSessionModel)a[1]!); return null; }),
                 ("DeleteMilestoneAsync", _ => { Deleted = true; return null; })),
             Stub<ISemesterReadOnlyQueries>.Create(("GetByIdAsync", _ =>
                 new SemesterDetailDto(SemesterId, "SPRING", 2027, Day.AddDays(-60), Day.AddDays(60), true, default(SemesterPhase), null))),
-            Stub<ISemesterRepository>.Create(("LockAsync", _ => true)),
+            Stub<ISemesterRepository>.Create(("LockAsync", _ => { OnLock?.Invoke(); return true; })),
             Stub<IGroupReadOnlyQueries>.Create(("GetGroupAsync", a => (Guid)a[0]! == GroupId
                 ? new GroupDetailDto(GroupId, GroupSemesterId, "Nhóm A", null, GroupStatus, 6, null, null, 4, null, null)
                 : new GroupDetailDto((Guid)a[0]!, SemesterId, "Nhóm B", null, "active", 6, null, null, 4, null, null))),
             Stub<IGroupAccessQueries>.Create(("ListParticipantUserIdsAsync", _ => (IReadOnlyList<Guid>)[MemberId])),
             Stub<IMentorQueries>.Create(("IsActiveMentorAsync", a => (Guid)a[0]! == LecturerA || (Guid)a[0]! == LecturerB)),
-            Stub<IUserReadOnlyQueries>.Create(),
-            Stub<ISpreadsheetService>.Create(),
+            new SpreadsheetService(),
             new InlineUnitOfWork(),
             Stub<IActivityLogService>.Create(("LogAsync", a =>
             {
@@ -173,6 +182,80 @@ public sealed class ScheduleServiceTests
         await env.Service().CreateSessionAsync(MilestoneId, ActorId, Session(), default);
         Assert.Empty(env.Created.Single().LecturerIds);
         Assert.Equal([MemberId], env.Logged.Single().NotifyUserIds);
+    }
+
+    [Fact]
+    public async Task Create_revalidates_milestone_kind_after_locking()
+    {
+        var env = new Env();
+        env.OnLock = () => env.Kind = "defense";
+
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().CreateSessionAsync(MilestoneId, ActorId, Session(LecturerA), default));
+        Assert.Empty(env.Created);
+    }
+
+    [Fact]
+    public async Task Defense_rejects_a_second_session_for_the_group_at_a_different_time()
+    {
+        var env = new Env { Kind = "defense" };
+        env.Existing.Add(Slot(14, "P.302", GroupId));
+
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().CreateSessionAsync(MilestoneId, ActorId, Session(), default));
+        Assert.Empty(env.Created);
+    }
+
+    [Fact]
+    public async Task Defense_accepts_date_only_without_claiming_the_room_all_day()
+    {
+        var env = new Env { Kind = "defense" };
+        env.Existing.Add(Slot(8, "P.301", Guid.NewGuid(), LecturerA));
+        var request = Session() with { Date = Day, StartUtc = null, EndUtc = null };
+
+        await env.Service().CreateSessionAsync(MilestoneId, ActorId, request, default);
+
+        var session = Assert.Single(env.Created);
+        Assert.True(session.IsTimeTbd);
+        Assert.Equal(At(0), session.StartUtc);
+        Assert.Equal(At(0).AddDays(1), session.EndUtc);
+        Assert.Contains("chưa công bố giờ", env.Logged.Single().Message);
+    }
+
+    [Fact]
+    public async Task Update_defense_can_publish_a_time_for_the_existing_session()
+    {
+        var env = new Env { Kind = "defense" };
+        var slot = Slot(0, "P.301", GroupId) with { EndUtc = At(0).AddDays(1) };
+        env.Existing.Add(slot);
+        env.CurrentSession = new ScheduleSessionDto(slot.SessionId, MilestoneId, "Bảo vệ", "defense", GroupId,
+            "Nhóm A", slot.StartUtc, slot.EndUtc, slot.Room, null, [], IsTimeTbd: true);
+
+        var saved = await env.Service().UpdateSessionAsync(slot.SessionId, ActorId, Session(), default);
+
+        Assert.Equal(slot.SessionId, saved.SessionId);
+        Assert.False(Assert.Single(env.Created).IsTimeTbd);
+    }
+
+    [Fact]
+    public async Task Import_accepts_excel_date_and_time_cells()
+    {
+        var env = new Env();
+        using var workbook = new XLWorkbook(new MemoryStream(env.Service().SessionTemplate()));
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell("B2").Value = Day.ToDateTime(TimeOnly.MinValue);
+        sheet.Cell("B2").Style.DateFormat.Format = "yyyy-MM-dd";
+        sheet.Cell("C2").Value = TimeSpan.FromHours(9);
+        sheet.Cell("C2").Style.DateFormat.Format = "hh:mm";
+        sheet.Cell("D2").Value = 0.4375;
+        using var content = new MemoryStream();
+        workbook.SaveAs(content);
+        content.Position = 0;
+
+        var imported = await env.Service().ImportSessionsAsync(MilestoneId, ActorId, content, default);
+
+        Assert.Equal(1, imported.Count);
+        var session = Assert.Single(env.Created);
+        Assert.Equal(At(9), session.StartUtc);
+        Assert.Equal(At(10, 30), session.EndUtc);
     }
 
     [Fact]

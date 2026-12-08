@@ -28,10 +28,14 @@ public sealed class ScheduleQueries(AppDbContext db) : IScheduleQueries
         => Sessions(db.ScheduleSessions.AsNoTracking().Where(s => s.SessionId == sessionId)).FirstOrDefaultAsync(ct)!;
 
     public async Task<IReadOnlyList<ScheduleSlotRow>> ListOverlappingAsync(Guid semesterId, DateTime from, DateTime to, CancellationToken ct)
-        => await Slots(db.ScheduleSessions.AsNoTracking().Where(s => s.Milestone.SemesterId == semesterId && s.StartUtc < to && from < s.EndUtc)).ToListAsync(ct);
+        => await Slots(db.ScheduleSessions.AsNoTracking().Where(s => s.Milestone.SemesterId == semesterId
+            && !s.IsTimeTbd && s.StartUtc < to && from < s.EndUtc)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ScheduleSlotRow>> ListGroupSlotsAsync(Guid milestoneId, Guid groupId, CancellationToken ct)
         => await Slots(db.ScheduleSessions.AsNoTracking().Where(s => s.MilestoneId == milestoneId && s.GroupId == groupId)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ScheduleSlotRow>> ListGroupSlotsForImportAsync(Guid milestoneId, Guid[] groupIds, CancellationToken ct)
+        => await Slots(db.ScheduleSessions.AsNoTracking().Where(s => s.MilestoneId == milestoneId && groupIds.Contains(s.GroupId))).ToListAsync(ct);
 
     public async Task<(DateTime FirstStartUtc, DateTime LastStartUtc)?> GetSessionRangeAsync(Guid milestoneId, CancellationToken ct)
     {
@@ -42,8 +46,21 @@ public sealed class ScheduleQueries(AppDbContext db) : IScheduleQueries
         return range is null ? null : (range.First, range.Last);
     }
 
-    public Task<Guid?> GetGroupIdByNameAsync(Guid semesterId, string name, CancellationToken ct)
-        => db.Groups.AsNoTracking().Where(g => g.SemesterId == semesterId && g.Name == name).Select(g => (Guid?)g.GroupId).FirstOrDefaultAsync(ct);
+    private sealed record ImportKey(string Input, Guid Id);
+
+    public Task<Dictionary<string, Guid>> GetImportGroupIdsAsync(Guid semesterId, string[] names, CancellationToken ct)
+        => db.Database.SqlQuery<ImportKey>($"""
+            SELECT k.value AS Input, g.group_id AS Id
+            FROM OPENJSON({System.Text.Json.JsonSerializer.Serialize(names)}) k
+            JOIN teammy.groups g ON g.semester_id = {semesterId} AND g.name = k.value
+            """).ToDictionaryAsync(x => x.Input, x => x.Id, ct);
+
+    public Task<Dictionary<string, Guid>> GetImportUserIdsAsync(string[] emails, CancellationToken ct)
+        => db.Database.SqlQuery<ImportKey>($"""
+            SELECT k.value AS Input, u.user_id AS Id
+            FROM OPENJSON({System.Text.Json.JsonSerializer.Serialize(emails)}) k
+            CROSS APPLY (SELECT TOP (1) user_id FROM teammy.users WHERE LOWER(email) = k.value ORDER BY user_id) u
+            """).ToDictionaryAsync(x => x.Input, x => x.Id, ct);
 
     public async Task<IReadOnlyList<ScheduleGroupOptionDto>> ListGroupOptionsAsync(Guid semesterId, CancellationToken ct)
         => await db.Groups.AsNoTracking().Where(g => g.SemesterId == semesterId && g.Status != "closed")
@@ -57,7 +74,7 @@ public sealed class ScheduleQueries(AppDbContext db) : IScheduleQueries
         => source.OrderBy(s => s.StartUtc).ThenBy(s => s.Room)
             .Select(s => new ScheduleSessionDto(s.SessionId, s.MilestoneId, s.Milestone.Name, s.Milestone.Kind, s.GroupId, s.Group.Name,
                 s.StartUtc, s.EndUtc, s.Room, s.Note,
-                s.Lecturers.OrderBy(l => l.Lecturer.DisplayName).Select(l => new ScheduleLecturerDto(l.LecturerId, l.Lecturer.DisplayName)).ToList()));
+                s.Lecturers.OrderBy(l => l.Lecturer.DisplayName).Select(l => new ScheduleLecturerDto(l.LecturerId, l.Lecturer.DisplayName)).ToList(), s.IsTimeTbd));
 
     private static IQueryable<ScheduleSlotRow> Slots(IQueryable<ScheduleSession> source)
         => source.Select(s => new ScheduleSlotRow(s.SessionId, s.MilestoneId, s.GroupId, s.StartUtc, s.EndUtc, s.Room,

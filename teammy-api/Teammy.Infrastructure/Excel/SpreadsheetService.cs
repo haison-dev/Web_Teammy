@@ -47,16 +47,17 @@ public sealed class SpreadsheetService : ISpreadsheetService
         var rows = new List<SpreadsheetRow>();
         for (var number = 2; number <= lastRow; number++)
         {
-            var cells = columns.ToDictionary(
-                column => column.Key,
-                column => sheet.Cell(number, column.Value).GetString().Trim(),
-                StringComparer.OrdinalIgnoreCase);
-
-            if (cells.Values.Any(value => value.Length > 0))
+            var cells = columns.ToDictionary(column => column.Key,
+                column => ReadCell(sheet.Cell(number, column.Value)), StringComparer.OrdinalIgnoreCase);
+            if (cells.Values.Any(cell => cell.Text.Length > 0))
                 rows.Add(new SpreadsheetRow(number, cells));
         }
         return rows;
     }
+
+    private static SpreadsheetCell ReadCell(IXLCell cell)
+        => new(cell.GetString().Trim(), cell.DataType == XLDataType.DateTime ? cell.GetDateTime() : null,
+            cell.DataType == XLDataType.Number ? cell.GetDouble() : null);
 
     private static XLWorkbook Open(Stream content)
     {

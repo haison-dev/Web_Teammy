@@ -19,14 +19,13 @@ export const useMySchedule = () => {
 
   const milestones = query.data?.milestones ?? NONE;
   const sessions = query.data?.sessions ?? NONE;
-  const today = dayjs().format("YYYY-MM-DD");
   const upcoming = sessions.filter((s) => dayjs(s.endUtc).isAfter(dayjs()));
 
   return {
     loading: query.isPending,
     error: query.error ? getErrorMessage(query.error, "Không tải được lịch đồ án.") : "",
     hasSemester: Boolean(query.data?.semesterId),
-    milestones: milestones.map((m) => ({ ...m, state: milestoneState(m, today) })),
+    milestones: milestones.map((m) => ({ ...m, state: milestoneState(m) })),
     sessions: sessions.filter((s) => (!milestoneId || s.milestoneId === milestoneId) && (!day || sessionDay(s) === day)),
     totalSessions: sessions.length,
     nextSession: upcoming[0] ?? null,
