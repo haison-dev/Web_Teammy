@@ -4,11 +4,13 @@ public sealed record SaveAvailabilityRequest(DateTime WeekStart, IReadOnlyList<D
 
 public sealed record RepeatAvailabilityRequest(DateTime WeekStart, int Weeks);
 
-public sealed record RescheduleMeetingRequest(DateTime StartUtc);
+public sealed record RescheduleMeetingRequest(DateTime StartUtc, byte[] RowVersion);
+
+public sealed record MeetingVersionRequest(byte[] RowVersion);
 
 public sealed record CreateMeetingRequest(Guid MentorId, DateTime StartUtc, string? Topic, string? MeetingType, string? Location, string? MeetingLink);
 
-public sealed record UpdateMeetingRequest(string? Topic, string? MeetingType, string? Location, string? MeetingLink);
+public sealed record UpdateMeetingRequest(string? Topic, string? MeetingType, string? Location, string? MeetingLink, byte[] RowVersion);
 
 /// <summary>State: free (còn trống), booked (nhóm khác đã đặt hoặc đã kín), mine (lịch của chính nhóm người xem).</summary>
 public sealed record MeetingSlotDto(DateTime StartUtc, DateTime EndUtc, string State);
@@ -25,7 +27,8 @@ public sealed record MeetingDto(
     string Status,
     string MeetingType,
     string? Location,
-    string? MeetingLink);
+    string? MeetingLink,
+    byte[] RowVersion);
 
 /// <summary>Lịch một tuần của mentor. ViewerRole: mentor, group hoặc observer; nhóm khác chỉ hiện "đã kín", không lộ nội dung.</summary>
 public sealed record MentorWeekDto(

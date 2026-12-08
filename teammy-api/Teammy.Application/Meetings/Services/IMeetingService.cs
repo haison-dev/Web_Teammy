@@ -12,7 +12,7 @@ public interface IMeetingService
     Task<Guid> CreateAsync(Guid groupId, Guid currentUserId, CreateMeetingRequest req, CancellationToken ct);
     Task UpdateAsync(Guid bookingId, Guid currentUserId, UpdateMeetingRequest req, CancellationToken ct);
     Task RescheduleAsync(Guid bookingId, Guid currentUserId, RescheduleMeetingRequest req, CancellationToken ct);
-    Task ConfirmAsync(Guid bookingId, Guid mentorId, CancellationToken ct);
-    Task RejectAsync(Guid bookingId, Guid mentorId, CancellationToken ct);
-    Task CancelAsync(Guid bookingId, Guid currentUserId, CancellationToken ct);
+    Task ConfirmAsync(Guid bookingId, Guid mentorId, byte[] rowVersion, CancellationToken ct);
+    Task RejectAsync(Guid bookingId, Guid mentorId, byte[] rowVersion, CancellationToken ct);
+    Task CancelAsync(Guid bookingId, Guid currentUserId, byte[] rowVersion, CancellationToken ct);
 }
