@@ -7,7 +7,7 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 public sealed class GroupAccessQueries(AppDbContext db) : IGroupAccessQueries
 {
     public Task<Guid?> GetChatSessionIdAsync(Guid groupId, CancellationToken ct)
-        => db.ChatSessions.AsNoTracking().Where(session => session.GroupId == groupId)
+        => db.ChatSessions.AsNoTracking().Where(session => session.GroupId == groupId && session.Type == "group")
             .Select(session => (Guid?)session.ChatSessionId).FirstOrDefaultAsync(ct);
 
     public Task<bool> CanViewWorkspaceAsync(Guid groupId, Guid userId, CancellationToken ct)

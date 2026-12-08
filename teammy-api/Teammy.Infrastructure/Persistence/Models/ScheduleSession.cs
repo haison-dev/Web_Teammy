@@ -12,6 +12,8 @@ public partial class ScheduleSession
 
     public DateTime EndUtc { get; set; }
 
+    public bool IsTimeTbd { get; set; }
+
     public string Room { get; set; } = null!;
 
     public string? Note { get; set; }

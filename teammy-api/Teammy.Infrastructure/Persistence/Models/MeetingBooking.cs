@@ -26,6 +26,8 @@ public partial class MeetingBooking
 
     public DateTime UpdatedAt { get; set; }
 
+    public byte[] RowVersion { get; set; } = null!;
+
     public virtual Group Group { get; set; } = null!;
 
     public virtual User Mentor { get; set; } = null!;

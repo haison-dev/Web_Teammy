@@ -26,8 +26,17 @@ internal static class SqlServerErrors
     public static ConflictException? Translate(DbUpdateException exception)
         => exception.InnerException switch
         {
+            SqlException { Number: DuplicateKeyInUniqueIndex } sql
+                when sql.Message.Contains($"'{AppDbContext.StudentCodeIndex}'", StringComparison.OrdinalIgnoreCase)
+                => new StudentCodeConflictException(exception),
             SqlException { Number: DuplicateKeyInUniqueIndex or UniqueConstraintViolation }
                 => new DuplicateKeyException(exception),
+            SqlException { Number: 547 } sql when sql.Message.Contains("\"fk_meeting_bookings_active_availability\"", StringComparison.OrdinalIgnoreCase)
+                => new ConflictException("Giờ rảnh hoặc lịch hẹn đã thay đổi. Vui lòng tải lại lịch.", exception),
+            SqlException { Number: 547 } sql when sql.Message.Contains("\"tasks_backlog_item_id_fkey\"", StringComparison.OrdinalIgnoreCase)
+                => new ConflictException("Liên kết giữa công việc và hạng mục backlog đã thay đổi. Vui lòng tải lại.", exception),
+            SqlException { Number: 547 } sql when sql.Message.Contains("\"tasks_column_id_fkey\"", StringComparison.OrdinalIgnoreCase)
+                => new ConflictException("Cột hoặc công việc đã thay đổi. Vui lòng tải lại bảng.", exception),
             SqlException { Number: >= FirstTriggerError and <= LastTriggerError } sql
                 => new ConflictException(sql.Message, exception),
             _ => null
