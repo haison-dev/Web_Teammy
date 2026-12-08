@@ -5,6 +5,7 @@ import logger from "@/shared/utils/logger";
 /** Các sự kiện hub gửi xuống. Tên phải khớp chính xác với backend. */
 export const REALTIME_EVENTS = Object.freeze([
   "ReceiveMessage",
+  "MessageUpdated",
   "SessionPresenceChanged",
   "PresenceChanged",
   "TypingSession",

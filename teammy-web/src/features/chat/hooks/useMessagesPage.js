@@ -6,6 +6,7 @@ import { chatApi } from "@/features/chat/api/chatApi";
 import { chatKeys, chatQueries } from "@/features/chat/api/chatQueries";
 import { groupQueries } from "@/features/groups/api/groupQueries";
 import { useQueryError } from "@/shared/hooks/useQueryError";
+import { realtimeClient } from "@/shared/realtime/realtimeClient";
 import logger from "@/shared/utils/logger";
 
 export const CONVERSATION_FILTERS = ["all", "dm", "group"];
@@ -75,6 +76,10 @@ export const useMessagesPage = () => {
   useQueryError(conversationsQuery.error, (error) => logger.error("Không tải được danh sách hội thoại", error));
   const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data]);
   const fetchConversations = () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
+
+  useEffect(() => realtimeClient.on("MessageUpdated", (message) => {
+    if (message?.isDeleted) queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
+  }), [queryClient]);
 
   // Hội thoại nhóm: từ bộ đệm "nhóm của tôi" (dùng chung với các trang nhóm).
   const groupsQuery = useQuery({
