@@ -15,6 +15,7 @@ public interface IKanbanRepository
     Task<Guid> CreateTaskAsync(Guid groupId, Guid columnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct);
     Task UpdateTaskAsync(Guid taskId, Guid? newColumnId, string title, string? description, string? priority, string? status, DateTime? dueDate, Guid? backlogItemId, CancellationToken ct);
     Task DeleteTaskAsync(Guid taskId, CancellationToken ct);
+    Task UnlinkBacklogAsync(Guid groupId, Guid taskId, Guid backlogItemId, CancellationToken ct);
     Task<MoveTaskResponse> MoveTaskAsync(Guid taskId, MoveTaskRequest req, CancellationToken ct);
 
     // Phân công

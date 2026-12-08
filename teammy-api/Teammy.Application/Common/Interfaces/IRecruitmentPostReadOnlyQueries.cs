@@ -4,6 +4,8 @@ namespace Teammy.Application.Common.Interfaces;
 
 public interface IRecruitmentPostReadOnlyQueries
 {
+    Task<bool> HasOtherOpenGroupPostAsync(Guid groupId, Guid postId, CancellationToken ct);
+
     Task<Guid?> GetActiveSemesterIdAsync(CancellationToken ct);
 
     Task<RecruitmentPostDetailDto?> GetAsync(Guid id, ExpandOptions expand, Guid? currentUserId, CancellationToken ct);

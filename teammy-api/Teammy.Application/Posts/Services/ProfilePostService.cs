@@ -70,7 +70,7 @@ public sealed class ProfilePostService(
         return new ProfilePostViewDto(
             d.Id, d.Type, d.Status, d.Title, d.Description, d.Skills, d.CreatedAt, d.HasApplied,
             d.MyApplicationId, d.MyApplicationStatus, d.Semester, d.User, d.Major,
-            await GetAuthorGroupAsync(d.User?.UserId, d.SemesterId, ct));
+            null); // Truy vấn bài hồ sơ chỉ trả tác giả chưa có nhóm trong học kỳ của bài.
     }
 
     public async Task<IReadOnlyList<ProfilePostViewDto>> ListAsync(string? skills, Guid? majorId, string? status, Guid? currentUserId, CancellationToken ct)
@@ -82,22 +82,9 @@ public sealed class ProfilePostService(
             views.Add(new ProfilePostViewDto(
                 d.Id, d.Type, d.Status, d.Title, d.Description, d.Skills, d.CreatedAt, d.HasApplied,
                 d.MyApplicationId, d.MyApplicationStatus, d.Semester, d.User, d.Major,
-                await GetAuthorGroupAsync(d.User?.UserId, d.SemesterId, ct)));
+                null)); // ListProfilePostsAsync đã loại tác giả có nhóm trong học kỳ của bài.
         }
         return views;
-    }
-
-    private async Task<PostUserGroupDto?> GetAuthorGroupAsync(Guid? authorId, Guid semesterId, CancellationToken ct)
-    {
-        if (authorId is not Guid userId)
-            return null;
-
-        var check = await groupQueries.CheckUserGroupAsync(userId, semesterId, includePending: false, ct);
-        if (!check.HasGroup || check.GroupId is not Guid groupId)
-            return null;
-
-        var members = await groupQueries.ListActiveMembersAsync(groupId, ct);
-        return new PostUserGroupDto(groupId, members.Select(m => m.UserId).ToArray());
     }
 
     public async Task UpdateAsync(Guid profilePostId, Guid currentUserId, UpdateProfilePostRequest req, CancellationToken ct)

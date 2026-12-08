@@ -302,48 +302,11 @@ public sealed class UserReadOnlyQueries : IUserReadOnlyQueries
 
         return await q.AsNoTracking().FirstOrDefaultAsync(ct);
     }
-    public async Task<AdminUserDetailDto?> GetByStudentCodeAsync(string studentCode, CancellationToken ct)
+    public Task<Guid?> GetUserIdByStudentCodeAsync(string studentCode, CancellationToken ct)
     {
-        var q =
-            from u in _db.Users.AsNoTracking()
-            join ur in _db.UserRoles.AsNoTracking() on u.UserId equals ur.UserId
-            join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
-            join m in _db.Majors on u.MajorId equals m.MajorId into mj
-            from m in mj.DefaultIfEmpty()
-            join ss in _db.StudentSemesters.AsNoTracking() on u.UserId equals ss.UserId into ssj
-            from ss in ssj.Where(x => x.IsCurrent).DefaultIfEmpty()
-            join s in _db.Semesters.AsNoTracking() on ss.SemesterId equals s.SemesterId into sj
-            from s in sj.DefaultIfEmpty()
-            where u.StudentCode == studentCode
-            select new AdminUserDetailDto(
-                u.UserId,
-                u.Email!,
-                u.DisplayName!,
-                u.AvatarUrl,
-                r.Name ?? "student",
-                u.EmailVerified,
-                u.IsActive,
-                u.MajorId,
-                m.MajorName,
-                u.StudentCode,
-                u.Gender,
-                u.Gpa,
-                s == null
-                    ? null
-                    : new AdminUserSemesterDto(
-                        s.SemesterId,
-                        s.Season ?? string.Empty,
-                        s.Year ?? 0,
-                        s.StartDate ?? default,
-                        s.EndDate ?? default,
-                        s.IsActive),
-                u.SkillsCompleted,
-                u.CreatedAt,
-                u.UpdatedAt,
-                u.PortfolioUrl
-            );
-
-        return await q.AsNoTracking().FirstOrDefaultAsync(ct);
+        var code = studentCode.Trim();
+        return _db.Users.Where(u => u.StudentCode == code)
+            .Select(u => (Guid?)u.UserId).SingleOrDefaultAsync(ct);
     }
 
     public Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct)

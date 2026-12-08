@@ -133,8 +133,8 @@ public sealed class GroupInterventionService(
             if (sourceCount + keepCount > keepMax)
                 throw new ConflictException($"Nhóm giữ lại chỉ nhận tối đa {keepMax} thành viên, sau khi gộp sẽ có {sourceCount + keepCount}.");
 
-            await kanban.EnsureBoardForGroupAsync(request.KeepGroupId, ct);
             var result = await interventionRepository.MergeAsync(sourceGroupId, request.KeepGroupId, ct);
+            await kanban.EnsureBoardForGroupAsync(request.KeepGroupId, ct);
             await posts.CloseAllOpenPostsForGroupAsync(sourceGroupId, ct);
             if (result.MovedMemberIds.Count > 0)
                 await groupRepository.RefreshSkillsForMemberAsync(result.MovedMemberIds[0], ct);

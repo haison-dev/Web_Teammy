@@ -10,7 +10,7 @@ public sealed class GroupChatService(IChatRepository chatRepository, IGroupReadO
     {
         await EnsureCanAccessAsync(groupId, currentUserId, ct);
 
-        var sessionId = await EnsureSessionAndSyncMembersAsync(groupId, ct);
+        var sessionId = await chatRepository.EnsureGroupSessionAsync(groupId, ct);
         limit = Math.Clamp(limit, 1, 100);
         offset = Math.Max(0, offset);
         return await chatRepository.ListMessagesAsync(sessionId, limit, offset, ct);
@@ -23,19 +23,10 @@ public sealed class GroupChatService(IChatRepository chatRepository, IGroupReadO
 
         await EnsureCanAccessAsync(groupId, currentUserId, ct);
 
-        var sessionId = await EnsureSessionAndSyncMembersAsync(groupId, ct);
+        var sessionId = await chatRepository.EnsureGroupSessionAsync(groupId, ct);
         var message = await chatRepository.AddMessageAsync(sessionId, currentUserId, request.Content.Trim(), request.Type, ct);
         await notifier.NotifyMessageAsync(groupId, message, ct);
         return message;
-    }
-
-    private async Task<Guid> EnsureSessionAndSyncMembersAsync(Guid groupId, CancellationToken ct)
-    {
-        var sessionId = await chatRepository.EnsureGroupSessionAsync(groupId, ct);
-        var (_, activeCount) = await groupQueries.GetGroupCapacityAsync(groupId, ct);
-        var hasMentor = await groupQueries.GetMentorAsync(groupId, ct) is not null;
-        await chatRepository.UpdateMembersCountAsync(sessionId, hasMentor ? activeCount + 1 : activeCount, ct);
-        return sessionId;
     }
 
     public async Task EnsureCanAccessAsync(Guid groupId, Guid currentUserId, CancellationToken ct)

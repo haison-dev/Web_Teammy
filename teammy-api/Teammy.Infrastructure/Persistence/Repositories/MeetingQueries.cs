@@ -38,6 +38,10 @@ public sealed class MeetingQueries(AppDbContext db) : IMeetingQueries
     public Task<bool> MentorHasActiveMeetingAsync(Guid mentorId, DateTime startUtc, CancellationToken ct)
         => db.MeetingBookings.AsNoTracking().AnyAsync(m => m.MentorId == mentorId && m.StartUtc == startUtc && ActiveStatuses.Contains(m.Status), ct);
 
+    public Task<bool> HasActiveMeetingInSlotsAsync(Guid mentorId, IReadOnlyCollection<DateTime> starts, CancellationToken ct)
+        => db.MeetingBookings.AnyAsync(m => m.MentorId == mentorId && starts.Contains(m.StartUtc)
+            && ActiveStatuses.Contains(m.Status), ct);
+
     public Task<bool> GroupHasActiveMeetingAsync(Guid groupId, DateTime startUtc, CancellationToken ct)
         => db.MeetingBookings.AsNoTracking().AnyAsync(m => m.GroupId == groupId && m.StartUtc == startUtc && ActiveStatuses.Contains(m.Status), ct);
 
@@ -49,5 +53,5 @@ public sealed class MeetingQueries(AppDbContext db) : IMeetingQueries
 
     private static IQueryable<MeetingDto> Dtos(IQueryable<MeetingBooking> source)
         => source.Select(m => new MeetingDto(m.BookingId, m.GroupId, m.Group.Name, m.MentorId, m.Mentor.DisplayName,
-            m.StartUtc, m.EndUtc, m.Topic, m.Status, m.MeetingType, m.Location, m.MeetingLink));
+            m.StartUtc, m.EndUtc, m.Topic, m.Status, m.MeetingType, m.Location, m.MeetingLink, m.RowVersion));
 }

@@ -68,12 +68,13 @@ export const useMeetingActions = () => {
         meetingLink: values.meetingType === "online" ? values.meetingLink.trim() : null,
       };
       setSaving(true);
-      if (target.meeting) await meetingApi.update(target.meeting.bookingId, body);
+      if (target.meeting) await meetingApi.update(target.meeting.bookingId, { ...body, rowVersion: target.meeting.rowVersion });
       else await meetingApi.create(groupId, { ...body, mentorId, startUtc: target.startUtc });
       notify.success(target.meeting ? "Đã cập nhật lịch hẹn." : "Đã gửi yêu cầu đặt lịch, chờ mentor xác nhận.");
       close();
       await refresh();
     } catch (error) {
+      if (error.status === 409 && target?.meeting) close();
       notifyError(error, "Không thể lưu lịch hẹn.");
       await refresh();
     } finally {
@@ -92,10 +93,11 @@ export const useMeetingActions = () => {
     });
     if (!ok) return;
     try {
-      await meetingApi.reschedule(rescheduling.bookingId, startUtc);
+      await meetingApi.reschedule(rescheduling.bookingId, startUtc, rescheduling.rowVersion);
       notify.success("Đã dời lịch hẹn.");
       setRescheduling(null);
     } catch (error) {
+      if (error.status === 409) setRescheduling(null);
       notifyError(error, "Không thể dời lịch hẹn.");
     } finally {
       await refresh();
@@ -106,11 +108,12 @@ export const useMeetingActions = () => {
     const { api, title, okText, done, danger } = RESPONSES[kind];
     if (!(await confirm({ title, content: `Lịch hẹn "${meeting.topic}" của nhóm ${meeting.groupName}.`, okText, cancelText: "Đóng", danger }))) return;
     try {
-      await api(meeting.bookingId);
+      await api(meeting.bookingId, meeting.rowVersion);
       notify.success(done);
-      await refresh();
     } catch (error) {
       notifyError(error, "Không thể xử lý lịch hẹn.");
+    } finally {
+      await refresh();
     }
   };
 

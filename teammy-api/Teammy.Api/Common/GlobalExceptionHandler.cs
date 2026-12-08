@@ -21,6 +21,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             ConflictException => (StatusCodes.Status409Conflict, exception.Message),
+            // ExecuteUpdateAsync (kích hoạt học kỳ, xóa chuyên ngành) trả trực tiếp lỗi từ trigger.
+            Microsoft.Data.SqlClient.SqlException { Number: 51011 } => (StatusCodes.Status409Conflict,
+                "Thao tác xung đột với chuyên ngành của thành viên trong học kỳ đang hoạt động."),
             // Yêu cầu không đọc được hoặc quá lớn do chính server phát hiện.
             BadHttpRequestException bad => (bad.StatusCode, "Không đọc được yêu cầu gửi lên."),
             _ => (StatusCodes.Status500InternalServerError, UnexpectedError)

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Posts.Dtos;
@@ -7,11 +7,15 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitmentPostReadOnlyQueries
 {
+    public Task<bool> HasOtherOpenGroupPostAsync(Guid groupId, Guid postId, CancellationToken ct)
+        => db.PostsWithEffectiveStatus.AnyAsync(p => p.GroupId == groupId && p.PostType == "group_hiring"
+            && p.Status == "open" && p.PostId != postId, ct);
+
     public Task<Guid?> GetActiveSemesterIdAsync(CancellationToken ct)
         => db.Semesters.Where(s => s.IsActive).Select(s => (Guid?)s.SemesterId).FirstOrDefaultAsync(ct);
 
     public Task<RecruitmentPostDetailDto?> GetAsync(Guid id, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => db.RecruitmentPosts.AsNoTracking()
+        => db.PostsWithEffectiveStatus
             .Where(p => p.PostId == id)
             .Join(db.Semesters.AsNoTracking(), p => p.SemesterId, s => s.SemesterId, (p, s) => new { p, s })
             .GroupJoin(db.Groups.AsNoTracking(), ps => ps.p.GroupId, g => g.GroupId, (ps, grps) => new { ps, grps })
@@ -79,24 +83,24 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                     ? db.GroupMembers.Count(mb => mb.GroupId == x.p.GroupId && (mb.Status == "member" || mb.Status == "leader"))
                     : 0,
                 x.p.ApplicationDeadline,
-                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
+                currentUserId.HasValue && db.CandidatesWithEffectiveStatus.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.Candidates.Count(c => c.PostId == x.p.PostId)
+                db.CandidatesWithEffectiveStatus.Count(c => c.PostId == x.p.PostId)
             ))
             .FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListAsync(string? skills, Guid? majorId, string? status, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.RecruitmentPosts.AsNoTracking().Where(p => p.Status != "removed"
+        var q = db.PostsWithEffectiveStatus.Where(p => p.Status != "removed"
             || (currentUserId.HasValue && db.GroupMembers.Any(m => m.GroupId == p.GroupId && m.UserId == currentUserId && m.Status == "leader")));
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(p => p.Status == status);
         if (majorId.HasValue) q = q.Where(p => p.MajorId == majorId);
@@ -170,25 +174,25 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.Description,
                 x.p.CreatedAt,
                 x.p.ApplicationDeadline,
-                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
+                currentUserId.HasValue && db.CandidatesWithEffectiveStatus.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.Candidates.Count(c => c.PostId == x.p.PostId)
+                db.CandidatesWithEffectiveStatus.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListByGroupAsync(Guid groupId, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.RecruitmentPosts.AsNoTracking()
+        var q = db.PostsWithEffectiveStatus
             .Where(p => p.GroupId == groupId);
 
         return await q
@@ -259,25 +263,25 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.Description,
                 x.p.CreatedAt,
                 x.p.ApplicationDeadline,
-                currentUserId.HasValue && db.Candidates.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
+                currentUserId.HasValue && db.CandidatesWithEffectiveStatus.Any(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value),
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => (Guid?)c.CandidateId)
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
+                    ? db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == currentUserId.Value)
                         .Select(c => c.Status)
                         .FirstOrDefault()
                     : null,
-                db.Candidates.Count(c => c.PostId == x.p.PostId)
+                db.CandidatesWithEffectiveStatus.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ApplicationDto>> ListApplicationsAsync(Guid postId, CancellationToken ct)
     {
-        var q = from c in db.Candidates.AsNoTracking()
+        var q = from c in db.CandidatesWithEffectiveStatus
                 where c.PostId == postId
                 join u in db.Users.AsNoTracking() on c.ApplicantUserId equals u.UserId into uu
                 from u in uu.DefaultIfEmpty()
@@ -296,20 +300,20 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     }
 
     public Task<(Guid? GroupId, Guid SemesterId, Guid? OwnerUserId, DateTime? ApplicationDeadline, string Status)> GetPostOwnerAsync(Guid postId, CancellationToken ct)
-        => db.RecruitmentPosts.AsNoTracking()
+        => db.PostsWithEffectiveStatus
             .Where(p => p.PostId == postId)
             .Select(p => new ValueTuple<Guid?, Guid, Guid?, DateTime?, string>(p.GroupId, p.SemesterId, p.UserId, p.ApplicationDeadline, p.Status))
             .FirstOrDefaultAsync(ct);
 
     public Task<(Guid ApplicationId, string Status)?> FindApplicationByPostAndUserAsync(Guid postId, Guid userId, CancellationToken ct)
-        => db.Candidates.AsNoTracking()
+        => db.CandidatesWithEffectiveStatus
             .Where(c => c.PostId == postId && c.ApplicantUserId == userId)
             .OrderByDescending(c => c.CreatedAt)
             .Select(c => new ValueTuple<Guid, string>(c.CandidateId, c.Status))
             .FirstOrDefaultAsync(ct)
             .ContinueWith(t => t.Result == default ? (ValueTuple<Guid, string>?)null : t.Result, ct);
     public Task<(Guid ApplicationId, string Status)?> FindApplicationByPostAndGroupAsync(Guid postId, Guid groupId, CancellationToken ct)
-        => db.Candidates.AsNoTracking()
+        => db.CandidatesWithEffectiveStatus
             .Where(c => c.PostId == postId && c.ApplicantGroupId == groupId)
             .OrderByDescending(c => c.CreatedAt)
             .Select(c => new ValueTuple<Guid, string>(c.CandidateId, c.Status))
@@ -319,8 +323,8 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     public async Task<IReadOnlyList<ProfilePostInvitationDto>> ListProfileInvitationsAsync(Guid ownerUserId, string? status, CancellationToken ct)
     {
         var q =
-            from c in db.Candidates.AsNoTracking()
-            join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
+            from c in db.CandidatesWithEffectiveStatus
+            join p in db.PostsWithEffectiveStatus on c.PostId equals p.PostId
             join g in db.Groups.AsNoTracking() on c.ApplicantGroupId equals g.GroupId
             where p.UserId == ownerUserId && p.PostType == "individual" && c.ApplicantGroupId != null
             select new { c, p, g };
@@ -358,8 +362,8 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     }
 
     public Task<ProfilePostInvitationDetail?> GetProfileInvitationAsync(Guid candidateId, Guid ownerUserId, CancellationToken ct)
-        => (from c in db.Candidates.AsNoTracking()
-            join p in db.RecruitmentPosts.AsNoTracking() on c.PostId equals p.PostId
+        => (from c in db.CandidatesWithEffectiveStatus
+            join p in db.PostsWithEffectiveStatus on c.PostId equals p.PostId
             join g in db.Groups.AsNoTracking() on c.ApplicantGroupId equals g.GroupId
             where c.CandidateId == candidateId
                   && p.PostType == "individual"
@@ -376,8 +380,8 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
 
     public async Task<IReadOnlyList<RecruitmentPostSummaryDto>> ListAppliedByUserAsync(Guid userId, Teammy.Application.Posts.Dtos.ExpandOptions expand, CancellationToken ct)
     {
-        var q = db.RecruitmentPosts.AsNoTracking()
-            .Where(p => db.Candidates.Any(c => c.PostId == p.PostId && c.ApplicantUserId == userId));
+        var q = db.PostsWithEffectiveStatus
+            .Where(p => db.CandidatesWithEffectiveStatus.Any(c => c.PostId == p.PostId && c.ApplicantUserId == userId));
 
         return await q
             .OrderByDescending(p => p.CreatedAt)
@@ -448,18 +452,18 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.CreatedAt,
                 x.p.ApplicationDeadline,
                 true, // hasApplied luôn đúng với danh sách này
-                db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
+                db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
                     .Select(c => (Guid?)c.CandidateId).FirstOrDefault(),
-                db.Candidates.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
+                db.CandidatesWithEffectiveStatus.Where(c => c.PostId == x.p.PostId && c.ApplicantUserId == userId)
                     .Select(c => c.Status).FirstOrDefault(),
-                db.Candidates.Count(c => c.PostId == x.p.PostId)
+                db.CandidatesWithEffectiveStatus.Count(c => c.PostId == x.p.PostId)
             ))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ProfilePostSummaryDto>> ListProfilePostsAsync(string? skills, Guid? majorId, string? status, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
     {
-        var q = db.RecruitmentPosts.AsNoTracking()
+        var q = db.PostsWithEffectiveStatus
             .Where(p => p.PostType == "individual"
                         && (p.Status != "removed" || (currentUserId.HasValue && p.UserId == currentUserId))
                         && !db.GroupMembers.Any(m =>
@@ -518,12 +522,12 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.PositionNeeded,
                 x.p.CreatedAt,
                 currentUserId.HasValue &&
-                    db.Candidates.Any(c =>
+                    db.CandidatesWithEffectiveStatus.Any(c =>
                         c.PostId == x.p.PostId &&
                         (c.AppliedByUserId == currentUserId.Value ||
                          (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null))),
                 currentUserId.HasValue
-                    ? db.Candidates
+                    ? db.CandidatesWithEffectiveStatus
                         .Where(c =>
                             c.PostId == x.p.PostId &&
                             (c.AppliedByUserId == currentUserId.Value ||
@@ -533,7 +537,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.Candidates
+                    ? db.CandidatesWithEffectiveStatus
                         .Where(c =>
                             c.PostId == x.p.PostId &&
                             (c.AppliedByUserId == currentUserId.Value ||
@@ -547,7 +551,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
     }
 
     public Task<ProfilePostDetailDto?> GetProfilePostAsync(Guid id, Teammy.Application.Posts.Dtos.ExpandOptions expand, Guid? currentUserId, CancellationToken ct)
-        => db.RecruitmentPosts.AsNoTracking()
+        => db.PostsWithEffectiveStatus
             .Where(p => p.PostId == id
                         && p.PostType == "individual"
                         && !db.GroupMembers.Any(m =>
@@ -610,12 +614,12 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                 x.p.CreatedAt,
                 x.p.PositionNeeded,
                 currentUserId.HasValue &&
-                    db.Candidates.Any(c =>
+                    db.CandidatesWithEffectiveStatus.Any(c =>
                         c.PostId == x.p.PostId &&
                         (c.AppliedByUserId == currentUserId.Value ||
                          (x.p.UserId == currentUserId.Value && c.ApplicantGroupId != null))),
                 currentUserId.HasValue
-                    ? db.Candidates
+                    ? db.CandidatesWithEffectiveStatus
                         .Where(c =>
                             c.PostId == x.p.PostId &&
                             (c.AppliedByUserId == currentUserId.Value ||
@@ -625,7 +629,7 @@ public sealed class RecruitmentPostReadOnlyQueries(AppDbContext db) : IRecruitme
                         .FirstOrDefault()
                     : null,
                 currentUserId.HasValue
-                    ? db.Candidates
+                    ? db.CandidatesWithEffectiveStatus
                         .Where(c =>
                             c.PostId == x.p.PostId &&
                             (c.AppliedByUserId == currentUserId.Value ||

@@ -58,6 +58,14 @@ public sealed class BoardController(IKanbanService service) : BaseApiController
         return Success();
     }
 
+    [HttpDelete("tasks/{taskId:guid}/backlog/{backlogItemId:guid}")]
+    [Authorize]
+    public async Task<ActionResult<ResponseData<object>>> UnlinkBacklog(Guid groupId, Guid taskId, Guid backlogItemId, CancellationToken ct)
+    {
+        await service.UnlinkBacklogAsync(groupId, taskId, backlogItemId, CurrentUserId, ct);
+        return Success();
+    }
+
     [HttpDelete("tasks/{taskId:guid}")]
     [Authorize]
     public async Task<ActionResult<ResponseData<object>>> DeleteTask(Guid groupId, Guid taskId, CancellationToken ct)

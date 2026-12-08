@@ -11,8 +11,8 @@ export const meetingApi = {
   repeatAvailability: (body) => httpClient.post("/mentors/me/availability/repeat", body),
   create: (groupId, body) => httpClient.post(`/groups/${groupId}/meetings`, body),
   update: (id, body) => httpClient.put(`/meetings/${id}`, body),
-  reschedule: (id, startUtc) => httpClient.post(`/meetings/${id}/reschedule`, { startUtc }),
-  confirm: (id) => httpClient.post(`/meetings/${id}/confirm`),
-  reject: (id) => httpClient.post(`/meetings/${id}/reject`),
-  cancel: (id) => httpClient.post(`/meetings/${id}/cancel`),
+  reschedule: (id, startUtc, rowVersion) => httpClient.post(`/meetings/${id}/reschedule`, { startUtc, rowVersion }),
+  confirm: (id, rowVersion) => httpClient.post(`/meetings/${id}/confirm`, { rowVersion }),
+  reject: (id, rowVersion) => httpClient.post(`/meetings/${id}/reject`, { rowVersion }),
+  cancel: (id, rowVersion) => httpClient.post(`/meetings/${id}/cancel`, { rowVersion }),
 };

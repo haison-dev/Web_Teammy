@@ -81,10 +81,9 @@ public sealed class CloseTopicsOnSemesterEndJob : BackgroundService
         var now = DateTime.UtcNow;
         var endedTeamSelection = db.SemesterPolicies.Where(p => p.TeamSelfSelectEnd < today).Select(p => p.SemesterId);
         var endedTopicSelection = db.SemesterPolicies.Where(p => p.TopicSelfSelectEnd < today).Select(p => p.SemesterId);
-        await db.RecruitmentPosts.Where(p => p.Status == "open" && endedTeamSelection.Contains(p.SemesterId))
-            .ExecuteUpdateAsync(update => update.SetProperty(p => p.Status, "closed").SetProperty(p => p.UpdatedAt, now), ct);
-        await db.Candidates.Where(c => c.Status == "pending" && (c.Post.Status != "open"
-                || endedTeamSelection.Contains(c.Post.SemesterId)))
+        // ExpireOpenPostsAsync đã xử lý hạn bài và hạn tự lập nhóm. Deadline riêng của bài
+        // vẫn cho phép xử lý đơn đã nhận. Dọn riêng đơn của bài đã bị đóng hoặc gỡ.
+        await db.Candidates.Where(c => c.Status == "pending" && (c.Post.Status == "closed" || c.Post.Status == "removed"))
             .ExecuteUpdateAsync(update => update.SetProperty(c => c.Status, "expired").SetProperty(c => c.UpdatedAt, now), ct);
         await db.Invitations.Where(i => i.Status == "pending" && (i.TopicId == null
                 ? endedTeamSelection.Contains(i.Group.SemesterId) : endedTopicSelection.Contains(i.Group.SemesterId)))

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceRealtime } from "@/features/workspace/hooks/useWorkspaceRealtime";
 import dayjs from "dayjs";
 import { backlogApi } from "@/features/workspace/api/backlogApi";
+import { boardApi } from "@/features/workspace/api/boardApi";
 import { workspaceKeys, workspaceQueries } from "@/features/workspace/api/workspaceQueries";
 import { groupKeys } from "@/features/groups/api/groupQueries";
 import { useQueryError } from "@/shared/hooks/useQueryError";
@@ -151,7 +152,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     }
   };
 
-  /** Xóa (lưu trữ) mục backlog; người dùng phải gõ "delete". Trả true khi đã gửi yêu cầu. */
+  /** Chỉ đóng hộp thoại sau khi xóa thành công. */
   const deleteItem = async (item, typedConfirmation) => {
     if (readOnly || !groupId || isGroupClosed) return false;
     const id = getBacklogItemId(item);
@@ -164,10 +165,23 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
       await backlogApi.archive(groupId, id);
       notify.success("Xóa backlog item thành công", undefined, { duration: 2000 });
       fetchItems();
+      return true;
     } catch (error) {
       failed(error);
+      return false;
     }
-    return true;
+  };
+
+  const unlinkTask = async (item) => {
+    if (readOnly || isGroupClosed || !groupId || !item.linkedTaskId) return;
+    try {
+      await boardApi.unlinkBacklog(groupId, item.linkedTaskId, getBacklogItemId(item));
+      notify.success("Đã gỡ liên kết công việc.");
+    } catch (error) {
+      failed(error);
+    } finally {
+      await Promise.all([fetchItems(), queryClient.invalidateQueries({ queryKey: workspaceKeys.board(groupId) })]);
+    }
   };
 
   /** Đưa mục vào sprint: tạo task ở cột To Do (hoặc cột đầu tiên). */
@@ -213,6 +227,7 @@ export const useBacklog = ({ groupId, columnMeta = {}, groupMembers = [], onProm
     closeModal: () => setModalOpen(false),
     submit,
     deleteItem,
+    unlinkTask,
     promote,
     getOwner,
     isItemDone: (item) => isBacklogItemDone(item, columnMeta),

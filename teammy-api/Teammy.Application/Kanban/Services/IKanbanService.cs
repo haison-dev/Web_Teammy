@@ -11,6 +11,7 @@ public interface IKanbanService
     Task<Guid> CreateTaskAsync(Guid groupId, Guid currentUserId, CreateTaskRequest req, CancellationToken ct);
     Task UpdateTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, UpdateTaskRequest req, CancellationToken ct);
     Task DeleteTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct);
+    Task UnlinkBacklogAsync(Guid groupId, Guid taskId, Guid backlogItemId, Guid currentUserId, CancellationToken ct);
     Task<MoveTaskResponse> MoveTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, MoveTaskRequest req, CancellationToken ct);
     Task ReplaceAssigneesAsync(Guid groupId, Guid taskId, Guid currentUserId, ReplaceAssigneesRequest req, CancellationToken ct);
     Task<Guid> AddCommentAsync(Guid groupId, Guid taskId, Guid currentUserId, CreateCommentRequest req, CancellationToken ct);

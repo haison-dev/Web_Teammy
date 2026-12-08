@@ -2,6 +2,9 @@
 
 public sealed class SemesterPolicy
 {
+    public const int DefaultGroupSizeMin = 3;
+    public const int DefaultGroupSizeMax = 5;
+
     public Guid SemesterId { get; set; }
 
     public DateTime TeamSelfSelectStart { get; set; }

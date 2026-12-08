@@ -15,7 +15,7 @@ export default function SessionFormModal({ milestone, session, groupId, groups, 
       onClose={onClose}
       size="max-w-2xl"
       title={session ? "Sửa buổi" : "Xếp buổi"}
-      description={`${milestone.name} · ${formatDateRange(milestone)}`}
+      description={`${milestone.name} · ${formatDateRange(milestone)} · Giờ Việt Nam`}
       footer={
         <>
           <button type="button" className="btn-outline" onClick={onClose}>Hủy</button>
@@ -35,10 +35,10 @@ export default function SessionFormModal({ milestone, session, groupId, groups, 
             <input className="field-input" type="date" min={milestone.startDate} max={milestone.endDate} {...form.bind("date")} />
           </Field>
           <Field label="Bắt đầu" error={errors.startTime}>
-            <input className="field-input" type="time" {...form.bind("startTime")} />
+            <input className="field-input" type="time" step="1" {...form.bind("startTime")} />
           </Field>
           <Field label="Kết thúc" error={errors.endTime}>
-            <input className="field-input" type="time" {...form.bind("endTime")} />
+            <input className="field-input" type="time" step="1" {...form.bind("endTime")} />
           </Field>
         </div>
         <Field label="Phòng hoặc địa điểm" error={errors.room}>
@@ -65,7 +65,7 @@ export default function SessionFormModal({ milestone, session, groupId, groups, 
           </Field>
         ) : (
           <p className="rounded-2xl bg-sunken p-3 text-sm text-ink-soft">
-            Buổi bảo vệ chỉ lưu ngày, giờ và phòng. Vì công bằng, Teammy không lưu hội đồng chấm.
+            Có thể để trống cả hai ô giờ khi trường chưa công bố. Buổi bảo vệ không lưu hội đồng chấm.
           </p>
         )}
 

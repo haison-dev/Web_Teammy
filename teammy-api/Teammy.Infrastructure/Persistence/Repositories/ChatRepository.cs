@@ -10,18 +10,23 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
 {
     public async Task<Guid> EnsureGroupSessionAsync(Guid groupId, CancellationToken ct)
     {
-        var existing = await db.ChatSessions.AsNoTracking()
-            .Where(s => s.GroupId == groupId)
-            .Select(s => (Guid?)s.ChatSessionId)
-            .FirstOrDefaultAsync(ct);
+        var sessionIds = db.ChatSessions.AsNoTracking()
+            .Where(s => s.GroupId == groupId && s.Type == "group")
+            .Select(s => (Guid?)s.ChatSessionId);
+        var existing = await sessionIds.SingleOrDefaultAsync(ct);
         if (existing.HasValue) return existing.Value;
 
+        // Sĩ số tại thời điểm tạo phiên. Nhóm có nhiều mentor vẫn chỉ cộng một.
+        var members = await db.Groups.Where(g => g.GroupId == groupId)
+            .Select(g => (int?)(g.GroupMembers.Count(m => m.Status == "member" || m.Status == "leader")
+                + (g.Mentors.Any() ? 1 : 0)))
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var session = new ChatSession
         {
             ChatSessionId = Guid.NewGuid(),
             Type = "group",
             GroupId = groupId,
-            Members = 0,
+            Members = members,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             LastMessage = null,
@@ -33,12 +38,10 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DuplicateKeyException)
+        catch (DuplicateKeyException ex) when (ex.Violates(AppDbContext.GroupChatIndex))
         {
-            var fallback = await db.ChatSessions.AsNoTracking()
-                .Where(s => s.GroupId == groupId)
-                .Select(s => (Guid?)s.ChatSessionId)
-                .FirstOrDefaultAsync(ct);
+            db.Entry(session).State = EntityState.Detached;
+            var fallback = await sessionIds.SingleOrDefaultAsync(ct);
             if (fallback.HasValue) return fallback.Value;
             throw;
         }
@@ -134,7 +137,6 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         var session = await db.ChatSessions.FirstOrDefaultAsync(s => s.ChatSessionId == chatSessionId, ct);
         if (session is not null)
         {
-            session.LastMessage = content;
             session.UpdatedAt = DateTime.UtcNow;
         }
 
@@ -143,24 +145,22 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         return await ProjectMessageAsync(msg.MessageId, ct);
     }
 
-    public async Task UpdateMembersCountAsync(Guid chatSessionId, int members, CancellationToken ct)
-    {
-        var session = await db.ChatSessions.FirstOrDefaultAsync(s => s.ChatSessionId == chatSessionId, ct);
-        if (session is null) return;
-        session.Members = members;
-        session.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-    }
-
     public async Task<IReadOnlyList<ConversationSummaryDto>> ListConversationsAsync(Guid userId, CancellationToken ct)
     {
         var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var sessions = db.ChatSessions.AsNoTracking().Select(s => new
+        {
+            s.ChatSessionId, s.GroupId, s.Type, s.UpdatedAt, s.IsPinned, s.PinnedAt,
+            LastMessage = s.Messages.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.MessageId)
+                .Select(m => m.IsDeleted ? "Tin nhắn đã xóa" : m.Content).FirstOrDefault()
+        });
 
         var memberGroups =
             from gm in db.GroupMembers.AsNoTracking()
             where gm.UserId == userId && (gm.Status == "member" || gm.Status == "leader")
             join g in db.Groups.AsNoTracking() on gm.GroupId equals g.GroupId
-            join s in db.ChatSessions.AsNoTracking() on g.GroupId equals s.GroupId
+            join s in sessions.Where(s => s.Type == "group") on g.GroupId equals s.GroupId
             join r in db.ChatSessionReads.AsNoTracking()
                 .Where(x => x.UserId == userId) on s.ChatSessionId equals r.ChatSessionId into rr
             from r in rr.DefaultIfEmpty()
@@ -187,7 +187,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         var mentorGroups =
             from g in db.Groups.AsNoTracking()
             where g.Mentors.Any(mentor => mentor.UserId == userId)
-            join s in db.ChatSessions.AsNoTracking() on g.GroupId equals s.GroupId
+            join s in sessions.Where(s => s.Type == "group") on g.GroupId equals s.GroupId
             join r in db.ChatSessionReads.AsNoTracking()
                 .Where(x => x.UserId == userId) on s.ChatSessionId equals r.ChatSessionId into rr
             from r in rr.DefaultIfEmpty()
@@ -221,7 +221,7 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
             .ToList();
 
         var dmRows = await (
-            from s in db.ChatSessions.AsNoTracking()
+            from s in sessions
             where s.Type == "dm"
             join me in db.ChatSessionParticipants.AsNoTracking() on s.ChatSessionId equals me.ChatSessionId
             where me.UserId == userId

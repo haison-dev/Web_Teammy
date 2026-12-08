@@ -32,7 +32,7 @@ public partial class Group
 
     public virtual ICollection<Candidate> Candidates { get; set; } = new List<Candidate>();
 
-    public virtual ChatSession? ChatSession { get; set; }
+    public virtual ICollection<ChatSession> ChatSessions { get; set; } = new List<ChatSession>();
 
     public virtual ICollection<GroupMember> GroupMembers { get; set; } = new List<GroupMember>();
 

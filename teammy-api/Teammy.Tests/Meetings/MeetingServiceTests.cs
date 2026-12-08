@@ -17,6 +17,12 @@ public sealed class MeetingServiceTests
     // Giờ bắt đầu hợp lệ: đúng giờ tròn UTC, nằm trong tương lai.
     private static readonly DateTime Start = DateTime.UtcNow.Date.AddDays(3).AddHours(2);
 
+    private sealed class InlineUnitOfWork : IUnitOfWork
+    {
+        public Task ExecuteAsync(Func<Task> action, CancellationToken ct) => action();
+        public Task<T> ExecuteAsync<T>(Func<Task<T>> action, CancellationToken ct) => action();
+    }
+
     private sealed class Env
     {
         public bool IsLeader = true;
@@ -31,6 +37,7 @@ public sealed class MeetingServiceTests
         public List<MeetingDto> Meetings = [];
         public int Created;
         public int Replaced;
+        public int StatusUpdates;
         public int Added;
         public string? RescheduledStatus;
         public readonly List<string> Logged = [];
@@ -43,10 +50,13 @@ public sealed class MeetingServiceTests
                 ("GetAsync", a => Meetings.FirstOrDefault(m => m.BookingId == (Guid)a[0]!)),
                 ("HasAvailabilityAsync", _ => HasAvailability),
                 ("MentorHasActiveMeetingAsync", _ => MentorBusy),
+                ("HasActiveMeetingInSlotsAsync", a => Meetings.Any(m => m.Status is "pending" or "confirmed"
+                    && ((IReadOnlyCollection<DateTime>)a[1]!).Contains(m.StartUtc))),
                 ("GroupHasActiveMeetingAsync", _ => GroupBusy),
                 ("GetViewerGroupIdAsync", _ => ViewerGroupId)),
             Stub<IMeetingRepository>.Create(
                 ("CreateAsync", _ => { Created++; return Guid.NewGuid(); }),
+                ("UpdateStatusAsync", _ => { StatusUpdates++; return null; }),
                 ("ReplaceAvailabilityAsync", _ => { Replaced++; return null; }),
                 ("AddAvailabilityAsync", a => { Added = ((IReadOnlyCollection<DateTime>)a[1]!).Count; return null; }),
                 ("RescheduleAsync", a => { RescheduledStatus = (string)a[2]!; return null; })),
@@ -56,14 +66,29 @@ public sealed class MeetingServiceTests
                 ("IsLeaderAsync", _ => IsLeader),
                 ("IsMentorAsync", _ => IsMentorOfGroup),
                 ("CanMonitorAllGroupsAsync", _ => Monitor)),
-            Stub<IActivityLogService>.Create(("LogAsync", a => { Logged.Add(((ActivityLogCreateRequest)a[0]!).Action); return null; })));
+            Stub<IActivityLogService>.Create(("LogAsync", a => { Logged.Add(((ActivityLogCreateRequest)a[0]!).Action); return null; })),
+            new InlineUnitOfWork());
 
         public MeetingDto Meeting(string status, DateTime start, Guid? groupId = null) => new(
-            Guid.NewGuid(), groupId ?? GroupId, "Nhóm A", MentorId, "Mentor", start, start.AddHours(1), "Chủ đề", status, "online", null, "https://meet.example/x");
+            Guid.NewGuid(), groupId ?? GroupId, "Nhóm A", MentorId, "Mentor", start, start.AddHours(1), "Chủ đề", status, "online", null, "https://meet.example/x", new byte[8]);
     }
 
     private static CreateMeetingRequest Request(string? link = "https://meet.example/x", DateTime? start = null)
         => new(MentorId, start ?? Start, "Góp ý báo cáo", "online", null, link);
+
+    [Fact]
+    public async Task Confirm_rejects_stale_version_before_writing_or_notifying()
+    {
+        var env = new Env();
+        var meeting = env.Meeting("pending", Start);
+        env.Meetings.Add(meeting);
+        var stale = (byte[])meeting.RowVersion.Clone();
+        stale[7]++;
+
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().ConfirmAsync(meeting.BookingId, MentorId, stale, default));
+        Assert.Equal(0, env.StatusUpdates);
+        Assert.Empty(env.Logged);
+    }
 
     [Fact]
     public async Task Create_succeeds_and_notifies_mentor()
@@ -131,7 +156,7 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("pending", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().ConfirmAsync(meeting.BookingId, Guid.NewGuid(), default));
+        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().ConfirmAsync(meeting.BookingId, Guid.NewGuid(), meeting.RowVersion, default));
     }
 
     [Fact]
@@ -140,7 +165,7 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("confirmed", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ConflictException>(() => env.Service().ConfirmAsync(meeting.BookingId, MentorId, default));
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().ConfirmAsync(meeting.BookingId, MentorId, meeting.RowVersion, default));
     }
 
     [Fact]
@@ -149,7 +174,7 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("confirmed", DateTime.UtcNow.AddHours(-3));
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ConflictException>(() => env.Service().CancelAsync(meeting.BookingId, MentorId, default));
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().CancelAsync(meeting.BookingId, MentorId, meeting.RowVersion, default));
     }
 
     [Fact]
@@ -158,7 +183,7 @@ public sealed class MeetingServiceTests
         var env = new Env { IsLeader = false };
         var meeting = env.Meeting("pending", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().CancelAsync(meeting.BookingId, Guid.NewGuid(), default));
+        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().CancelAsync(meeting.BookingId, Guid.NewGuid(), meeting.RowVersion, default));
     }
 
     [Fact]
@@ -169,6 +194,29 @@ public sealed class MeetingServiceTests
         var req = new SaveAvailabilityRequest(Start.Date, []);
         await Assert.ThrowsAsync<ConflictException>(() => env.Service().SaveAvailabilityAsync(MentorId, req, default));
         Assert.Equal(0, env.Replaced);
+    }
+
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("confirmed")]
+    public async Task SaveAvailability_preserves_past_active_booking(string status)
+    {
+        var past = DateTime.UtcNow.Date.AddDays(-5);
+        var env = new Env { Availability = [past] };
+        env.Meetings.Add(env.Meeting(status, past));
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            env.Service().SaveAvailabilityAsync(MentorId, new SaveAvailabilityRequest(past, []), default));
+        Assert.Equal(0, env.Replaced);
+    }
+
+    [Fact]
+    public async Task SaveAvailability_allows_unrelated_edit_in_week_with_a_legacy_missing_slot()
+    {
+        var env = new Env();
+        env.Meetings.Add(env.Meeting("pending", Start));
+        await env.Service().SaveAvailabilityAsync(MentorId, new SaveAvailabilityRequest(Start.Date, [Start.AddHours(1)]), default);
+        Assert.Equal(1, env.Replaced);
     }
 
     [Fact]
@@ -278,7 +326,7 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("confirmed", Start);
         env.Meetings.Add(meeting);
-        await env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default);
+        await env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart, meeting.RowVersion), default);
 
         Assert.Equal("pending", env.RescheduledStatus);
         Assert.Equal(["MEETING_RESCHEDULED"], env.Logged);
@@ -290,7 +338,7 @@ public sealed class MeetingServiceTests
         var env = new Env { IsLeader = false };
         var meeting = env.Meeting("pending", Start);
         env.Meetings.Add(meeting);
-        await env.Service().RescheduleAsync(meeting.BookingId, MentorId, new RescheduleMeetingRequest(NewStart), default);
+        await env.Service().RescheduleAsync(meeting.BookingId, MentorId, new RescheduleMeetingRequest(NewStart, meeting.RowVersion), default);
 
         Assert.Equal("confirmed", env.RescheduledStatus);
     }
@@ -301,7 +349,7 @@ public sealed class MeetingServiceTests
         var env = new Env { IsLeader = false };
         var meeting = env.Meeting("confirmed", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().RescheduleAsync(meeting.BookingId, Guid.NewGuid(), new RescheduleMeetingRequest(NewStart), default));
+        await Assert.ThrowsAsync<ForbiddenException>(() => env.Service().RescheduleAsync(meeting.BookingId, Guid.NewGuid(), new RescheduleMeetingRequest(NewStart, meeting.RowVersion), default));
     }
 
     [Fact]
@@ -310,8 +358,8 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("confirmed", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(DateTime.UtcNow.AddDays(-1)), default));
-        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(Start), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(DateTime.UtcNow.AddDays(-1), meeting.RowVersion), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(Start, meeting.RowVersion), default));
     }
 
     [Theory]
@@ -323,7 +371,7 @@ public sealed class MeetingServiceTests
         var env = new Env { HasAvailability = hasAvailability, MentorBusy = mentorBusy, GroupBusy = groupBusy };
         var meeting = env.Meeting("confirmed", Start);
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default));
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart, meeting.RowVersion), default));
         Assert.Null(env.RescheduledStatus);
     }
 
@@ -333,6 +381,6 @@ public sealed class MeetingServiceTests
         var env = new Env();
         var meeting = env.Meeting("confirmed", DateTime.UtcNow.AddDays(-2));
         env.Meetings.Add(meeting);
-        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart), default));
+        await Assert.ThrowsAsync<ConflictException>(() => env.Service().RescheduleAsync(meeting.BookingId, LeaderId, new RescheduleMeetingRequest(NewStart, meeting.RowVersion), default));
     }
 }

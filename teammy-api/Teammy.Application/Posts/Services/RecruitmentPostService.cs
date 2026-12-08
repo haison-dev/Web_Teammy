@@ -100,7 +100,6 @@ public sealed class RecruitmentPostService(
 
     public async Task<IReadOnlyList<RecruitmentPostViewDto<RecruitmentPostGroupDto>>> ListAsync(string? skills, Guid? majorId, string? status, Guid? currentUserId, CancellationToken ct)
     {
-        await repo.ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         var items = await queries.ListAsync(null, majorId, status, ViewParts, currentUserId, ct);
         return await ToViewsAsync(FilterBySkills(items, skills).Where(x => x.GroupId != null), ct);
     }
@@ -110,13 +109,11 @@ public sealed class RecruitmentPostService(
         _ = await groupQueries.GetGroupAsync(groupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
         var isMember = await groupQueries.IsActiveMemberAsync(groupId, currentUserId, ct);
         if (!isMember) throw new ForbiddenException("Bạn không phải thành viên của nhóm.");
-        await repo.ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         return await ToViewsAsync(await queries.ListByGroupAsync(groupId, ViewParts, currentUserId, ct), ct);
     }
 
     public async Task<RecruitmentPostViewDto<RecruitmentPostGroupDto>> GetAsync(Guid id, Guid? currentUserId, CancellationToken ct)
     {
-        await repo.ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         var d = await queries.GetAsync(id, ViewParts, currentUserId, ct);
         if (d is null || d.GroupId is null || (d.Status == "removed" && (currentUserId is not Guid userId
             || !await groupQueries.IsLeaderAsync(d.GroupId.Value, userId, ct))))
@@ -132,12 +129,13 @@ public sealed class RecruitmentPostService(
 
     public async Task<IReadOnlyList<RecruitmentPostViewDto<AppliedPostGroupDto>>> ListAppliedByUserAsync(Guid currentUserId, CancellationToken ct)
     {
-        await repo.ExpireOpenPostsAsync(DateTime.UtcNow, ct);
         var items = await queries.ListAppliedByUserAsync(currentUserId, ViewParts, ct);
         var views = new List<RecruitmentPostViewDto<AppliedPostGroupDto>>();
+        var byGroup = await groupQueries.ListActiveMembersByGroupAsync(items.Where(p => p.GroupId.HasValue)
+            .Select(p => p.GroupId!.Value).Distinct().ToArray(), ct);
         foreach (var d in items.Where(x => x.GroupId != null))
         {
-            var members = await groupQueries.ListActiveMembersAsync(d.GroupId!.Value, ct);
+            var members = byGroup[d.GroupId!.Value];
             var leaderId = members.FirstOrDefault(IsLeader)?.UserId;
             var group = d.Group is not { } g
                 ? null
@@ -157,9 +155,14 @@ public sealed class RecruitmentPostService(
     private async Task<IReadOnlyList<RecruitmentPostViewDto<RecruitmentPostGroupDto>>> ToViewsAsync(IEnumerable<RecruitmentPostSummaryDto> posts, CancellationToken ct)
     {
         var views = new List<RecruitmentPostViewDto<RecruitmentPostGroupDto>>();
-        foreach (var d in posts)
+        var items = posts.ToList();
+        var byGroup = await groupQueries.ListActiveMembersByGroupAsync(items.Where(p => p.GroupId.HasValue)
+            .Select(p => p.GroupId!.Value).Distinct().ToArray(), ct);
+        foreach (var d in items)
         {
-            var (leader, members) = await GetLeaderAndMembersAsync(d.GroupId, ct);
+            var all = d.GroupId is Guid groupId ? byGroup[groupId] : null;
+            var leader = all?.FirstOrDefault(IsLeader);
+            var members = all?.Where(m => !IsLeader(m)).ToList();
             views.Add(new RecruitmentPostViewDto<RecruitmentPostGroupDto>(
                 d.Id, d.Type, d.Status, d.Title, d.Description, d.PositionNeeded, d.RequiredSkills, d.CreatedAt,
                 d.ApplicationDeadline, d.CurrentMembers, d.ApplicationsCount, d.HasApplied, d.MyApplicationId,
@@ -256,11 +259,21 @@ public sealed class RecruitmentPostService(
         var owner = await EnsureOwnerAndGet(postId, currentUserId, ct);
         if (owner.Status == "removed" || req.Status is not (null or "open" or "closed" or "expired"))
             throw new ConflictException("Không thể chỉnh sửa bài đăng ở trạng thái này.");
+        if (req.Status == "open" && owner.Status != "open"
+            && await queries.HasOtherOpenGroupPostAsync(owner.GroupId!.Value, postId, ct))
+            throw new OpenGroupPostConflictException();
+
         var content = await moderation.CheckPostAsync(currentUserId, owner.SemesterId, postId, ct,
             req.Title, req.Description, req.PositionNeeded, SerializeSkills(req.RequiredSkills));
         var (replaceSpecs, skillSpecsJson) = await ResolveSkillSpecsAsync(postId, req, ct);
-        await EnsureOwner(postId, currentUserId, ct, async () =>
+        await unitOfWork.ExecuteAsync(async () =>
         {
+            if (req.Status == "open")
+                await groups.LockGroupStatusAsync(owner.GroupId!.Value, ct);
+            var current = await EnsureOwnerAndGet(postId, currentUserId, ct);
+            if (current.Status == "removed")
+                throw new ConflictException("Không thể chỉnh sửa bài đăng ở trạng thái này.");
+
             var requiredSkillsJson = SerializeSkills(req.RequiredSkills);
             DateTime? expiresAt = null;
             if (req.ExpiresAt.HasValue)
@@ -272,7 +285,7 @@ public sealed class RecruitmentPostService(
             }
             await repo.UpdatePostAsync(postId, req.Title, req.Description, req.PositionNeeded, req.Status, requiredSkillsJson, expiresAt, ct);
             if (replaceSpecs) await repo.SetRequiredSkillSpecsAsync(postId, skillSpecsJson, ct);
-        });
+        }, ct);
         await moderation.FlagPostAsync(content, currentUserId, owner.SemesterId, postId, ct);
         await forumNotifier.TryNotifyAsync(new ForumChangeDto("recruitment", postId, "updated", currentUserId), logger, ct);
     }

@@ -19,11 +19,12 @@ const COLUMNS = [
 export default function ImportUsersPage() {
   const p = useUserImport();
   return (
-    <AdminPage guide={GUIDES.importUsers} tone="blue" icon={<Upload size={22} />} title="Import người dùng" description="Tạo hàng loạtài khoản từ tệp Excel theo mẫu.">
+    <AdminPage guide={GUIDES.importUsers} tone="blue" icon={<Upload size={22} />} title="Import người dùng" description="Tạo hàng loạt tài khoản từ tệp Excel theo mẫu.">
       <ImportWizard
         step={p.step}
         title="người dùng"
-        hint="Tệp Excel (.xlsx, .xls) theo đúng cột của tệp mẫu."
+        accept=".xlsx"
+        hint="Chọn tệp .xlsx có trang tính Users và các cột theo mẫu."
         columns={COLUMNS}
         preview={p.preview}
         counts={p.counts}
@@ -35,7 +36,7 @@ export default function ImportUsersPage() {
         onRestart={p.restart}
         onBack={p.backToUsers}
         backLabel="Về danh sách người dùng"
-        resultText={`Đã nhập ${p.counts.valid + p.counts.warning} người dùng.`}
+        resultText={`Đã tạo ${p.createdCount} tài khoản.`}
       />
     </AdminPage>
   );

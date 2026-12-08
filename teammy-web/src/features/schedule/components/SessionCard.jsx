@@ -1,11 +1,10 @@
 ﻿import { CalendarClock, MapPin, Pencil, Trash2, UserRound } from "lucide-react";
 import Badge from "@/shared/components/ui/Badge";
-import { countdownLabel } from "@/shared/utils/countdown";
-import { MILESTONE_KINDS, formatSessionTime, isUpcomingSession } from "@/features/schedule/utils/scheduleUtils";
+import { MILESTONE_KINDS, formatSessionTime, isUpcomingSession, sessionStatusLabel } from "@/features/schedule/utils/scheduleUtils";
 
 // Một buổi review hoặc bảo vệ. Buổi bảo vệ không bao giờ có giảng viên (Teammy không lưu hội đồng).
 // showMilestone: hiện tên mốc; onEdit/onDelete: chỉ truyền khi người xem được sửa.
-export default function SessionCard({ session, showMilestone = true, showGroup = true, onEdit, onDelete }) {
+export default function SessionCard({ session, showMilestone = true, showGroup = true, useSchoolTime = false, onEdit, onDelete }) {
   const kind = MILESTONE_KINDS[session.kind] ?? MILESTONE_KINDS.review;
   const soon = isUpcomingSession(session, 1);
   const past = new Date(session.endUtc) <= Date.now();
@@ -15,12 +14,12 @@ export default function SessionCard({ session, showMilestone = true, showGroup =
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={kind.tone}>{kind.label}</Badge>
         {showMilestone && <span className="font-semibold text-ink">{session.milestoneName}</span>}
-        {!past && <Badge tone={soon ? "amber" : "neutral"} className="ml-auto">{countdownLabel(session.startUtc)}</Badge>}
+        {!past && <Badge tone={soon ? "amber" : "neutral"} className="ml-auto">{sessionStatusLabel(session)}</Badge>}
         {past && <Badge className="ml-auto">Đã diễn ra</Badge>}
       </div>
       {showGroup && <p className="mt-2 font-semibold text-ink">Nhóm {session.groupName}</p>}
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
-        <span className="inline-flex items-center gap-1.5"><CalendarClock size={14} /> {formatSessionTime(session)}</span>
+        <span className="inline-flex items-center gap-1.5"><CalendarClock size={14} /> {formatSessionTime(session, useSchoolTime)}</span>
         <span className="inline-flex items-center gap-1.5"><MapPin size={14} /> Phòng {session.room}</span>
       </div>
       {session.lecturers.length > 0 && (

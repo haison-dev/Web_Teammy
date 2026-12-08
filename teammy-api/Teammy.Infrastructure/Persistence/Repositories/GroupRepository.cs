@@ -76,7 +76,7 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
         await UnassignOpenTasksAsync(groupId, userId, ct);
         await UpdateGroupSkillsFromActiveMembersAsync(groupId, ct);
 
-        await db.Candidates.Where(c => c.Post.GroupId == groupId && c.Status == "pending"
+        await db.PendingApplications.Where(c => c.Post.GroupId == groupId
                 && (c.ApplicantUserId == userId || c.AppliedByUserId == userId))
             .ExecuteUpdateAsync(update => update.SetProperty(c => c.Status, "withdrawn").SetProperty(c => c.UpdatedAt, now), ct);
         await db.Invitations.Where(i => i.GroupId == groupId && i.InviteeUserId == userId && i.Status == "pending")
@@ -94,11 +94,12 @@ public sealed class GroupRepository(AppDbContext db) : IGroupRepository
 
             await db.Topics.Where(t => t.TopicId == topicId && t.Status == "closed")
                 .ExecuteUpdateAsync(update => update.SetProperty(t => t.Status, "open"), ct);
-            await db.RecruitmentPosts.Where(p => p.GroupId == groupId && p.Status == "open")
+            await db.RecruitmentPosts.Where(p => p.GroupId == groupId && p.Status == "open" &&
+                    db.PostsWithEffectiveStatus.Any(v => v.PostId == p.PostId && v.Status == "open"))
                 .ExecuteUpdateAsync(update => update.SetProperty(p => p.Status, "closed").SetProperty(p => p.UpdatedAt, now), ct);
             await db.Invitations.Where(i => i.GroupId == groupId && i.Status == "pending")
                 .ExecuteUpdateAsync(update => update.SetProperty(i => i.Status, "revoked").SetProperty(i => i.RespondedAt, now), ct);
-            await db.Candidates.Where(c => (c.Post.GroupId == groupId || c.ApplicantGroupId == groupId) && c.Status == "pending")
+            await db.PendingApplications.Where(c => c.Post.GroupId == groupId || c.ApplicantGroupId == groupId)
                 .ExecuteUpdateAsync(update => update.SetProperty(c => c.Status, "withdrawn").SetProperty(c => c.UpdatedAt, now), ct);
         }
         else if (status == "pending_close" && remaining < 4)

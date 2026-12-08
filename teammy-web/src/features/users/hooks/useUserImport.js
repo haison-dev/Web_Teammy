@@ -6,18 +6,18 @@ import { userKeys } from "@/features/users/api/userQueries";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { downloadBlob, downloadCredentialFile } from "@/shared/utils/fileUtils";
-import { readFirstSheet, writeSheet } from "@/shared/utils/excelUtils";
+import { readNamedSheet, writeSheet } from "@/shared/utils/excelUtils";
 
 export const IMPORT_STEPS = ["upload", "review", "result"];
 
 const toImportUser = (row) => ({
   email: row.Email || "",
   displayName: row.DisplayName || "",
-  role: row.Role || "student",
+  role: row.Role || "",
   majorName: row.MajorName || "",
   gender: row.Gender || "",
   studentCode: row.StudentCode || "",
-  gpa: row.GPA || "",
+  gpa: row.GPA === "" || row.GPA == null ? null : row.GPA,
   semesterCode: row.SemesterCode || "",
 });
 
@@ -77,13 +77,23 @@ export const useUserImport = () => {
   const [originalFile, setOriginalFile] = useState(null);
   const [validating, setValidating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [createdCount, setCreatedCount] = useState(0);
 
   /** Bước 1: đọc tệp, gửi backend kiểm tra rồi chuyển sang xem trước. */
   const uploadFile = async (file) => {
     if (!file) return;
     setValidating(true);
     try {
-      const uploadedUsers = (await readFirstSheet(file)).map(toImportUser);
+      if (!/\.xlsx$/i.test(file.name)) {
+        notify.error("Tệp không hợp lệ", "Vui lòng chọn tệp .xlsx theo mẫu.");
+        return;
+      }
+      const rows = await readNamedSheet(file, "Users");
+      if (!rows) {
+        notify.error("Tệp không hợp lệ", "Tệp nhập tài khoản phải có trang tính Users theo mẫu.");
+        return;
+      }
+      const uploadedUsers = rows.map(toImportUser);
       setOriginalFile(file);
       const result = (await userApi.validateImport(uploadedUsers)).data;
       setPreview(buildPreview(result, uploadedUsers));
@@ -104,7 +114,7 @@ export const useUserImport = () => {
       downloadBlob(await userApi.downloadTemplate(), "UserImportTemplate.xlsx");
       notify.success("Đã tải mẫu xuống");
     } catch {
-      writeSheet(TEMPLATE_FALLBACK, "UserImportTemplate.xlsx");
+      writeSheet(TEMPLATE_FALLBACK, "UserImportTemplate.xlsx", "Users");
       notify.info("Mẫu được tạo cục bộ (lỗi API)");
     }
   };
@@ -119,6 +129,7 @@ export const useUserImport = () => {
     try {
       const res = await userApi.importFile(originalFile);
       if (res?.data) {
+        setCreatedCount(res.data.createdCount);
         downloadCredentialFile(res.data2nd);
         notify.success("Nhập thành công",
           res.data2nd?.content
@@ -145,6 +156,7 @@ export const useUserImport = () => {
     counts: { valid: count("Valid"), warning: count("Warning"), error: count("Error") },
     validating,
     importing,
+    createdCount,
     uploadFile,
     downloadTemplate,
     confirmImport,

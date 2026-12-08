@@ -71,6 +71,7 @@ public sealed class ScheduleRepository(AppDbContext db) : IScheduleRepository
         entity.GroupId = model.GroupId;
         entity.StartUtc = model.StartUtc;
         entity.EndUtc = model.EndUtc;
+        entity.IsTimeTbd = model.IsTimeTbd;
         entity.Room = model.Room;
         entity.Note = model.Note;
         var kept = entity.Lecturers.Select(l => l.LecturerId).ToHashSet();

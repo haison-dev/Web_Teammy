@@ -35,7 +35,7 @@ public sealed class ForumModerationRepository(AppDbContext db, IGroupRepository 
             .OrderByDescending(r => r.ResolvedAt).Select(r => r.ResolutionNote).FirstOrDefaultAsync(ct);
 
     public Task<ModerationTarget?> FindPostAsync(Guid id, CancellationToken ct)
-        => db.RecruitmentPosts.AsNoTracking().Where(p => p.PostId == id)
+        => db.PostsWithEffectiveStatus.Where(p => p.PostId == id)
             .Select(p => new ModerationTarget(p.PostId, p.SemesterId,
                 p.UserId ?? db.ActivityLogs.Where(log => log.EntityId == p.PostId && log.Action == "RECRUITMENT_POST_CREATED")
                     .OrderBy(log => log.CreatedAt).Select(log => (Guid?)log.ActorId).FirstOrDefault(),
@@ -117,7 +117,7 @@ public sealed class ForumModerationRepository(AppDbContext db, IGroupRepository 
         if (await db.RecruitmentPosts.Where(p => p.PostId == id)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, "removed").SetProperty(p => p.UpdatedAt, now), ct) == 0)
             throw new NotFoundException("Bài đăng không còn tồn tại.");
-        await db.Candidates.Where(c => c.PostId == id && c.Status == "pending")
+        await db.PendingApplications.Where(c => c.PostId == id)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.Status, "rejected").SetProperty(c => c.UpdatedAt, now), ct);
     }
 

@@ -178,12 +178,14 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     public async Task DeleteColumnAsync(Guid columnId, CancellationToken ct)
     {
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         var col = await db.Columns.FirstOrDefaultAsync(c => c.ColumnId == columnId, ct)
                  ?? throw new NotFoundException("Không tìm thấy cột.");
+        if (await db.Tasks.AnyAsync(t => t.ColumnId == columnId, ct))
+            throw new ConflictException("Cột còn công việc. Hãy chuyển hoặc xóa hết công việc trước khi xóa cột.");
         var boardId = col.BoardId;
         var pos = col.Position;
 
-        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         db.Columns.Remove(col);
         await db.SaveChangesAsync(ct);
 
@@ -292,6 +294,22 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task UnlinkBacklogAsync(Guid groupId, Guid taskId, Guid backlogItemId, CancellationToken ct)
+    {
+        var task = await db.Tasks.Include(t => t.Column)
+            .SingleOrDefaultAsync(t => t.TaskId == taskId && t.GroupId == groupId
+                && (t.BacklogItemId == null || t.BacklogItem!.GroupId == groupId), ct)
+            ?? throw new NotFoundException("Không tìm thấy công việc trong nhóm.");
+        if (task.BacklogItemId is null) return;
+        if (task.BacklogItemId != backlogItemId)
+            throw new ConflictException("Liên kết backlog của công việc đã thay đổi.");
+
+        await ResetBacklogAsync(backlogItemId, task.Column.IsDone, ct);
+        task.BacklogItemId = null;
+        task.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task DeleteTaskAsync(Guid taskId, CancellationToken ct)
     {
         var t = await db.Tasks.Include(x => x.Column)
@@ -328,6 +346,7 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
             var gap = next.Value - prev.Value;
             newSort = gap <= MIN_GAP ? await ResequenceAndMidAsync(req.ColumnId, req.PrevTaskId!.Value, req.NextTaskId!.Value, ct)
                                      : prev.Value + gap / 2m;
+            if (gap <= MIN_GAP) db.Entry(task).Property(t => t.SortOrder).IsModified = true;
         }
 
         task.ColumnId = req.ColumnId;
@@ -344,22 +363,13 @@ public sealed class KanbanRepository(AppDbContext db) : IKanbanRepository
 
     private async Task<decimal> ResequenceAndMidAsync(Guid columnId, Guid prevId, Guid nextId, CancellationToken ct)
     {
-        var ids = await db.Tasks.AsNoTracking()
-            .Where(t => t.ColumnId == columnId)
-            .OrderBy(t => t.SortOrder).ThenBy(t => t.CreatedAt)
-            .Select(t => t.TaskId)
-            .ToListAsync(ct);
-
-        var i = 1;
-        foreach (var id in ids)
-        {
-            var seq = i * GAP;
-            await db.Tasks.Where(t => t.TaskId == id)
-                .ExecuteUpdateAsync(s =>
-                    s.SetProperty(t => t.SortOrder, _ => seq)
-                , ct);
-            i++;
-        }
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            ;WITH ordered AS (
+                SELECT sort_order, ROW_NUMBER() OVER (ORDER BY sort_order, created_at, task_id) AS row_num
+                FROM teammy.tasks WHERE column_id = {columnId}
+            )
+            UPDATE ordered SET sort_order = row_num * {GAP};
+            """, ct);
         var prev = await db.Tasks.Where(t => t.TaskId == prevId).Select(t => t.SortOrder).FirstAsync(ct);
         var next = await db.Tasks.Where(t => t.TaskId == nextId).Select(t => t.SortOrder).FirstAsync(ct);
         return prev + (next - prev) / 2m;

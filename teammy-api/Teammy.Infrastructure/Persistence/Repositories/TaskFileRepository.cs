@@ -33,9 +33,9 @@ public sealed class TaskFileRepository(AppDbContext db) : ITaskFileRepository
     public Task DeleteAsync(Guid fileId, CancellationToken ct)
         => db.TaskFiles.Where(f => f.FileId == fileId).ExecuteDeleteAsync(ct);
 
-    public async Task<IReadOnlyList<string>> ListStorageKeysAsync(Guid? taskId, Guid? columnId, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> ListStorageKeysAsync(Guid taskId, CancellationToken ct)
         => await db.TaskFiles.AsNoTracking()
-            .Where(f => (taskId != null && f.TaskId == taskId) || (columnId != null && f.Task.ColumnId == columnId))
+            .Where(f => f.TaskId == taskId)
             .Select(f => f.StorageKey).ToListAsync(ct);
 
     private static IQueryable<TaskFileVm> Project(IQueryable<TaskFile> files)

@@ -41,6 +41,23 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         var source = await FindGroupAsync(sourceGroupId, ct);
         var keep = await FindGroupAsync(keepGroupId, ct);
 
+        if (await db.Semesters.AnyAsync(s => s.SemesterId == keep.SemesterId && s.IsActive, ct))
+        {
+            var majors = await db.GroupMembers
+                .Where(m => (m.GroupId == sourceGroupId || m.GroupId == keepGroupId)
+                    && (m.Status == "leader" || m.Status == "member"))
+                .Select(m => m.User.MajorId).Distinct().ToListAsync(ct);
+            if (majors.Contains(null) || majors.Count > 1 || (majors.Count == 0 && keep.MajorId is null))
+                throw new ConflictException("Không xác định được chuyên ngành chung của thành viên hai nhóm.");
+            if (majors.Count == 1)
+            {
+                var common = majors[0];
+                if ((keep.MajorId.HasValue && keep.MajorId != common) || (source.MajorId.HasValue && source.MajorId != common))
+                    throw new ConflictException("Chuyên ngành của thành viên không khớp với nhóm.");
+                keep.MajorId = common;
+            }
+        }
+
         var members = await db.GroupMembers
             .Where(m => m.GroupId == sourceGroupId && ActiveStatuses.Contains(m.Status))
             .ToListAsync(ct);
@@ -173,29 +190,36 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         return (true, null);
     }
 
-    // Công việc chuyển sang cột cùng tên của nhóm giữ lại; cột không có tên khớp thì vào cột đầu tiên cùng loại (xong hoặc chưa xong).
     private async Task<int> MoveWorkspaceAsync(Guid sourceGroupId, Guid keepGroupId, CancellationToken ct)
     {
-        var keepBoardId = await db.Boards.Where(b => b.GroupId == keepGroupId).Select(b => b.BoardId).FirstOrDefaultAsync(ct);
-        var sourceBoardId = await db.Boards.Where(b => b.GroupId == sourceGroupId).Select(b => b.BoardId).FirstOrDefaultAsync(ct);
-
-        var movedTasks = 0;
-        if (keepBoardId != Guid.Empty && sourceBoardId != Guid.Empty)
+        var tasks = await db.Tasks.Where(t => t.GroupId == sourceGroupId)
+            .Select(t => new { Task = t, t.Column.ColumnName, t.Column.IsDone, BoardGroupId = t.Column.Board.GroupId })
+            .ToListAsync(ct);
+        if (tasks.Count > 0)
         {
-            var keepColumns = await db.Columns.AsNoTracking().Where(c => c.BoardId == keepBoardId).OrderBy(c => c.Position).ToListAsync(ct);
-            var sourceColumns = await db.Columns.AsNoTracking().Where(c => c.BoardId == sourceBoardId).ToListAsync(ct);
-            var columnMap = sourceColumns.ToDictionary(c => c.ColumnId, c =>
-                (keepColumns.FirstOrDefault(k => string.Equals(k.ColumnName, c.ColumnName, StringComparison.OrdinalIgnoreCase))
-                 ?? keepColumns.FirstOrDefault(k => k.IsDone == c.IsDone)
-                 ?? keepColumns[0]).ColumnId);
+            var targets = await db.Columns.AsNoTracking().Where(c => c.Board.GroupId == keepGroupId)
+                .OrderBy(c => c.Position).ThenBy(c => c.ColumnId).ToListAsync(ct);
 
-            var tasks = await db.Tasks.Where(t => t.GroupId == sourceGroupId).ToListAsync(ct);
-            foreach (var task in tasks)
+            foreach (var source in tasks.GroupBy(t => new { t.BoardGroupId, t.ColumnName, t.IsDone }))
             {
-                task.GroupId = keepGroupId;
-                task.ColumnId = columnMap[task.ColumnId];
+                if (source.Key.BoardGroupId != sourceGroupId)
+                    throw new ConflictException("Có công việc nằm ngoài bảng của nhóm nguồn. Vui lòng kiểm tra trước khi gộp.");
+
+                var compatible = targets.Where(c => c.IsDone == source.Key.IsDone);
+                var target = compatible.FirstOrDefault(c => string.Equals(c.ColumnName, source.Key.ColumnName, StringComparison.OrdinalIgnoreCase))
+                    ?? compatible.FirstOrDefault();
+                if (target is null)
+                {
+                    var state = source.Key.IsDone ? "đã hoàn thành" : "chưa hoàn thành";
+                    throw new ConflictException($"Nhóm giữ lại cần có cột {state} để nhận công việc từ cột '{source.Key.ColumnName}'.");
+                }
+
+                foreach (var row in source)
+                {
+                    row.Task.GroupId = keepGroupId;
+                    row.Task.ColumnId = target.ColumnId;
+                }
             }
-            movedTasks = tasks.Count;
             await db.SaveChangesAsync(ct);
         }
 
@@ -203,7 +227,7 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
             .ExecuteUpdateAsync(s => s.SetProperty(b => b.GroupId, keepGroupId), ct);
         await db.Milestones.Where(m => m.GroupId == sourceGroupId)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.GroupId, keepGroupId), ct);
-        return movedTasks;
+        return tasks.Count;
     }
 
     // Thu hồi lời mời đang chờ và từ chối đơn ứng tuyển còn chờ vào các bài tuyển của nhóm.
@@ -217,10 +241,10 @@ public sealed class GroupInterventionRepository(AppDbContext db) : IGroupInterve
         }
 
         var postIds = db.RecruitmentPosts.Where(p => p.GroupId == groupId).Select(p => p.PostId);
-        await db.Candidates.Where(c => postIds.Contains(c.PostId) && c.Status == "pending")
+        await db.PendingApplications.Where(c => postIds.Contains(c.PostId))
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "rejected").SetProperty(c => c.UpdatedAt, now), ct);
         // Đơn và lời mời do chính nhóm này gửi đi (qua bài hồ sơ của sinh viên) cũng phải rút.
-        await db.Candidates.Where(c => c.ApplicantGroupId == groupId && c.Status == "pending")
+        await db.PendingApplications.Where(c => c.ApplicantGroupId == groupId)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, "withdrawn").SetProperty(c => c.UpdatedAt, now), ct);
         await db.SaveChangesAsync(ct);
         return invitations.Select(i => (i.InvitationId, i.InviteeUserId)).ToList();

@@ -58,25 +58,25 @@ public sealed class MeetingsController(IMeetingService service) : BaseApiControl
 
     [HttpPost("meetings/{id:guid}/confirm")]
     [Authorize(Roles = "mentor")]
-    public async Task<ActionResult<ResponseData<object>>> Confirm(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<object>>> Confirm(Guid id, [FromBody] MeetingVersionRequest req, CancellationToken ct)
     {
-        await service.ConfirmAsync(id, CurrentUserId, ct);
+        await service.ConfirmAsync(id, CurrentUserId, req.RowVersion, ct);
         return Success();
     }
 
     [HttpPost("meetings/{id:guid}/reject")]
     [Authorize(Roles = "mentor")]
-    public async Task<ActionResult<ResponseData<object>>> Reject(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<object>>> Reject(Guid id, [FromBody] MeetingVersionRequest req, CancellationToken ct)
     {
-        await service.RejectAsync(id, CurrentUserId, ct);
+        await service.RejectAsync(id, CurrentUserId, req.RowVersion, ct);
         return Success();
     }
 
     [HttpPost("meetings/{id:guid}/cancel")]
     [Authorize]
-    public async Task<ActionResult<ResponseData<object>>> Cancel(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ResponseData<object>>> Cancel(Guid id, [FromBody] MeetingVersionRequest req, CancellationToken ct)
     {
-        await service.CancelAsync(id, CurrentUserId, ct);
+        await service.CancelAsync(id, CurrentUserId, req.RowVersion, ct);
         return Success();
     }
 }

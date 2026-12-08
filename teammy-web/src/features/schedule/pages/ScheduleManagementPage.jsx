@@ -69,7 +69,7 @@ export default function ScheduleManagementPage() {
             {m.description && <p className="whitespace-pre-line text-sm text-ink-soft">{m.description}</p>}
             {p.canEdit && (
               <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                <button type="button" className="btn-primary" onClick={() => p.openSession()}><Plus size={16} /> Xếp buổi</button>
+                <button type="button" className="btn-primary" disabled={!p.sessionGroups.length} onClick={() => p.openSession()}><Plus size={16} /> Xếp buổi</button>
                 <button type="button" className="btn-outline" onClick={p.downloadTemplate} disabled={p.downloadingTemplate}><Download size={16} /> Tải mẫu Excel</button>
                 <label className={`btn-outline cursor-pointer ${p.importing ? "pointer-events-none opacity-60" : ""}`}>
                   <FileUp size={16} /> {p.importing ? "Đang nhập…" : "Nhập Excel vào mốc này"}
@@ -95,7 +95,7 @@ export default function ScheduleManagementPage() {
                   <div className="grid gap-3 md:grid-cols-2">
                     {bucket.items.map((session) => (
                       <SessionCard key={session.sessionId} session={session} showMilestone={false}
-                        onEdit={p.canEdit ? (s) => p.openSession(s) : undefined} onDelete={p.canEdit ? p.removeSession : undefined} />
+                        useSchoolTime onEdit={p.canEdit ? (s) => p.openSession(s) : undefined} onDelete={p.canEdit ? p.removeSession : undefined} />
                     ))}
                   </div>
                 </div>
@@ -106,7 +106,9 @@ export default function ScheduleManagementPage() {
               <aside className="card-raised h-fit p-5">
                 <h3 className="font-display text-[15px] font-bold text-ink">Nhóm chưa có buổi</h3>
                 <p className="mt-1 text-xs text-ink-faint">Nhóm chưa đóng của học kỳ chưa được xếp vào {m.name}.</p>
-                {p.unscheduledGroups.length === 0
+                {p.groupsLoading && <p className="mt-3 text-sm text-ink-soft" role="status">Đang tải danh sách nhóm…</p>}
+                {p.groupsError && <p className="mt-3 text-sm text-rose-700 dark:text-rose-300" role="alert">{p.groupsError}</p>}
+                {!p.groupsLoading && !p.groupsError && (p.unscheduledGroups.length === 0
                   ? <p className="mt-3 text-sm text-ink-soft">Mọi nhóm đều đã có buổi.</p>
                   : (
                     <ul className="mt-3 max-h-96 space-y-1 overflow-y-auto">
@@ -117,7 +119,7 @@ export default function ScheduleManagementPage() {
                         </li>
                       ))}
                     </ul>
-                  )}
+                  ))}
               </aside>
             )}
           </div>
@@ -129,7 +131,7 @@ export default function ScheduleManagementPage() {
           onClose={p.closeMilestone} onSaved={async () => { p.closeMilestone(); await p.refresh(); }} />
       )}
       {p.sessionModal && m && (
-        <SessionFormModal milestone={m} session={p.sessionModal.session} groupId={p.sessionModal.groupId} groups={p.groups}
+        <SessionFormModal milestone={m} session={p.sessionModal.session} groupId={p.sessionModal.groupId} groups={p.sessionGroups}
           onClose={p.closeSession} onSaved={async () => { p.closeSession(); await p.refresh(); }} />
       )}
     </section>

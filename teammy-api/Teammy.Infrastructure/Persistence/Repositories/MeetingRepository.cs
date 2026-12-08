@@ -8,6 +8,13 @@ namespace Teammy.Infrastructure.Persistence.Repositories;
 
 public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
 {
+    public async Task LockMentorScheduleAsync(Guid mentorId, CancellationToken ct)
+    {
+        if (!await db.Database.SqlQuery<Guid>(
+            $"SELECT user_id AS [Value] FROM teammy.users WITH (UPDLOCK, HOLDLOCK) WHERE user_id = {mentorId}").AnyAsync(ct))
+            throw new NotFoundException("Không tìm thấy mentor.");
+    }
+
     public async Task ReplaceAvailabilityAsync(Guid mentorId, DateTime from, DateTime to, IReadOnlyCollection<DateTime> starts, CancellationToken ct)
     {
         var current = await db.MentorAvailabilities.Where(a => a.MentorId == mentorId && a.StartUtc >= from && a.StartUtc < to).ToListAsync(ct);
@@ -56,16 +63,16 @@ public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task RescheduleAsync(Guid bookingId, DateTime startUtc, string status, CancellationToken ct)
+    public async Task RescheduleAsync(Guid bookingId, DateTime startUtc, string status, byte[] rowVersion, CancellationToken ct)
     {
-        var entity = await Find(bookingId, ct);
+        var entity = await FindForUpdateAsync(bookingId, rowVersion, ct);
         entity.StartUtc = startUtc;
         entity.EndUtc = startUtc.AddHours(1);
         entity.Status = status;
         entity.UpdatedAt = DateTime.UtcNow;
         try
         {
-            await db.SaveChangesAsync(ct);
+            await SaveBookingAsync(ct);
         }
         catch (DuplicateKeyException ex) when (ex.Violates(AppDbContext.ActiveGroupMeetingIndex))
         {
@@ -78,26 +85,38 @@ public sealed class MeetingRepository(AppDbContext db) : IMeetingRepository
         }
     }
 
-    public async Task UpdateStatusAsync(Guid bookingId, string status, CancellationToken ct)
+    public async Task UpdateStatusAsync(Guid bookingId, string status, byte[] rowVersion, CancellationToken ct)
     {
-        var entity = await Find(bookingId, ct);
+        var entity = await FindForUpdateAsync(bookingId, rowVersion, ct);
         entity.Status = status;
         entity.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await SaveBookingAsync(ct);
     }
 
-    public async Task UpdateDetailsAsync(Guid bookingId, string topic, string meetingType, string? location, string? meetingLink, CancellationToken ct)
+    public async Task UpdateDetailsAsync(Guid bookingId, string topic, string meetingType, string? location, string? meetingLink, byte[] rowVersion, CancellationToken ct)
     {
-        var entity = await Find(bookingId, ct);
+        var entity = await FindForUpdateAsync(bookingId, rowVersion, ct);
         entity.Topic = topic;
         entity.MeetingType = meetingType;
         entity.Location = location;
         entity.MeetingLink = meetingLink;
         entity.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await SaveBookingAsync(ct);
     }
 
-    private async Task<MeetingBooking> Find(Guid bookingId, CancellationToken ct)
-        => await db.MeetingBookings.FirstOrDefaultAsync(m => m.BookingId == bookingId, ct)
-           ?? throw new NotFoundException("Không tìm thấy lịch hẹn.");
+    private async Task<MeetingBooking> FindForUpdateAsync(Guid bookingId, byte[] rowVersion, CancellationToken ct)
+        => await db.MeetingBookings.SingleOrDefaultAsync(m => m.BookingId == bookingId && m.RowVersion == rowVersion, ct)
+           ?? throw new ConflictException("Lịch hẹn đã thay đổi. Vui lòng tải lại.");
+
+    private async Task SaveBookingAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConflictException("Lịch hẹn đã thay đổi. Vui lòng tải lại.", ex);
+        }
+    }
 }

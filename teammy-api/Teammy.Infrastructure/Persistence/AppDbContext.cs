@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Teammy.Infrastructure.Persistence.Models;
+using DomainSemesterPolicy = Teammy.Domain.Semesters.SemesterPolicy;
 
 namespace Teammy.Infrastructure.Persistence;
 
@@ -60,6 +61,14 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<VwStudentsPool> VwStudentsPools { get; set; }
 
     public virtual DbSet<RecruitmentPost> RecruitmentPosts { get; set; }
+    internal IQueryable<RecruitmentPost> PostsWithEffectiveStatus => RecruitmentPosts
+        .FromSqlRaw("SELECT * FROM teammy.v_recruitment_post_status").AsNoTracking();
+    internal IQueryable<Candidate> CandidatesWithEffectiveStatus => Candidates
+        .FromSqlRaw("SELECT * FROM teammy.v_candidate_status").AsNoTracking();
+
+    internal IQueryable<Candidate> PendingApplications => Candidates.Where(c => c.Status == "pending" &&
+        !SemesterPolicies.Any(policy => policy.SemesterId == c.Post.SemesterId &&
+            policy.TeamSelfSelectEnd < DateOnly.FromDateTime(DateTime.UtcNow)));
 
     public virtual DbSet<Permission> Permissions { get; set; }
 
@@ -238,6 +247,10 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("chat_sessions", "teammy");
 
+            entity.HasIndex(e => e.GroupId, GroupChatIndex)
+                .IsUnique()
+                .HasFilter("[type] = 'group'");
+
             entity.HasIndex(e => e.GroupId, "ux_chat_project_single")
                 .IsUnique()
                 .HasFilter("[type] = 'project'");
@@ -253,8 +266,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.IsPinned).HasDefaultValue(false);
 
-            entity.HasOne(d => d.Group).WithOne(p => p.ChatSession)
-                .HasForeignKey<ChatSession>(d => d.GroupId)
+            entity.HasOne(d => d.Group).WithMany(p => p.ChatSessions)
+                .HasForeignKey(d => d.GroupId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("chat_sessions_group_id_fkey");
         });
@@ -566,6 +579,10 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.GroupId, e.StartUtc }, "ix_meeting_bookings_group");
             entity.HasIndex(e => new { e.MentorId, e.StartUtc }, "ix_meeting_bookings_mentor");
 
+            entity.Property(e => e.RowVersion).IsRowVersion();
+            // Migration tạo FK cho booking đang hiệu lực tới unique index hiện có trên giờ rảnh.
+            entity.Property<DateTime?>("ActiveStartUtc").HasColumnName("active_start_utc")
+                .HasComputedColumnSql("CASE WHEN [status] IN ('pending','confirmed') THEN [start_utc] END", stored: true);
             entity.Property(e => e.BookingId).HasDefaultValueSql("NEWID()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
@@ -783,6 +800,11 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("recruitment_posts", "teammy");
 
+            entity.HasIndex(e => e.GroupId);
+            entity.HasIndex(e => e.GroupId, OpenGroupPostIndex)
+                .IsUnique()
+                .HasFilter("[post_type] = 'group_hiring' AND [status] = 'open'");
+
             entity.HasIndex(e => new { e.SemesterId, e.Status, e.PostType }, "ix_posts_semester_status_type");
 
             entity.Property(e => e.PostId).HasDefaultValueSql("NEWID()");
@@ -875,9 +897,9 @@ public partial class AppDbContext : DbContext
             entity.ToTable("semester_policy", "teammy");
 
             entity.Property(e => e.SemesterId).ValueGeneratedNever();
-            entity.Property(e => e.DesiredGroupSizeMax).HasDefaultValue(6);
+            entity.Property(e => e.DesiredGroupSizeMax).HasDefaultValue(DomainSemesterPolicy.DefaultGroupSizeMax);
             entity.Property(e => e.MaxGroupsPerMentor).HasDefaultValue(3);
-            entity.Property(e => e.DesiredGroupSizeMin).HasDefaultValue(4);
+            entity.Property(e => e.DesiredGroupSizeMin).HasDefaultValue(DomainSemesterPolicy.DefaultGroupSizeMin);
 
             entity.HasOne(d => d.Semester).WithOne(p => p.SemesterPolicy)
                 .HasForeignKey<SemesterPolicy>(d => d.SemesterId)
@@ -951,6 +973,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.Column).WithMany(p => p.Tasks)
                 .HasForeignKey(d => d.ColumnId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
                 .HasConstraintName("tasks_column_id_fkey");
 
             entity.HasOne(d => d.Group).WithMany(p => p.Tasks)
@@ -1042,7 +1065,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.MustChangePassword).HasDefaultValue(false);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.SkillsCompleted).HasDefaultValue(false);
-            entity.Property(e => e.StudentCode).HasMaxLength(30);
+            entity.Property(e => e.StudentCode).HasMaxLength(30).UseCollation("Latin1_General_100_CI_AS_KS_WS_SC");
+            entity.HasIndex(e => e.StudentCode, StudentCodeIndex).IsUnique().HasFilter("[student_code] IS NOT NULL");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 
             entity.HasOne(d => d.Major).WithMany(p => p.Users)
@@ -1067,6 +1091,7 @@ public partial class AppDbContext : DbContext
             entity.Property(t => t.Term).HasMaxLength(120);
             entity.Property(t => t.Language).HasMaxLength(2);
             entity.Property(t => t.Severity).HasMaxLength(5);
+            entity.HasOne<User>().WithMany().HasForeignKey(t => t.CreatedBy).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<UserSanction>(entity =>
@@ -1079,6 +1104,8 @@ public partial class AppDbContext : DbContext
             entity.Property(s => s.RevokeReason).HasMaxLength(500);
             entity.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.NoAction);
             entity.HasOne<UserReport>().WithMany().HasForeignKey(s => s.ReportId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<User>().WithMany().HasForeignKey(s => s.CreatedBy).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<User>().WithMany().HasForeignKey(s => s.RevokedBy).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<UserReport>(entity =>
@@ -1086,6 +1113,11 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.ReportId).HasName("user_reports_pkey");
 
             entity.ToTable("user_reports", "teammy");
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.TargetUserId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.ResolvedBy).OnDelete(DeleteBehavior.NoAction);
+            entity.Property<Guid?>("ReportedUserId").HasComputedColumnSql(
+                "CASE WHEN [target_type] = N'user' THEN [target_id] END", stored: true);
+            entity.HasOne<User>().WithMany().HasForeignKey("ReportedUserId").OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.Status, e.CreatedAt }, "ix_reports_status").IsDescending(false, true);
 

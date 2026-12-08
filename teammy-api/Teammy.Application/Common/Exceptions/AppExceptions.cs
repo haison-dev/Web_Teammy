@@ -21,3 +21,9 @@ public sealed class NotFoundException(string message) : AppException(message);
 
 /// <summary>Yêu cầu mâu thuẫn với trạng thái hiện tại hoặc quy tắc nghiệp vụ.</summary>
 public class ConflictException(string message, Exception? innerException = null) : AppException(message, innerException);
+
+public sealed class StudentCodeConflictException(Exception? innerException = null)
+    : ConflictException("Mã sinh viên (StudentCode) đã tồn tại.", innerException);
+
+public sealed class OpenGroupPostConflictException(Exception? innerException = null)
+    : ConflictException("Nhóm đã có bài tuyển đang mở.", innerException);

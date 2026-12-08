@@ -275,8 +275,8 @@ public sealed class ExcelUserImportService(
 
             if (!string.IsNullOrWhiteSpace(row.StudentCode))
             {
-                var codeOwner = await userReadOnlyQueries.GetByStudentCodeAsync(row.StudentCode!, ct);
-                if (codeOwner is not null && (!existingUserId.HasValue || codeOwner.UserId != existingUserId.Value))
+                var codeOwner = await userReadOnlyQueries.GetUserIdByStudentCodeAsync(row.StudentCode!, ct);
+                if (codeOwner is not null && (!existingUserId.HasValue || codeOwner != existingUserId.Value))
                 {
                     errors.Add(new ImportUsersError(-1, $"Mã sinh viên đã tồn tại: {row.StudentCode} (email: {row.Email})"));
                     skipped++;
@@ -292,16 +292,18 @@ public sealed class ExcelUserImportService(
             }
 
             var password = temporaryPasswords.Issue();
-            var userId = await userWriteRepo.CreateUserAsync(
-                email: row.Email,
-                displayName: row.DisplayName,
-                studentCode: row.StudentCode,
-                gender: row.Gender,
-                majorId: majorId,
-                gpa: row.Gpa,
-                desiredPositionId: null,
-                credential: password.Credential,
-                ct: ct);
+            Guid userId;
+            try
+            {
+                userId = await userWriteRepo.CreateUserAsync(
+                    row.Email, row.DisplayName, row.StudentCode, row.Gender, majorId, row.Gpa, null, password.Credential, ct);
+            }
+            catch (StudentCodeConflictException ex)
+            {
+                errors.Add(new ImportUsersError(-1, ex.Message));
+                skipped++;
+                continue;
+            }
 
             await userWriteRepo.AssignRoleAsync(userId, roleId.Value, ct);
             credentials.Add(new TemporaryPasswordRow(row.Email, row.DisplayName, row.StudentCode, password));
@@ -579,8 +581,7 @@ public sealed class ExcelUserImportService(
         async Task<Guid?> GetUserIdByStudentCodeAsync(string studentCode, Dictionary<string, Guid?> cache, CancellationToken token)
         {
             if (cache.TryGetValue(studentCode, out var id)) return id;
-            var detail = await userReadOnlyQueries.GetByStudentCodeAsync(studentCode, token);
-            id = detail?.UserId;
+            id = await userReadOnlyQueries.GetUserIdByStudentCodeAsync(studentCode, token);
             cache[studentCode] = id;
             return id;
         }

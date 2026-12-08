@@ -382,9 +382,7 @@ public sealed class DevelopmentSeeder(
                 TeamSuggestStart = teamEnd.AddDays(1),
                 TopicSelfSelectStart = teamEnd.AddDays(2),
                 TopicSelfSelectEnd = teamEnd.AddDays(8),
-                TopicSuggestStart = teamEnd.AddDays(9),
-                DesiredGroupSizeMin = 4,
-                DesiredGroupSizeMax = 6
+                TopicSuggestStart = teamEnd.AddDays(9)
             });
         }
 

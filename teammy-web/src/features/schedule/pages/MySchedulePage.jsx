@@ -2,12 +2,11 @@
 import MilestoneTimeline from "@/features/schedule/components/MilestoneTimeline";
 import SessionCard from "@/features/schedule/components/SessionCard";
 import { useMySchedule } from "@/features/schedule/hooks/useMySchedule";
-import { formatSessionTime } from "@/features/schedule/utils/scheduleUtils";
+import { formatSessionTime, sessionStatusLabel } from "@/features/schedule/utils/scheduleUtils";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import EmptyState from "@/shared/components/ui/EmptyState";
 import Field from "@/shared/components/ui/Field";
 import { GUIDES } from "@/shared/constants/guides";
-import { countdownLabel } from "@/shared/utils/countdown";
 
 // Lịch đồ án của sinh viên và mentor: các mốc của kỳ và các buổi liên quan. mentor: hiện tên nhóm ở từng buổi.
 // Logic: useMySchedule.
@@ -35,7 +34,7 @@ export default function MySchedulePage({ mentor = false }) {
             {p.nextSession && (
               <div className="card-raised p-5">
                 <p className="text-sm font-semibold text-brand-600 dark:text-brand-300">Buổi gần nhất</p>
-                <p className="mt-1 font-display text-2xl font-bold text-ink">{countdownLabel(p.nextSession.startUtc)}</p>
+                <p className="mt-1 font-display text-2xl font-bold text-ink">{sessionStatusLabel(p.nextSession)}</p>
                 <p className="mt-1 text-sm text-ink-soft">
                   {p.nextSession.milestoneName}{mentor ? ` · Nhóm ${p.nextSession.groupName}` : ""}
                 </p>

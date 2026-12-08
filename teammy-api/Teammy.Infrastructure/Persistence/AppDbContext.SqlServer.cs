@@ -7,6 +7,9 @@ namespace Teammy.Infrastructure.Persistence;
 
 public partial class AppDbContext
 {
+    internal const string StudentCodeIndex = "ux_users_student_code";
+    internal const string GroupChatIndex = "ux_chat_group_single";
+    internal const string OpenGroupPostIndex = "ux_posts_group_hiring_open";
     internal const string ActiveGroupMeetingIndex = "ux_meeting_bookings_active_group_slot";
     internal const string ScheduleMilestoneNameIndex = "ux_schedule_milestones_semester_name";
 
@@ -61,9 +64,17 @@ public partial class AppDbContext
             .HasFilter(activeMeetingFilter);
 
         // Bảng có trigger: EF Core không được dùng mệnh đề OUTPUT khi lưu.
+        modelBuilder.Entity<User>().ToTable(t => t.HasTrigger("trg_users_keep_student_code"));
         modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_topic_rules"));
         modelBuilder.Entity<GroupMember>().ToTable(t => t.HasTrigger("trg_group_members_rules"));
+        modelBuilder.Entity<User>().ToTable(t => t.HasTrigger("trg_users_active_group_major"));
+        modelBuilder.Entity<Group>().ToTable(t => t.HasTrigger("trg_groups_active_member_majors"));
+        modelBuilder.Entity<Semester>().ToTable(t => t.HasTrigger("trg_semesters_active_member_majors"));
         modelBuilder.Entity<Candidate>().ToTable(t => t.HasTrigger("trg_candidates_post_type"));
+        modelBuilder.Entity<UserReport>().ToTable(t => t.HasTrigger("trg_reports_clear_deleted_post_snapshot"));
+        modelBuilder.Entity<RecruitmentPost>().ToTable(t => t.HasTrigger("trg_posts_clear_report_snapshots"));
+        modelBuilder.Entity<GroupMember>().HasIndex(m => new { m.GroupId, m.Status, m.JoinedAt, m.GroupMemberId },
+            "ix_group_members_group_status_joined").IsDescending(false, true, false, false).IncludeProperties(m => m.UserId);
     }
 
     // Cột dùng trong index, index có điều kiện hoặc ràng buộc CHECK không được là nvarchar(max).
@@ -125,8 +136,14 @@ public partial class AppDbContext
 
     private static void ApplyCheckConstraints(ModelBuilder modelBuilder)
     {
+        // Cùng tập khoảng trắng Unicode với string.Trim() của .NET.
+        const string whitespace = "NCHAR(9)+NCHAR(10)+NCHAR(11)+NCHAR(12)+NCHAR(13)+NCHAR(32)+NCHAR(133)+NCHAR(160)+NCHAR(5760)"
+            + "+NCHAR(8192)+NCHAR(8193)+NCHAR(8194)+NCHAR(8195)+NCHAR(8196)+NCHAR(8197)+NCHAR(8198)+NCHAR(8199)"
+            + "+NCHAR(8200)+NCHAR(8201)+NCHAR(8202)+NCHAR(8232)+NCHAR(8233)+NCHAR(8239)+NCHAR(8287)+NCHAR(12288)";
+        Check<User>(modelBuilder, "ck_users_student_code_canonical",
+            $"[student_code] IS NULL OR (DATALENGTH([student_code]) > 0 AND DATALENGTH([student_code]) = DATALENGTH(TRIM({whitespace} FROM [student_code] COLLATE Latin1_General_100_BIN2)))");
         Check<Role>(modelBuilder, "ck_roles_name", "[name] IN ('admin','moderator','mentor','student')");
-        Check<SemesterPolicy>(modelBuilder, "ck_semester_policy_size", "[desired_group_size_min] > 0 AND [desired_group_size_max] >= 2");
+        Check<SemesterPolicy>(modelBuilder, "ck_semester_policy_size", "[desired_group_size_min] > 0 AND [desired_group_size_max] >= [desired_group_size_min]");
         Check<Topic>(modelBuilder, "ck_topics_status", "[status] IN ('open','closed','archived')");
         Check<Group>(modelBuilder, "ck_groups_status", "[status] IN ('recruiting','active','pending_close','closed')");
         Check<Group>(modelBuilder, "ck_groups_max_members", "[max_members] > 0");
@@ -146,6 +163,7 @@ public partial class AppDbContext
         Check<BacklogItem>(modelBuilder, "ck_backlog_items_status", "[status] IN ('planned','ready','in_progress','blocked','completed','archived')");
         Check<Milestone>(modelBuilder, "ck_milestones_status", "[status] IN ('planned','in_progress','completed','blocked','archived','slipped')");
         Check<ChatSession>(modelBuilder, "ck_chat_sessions_type", "[type] IN ('dm','group','project')");
+        Check<ChatSession>(modelBuilder, "ck_chat_sessions_group_required", "[type] NOT IN ('group','project') OR [group_id] IS NOT NULL");
         Check<Announcement>(modelBuilder, "ck_announcements_scope",
             "[scope] IN ('global','semester','role','group','groups_without_topic','groups_understaffed','students_without_group','students')");
         Check<UserReport>(modelBuilder, "ck_user_reports_status", "[status] IN ('open','in_progress','resolved','dismissed')");
