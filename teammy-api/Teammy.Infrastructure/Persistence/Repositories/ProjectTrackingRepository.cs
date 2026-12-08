@@ -67,6 +67,7 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
 
     public async Task ArchiveBacklogItemAsync(Guid backlogItemId, Guid groupId, CancellationToken ct)
     {
+        await using var tx = await db.BeginOwnedTransactionAsync(ct);
         var entity = await db.BacklogItems
             .Include(b => b.MilestoneItems)
             .FirstOrDefaultAsync(b => b.BacklogItemId == backlogItemId, ct)
@@ -74,9 +75,8 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
         if (entity.GroupId != groupId)
             throw new ForbiddenException("Hạng mục backlog không thuộc nhóm này.");
 
-        await using var tx = await db.BeginOwnedTransactionAsync(ct);
-        await db.Tasks.Where(t => t.BacklogItemId == backlogItemId)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.BacklogItemId, (Guid?)null), ct);
+        if (await db.Tasks.AnyAsync(t => t.BacklogItemId == backlogItemId, ct))
+            throw new ConflictException("Hãy gỡ liên kết công việc trước khi xóa hạng mục backlog.");
 
         db.MilestoneItems.RemoveRange(entity.MilestoneItems);
         db.BacklogItems.Remove(entity);
@@ -208,57 +208,19 @@ public sealed class ProjectTrackingRepository(AppDbContext db) : IProjectTrackin
 
     public async Task MoveIncompleteTasksToMilestoneAsync(Guid sourceMilestoneId, Guid targetMilestoneId, CancellationToken ct)
     {
-        var sourceMilestone = await db.Milestones
-            .Include(m => m.MilestoneItems)
-            .ThenInclude(mi => mi.BacklogItem)
-            .ThenInclude(b => b.Tasks)
-            .ThenInclude(t => t.Column)
-            .FirstOrDefaultAsync(m => m.MilestoneId == sourceMilestoneId, ct)
-            ?? throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
+        if (!await db.Milestones.AnyAsync(m => m.MilestoneId == sourceMilestoneId, ct))
+            throw new NotFoundException("Không tìm thấy cột mốc nguồn.");
+        if (sourceMilestoneId == targetMilestoneId)
+            throw new BadRequestException("Cột mốc đích phải khác cột mốc nguồn.");
 
-        var finalTargetMilestoneId = targetMilestoneId;
-
-        // Hạng mục chưa hoàn thành: backlog chưa xong và chưa có công việc nằm ở cột hoàn thành.
-        var incompleteItems = sourceMilestone.MilestoneItems
-            .Where(mi =>
-            {
-                var isBacklogCompleted = string.Equals(mi.BacklogItem.Status, "completed", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(mi.BacklogItem.Status, "archived", StringComparison.OrdinalIgnoreCase);
-                var isTaskDone = mi.BacklogItem.Tasks.Any(t => t.Column.IsDone);
-                return !isBacklogCompleted && !isTaskDone;
-            })
-            .Select(mi => mi.BacklogItemId)
-            .ToList();
-
-        if (incompleteItems.Count == 0)
-            return;
-
-        // Gỡ liên kết với cột mốc nguồn
-        var oldLinks = await db.MilestoneItems
-            .Where(mi => mi.MilestoneId == sourceMilestoneId && incompleteItems.Contains(mi.BacklogItemId))
-            .ToListAsync(ct);
-        db.MilestoneItems.RemoveRange(oldLinks);
-
-        // Gắn vào cột mốc đích
+        // Mỗi backlog chỉ có một liên kết. Như khi gắn lại, cấp ID và thời điểm mới ở mốc đích.
         var now = DateTime.UtcNow;
-        foreach (var backlogItemId in incompleteItems)
-        {
-            // Bỏ qua hạng mục đã có trong cột mốc đích
-            var existingLink = await db.MilestoneItems
-                .FirstOrDefaultAsync(mi => mi.MilestoneId == finalTargetMilestoneId && mi.BacklogItemId == backlogItemId, ct);
-            if (existingLink is null)
-            {
-                db.MilestoneItems.Add(new MilestoneItem
-                {
-                    MilestoneItemId = Guid.NewGuid(),
-                    MilestoneId = finalTargetMilestoneId,
-                    BacklogItemId = backlogItemId,
-                    AddedAt = now
-                });
-            }
-        }
-
-        await db.SaveChangesAsync(ct);
+        await db.MilestoneItems.Where(mi => mi.MilestoneId == sourceMilestoneId
+                && mi.BacklogItem.Status != "completed" && mi.BacklogItem.Status != "archived"
+                && !mi.BacklogItem.Tasks.Any(t => t.Column.IsDone))
+            .ExecuteUpdateAsync(set => set.SetProperty(mi => mi.MilestoneId, targetMilestoneId)
+                .SetProperty(mi => mi.MilestoneItemId, mi => Guid.NewGuid())
+                .SetProperty(mi => mi.AddedAt, now), ct);
     }
 
     private static string NormalizeBacklogStatus(string input)

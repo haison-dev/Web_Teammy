@@ -27,6 +27,9 @@ export const boardApi = {
   replaceTaskAssignees: (groupId, taskId, payload) =>
     httpClient.put(`${baseUrl(groupId)}/tasks/${taskId}/assignees`, payload),
 
+  unlinkBacklog: (groupId, taskId, backlogItemId) =>
+    httpClient.delete(`${baseUrl(groupId)}/tasks/${taskId}/backlog/${backlogItemId}`),
+
   // Bình luận
   listTaskComments: (groupId, taskId) =>
     httpClient.get(`${baseUrl(groupId)}/tasks/${taskId}/comments`),

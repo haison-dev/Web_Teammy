@@ -30,7 +30,7 @@ export default function GroupMembersPanel({ groupId, group }) {
         </h2>
         {canIntervene && !locked && (
           <span className="flex gap-2">
-            <button type="button" className="btn-outline" onClick={() => intervention.start("merge", { groupId, groupName: group.name })}>Gộp vào nhóm khác</button>
+            <button type="button" className="btn-outline" onClick={() => intervention.start("merge", context)}>Gộp vào nhóm khác</button>
             <button type="button" className="btn-outline" onClick={() => intervention.start("dissolve", { groupId, groupName: group.name })}>Giải tán nhóm</button>
           </span>
         )}

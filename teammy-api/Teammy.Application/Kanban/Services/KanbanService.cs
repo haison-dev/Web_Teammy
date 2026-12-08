@@ -65,12 +65,13 @@ public sealed class KanbanService(
     public async Task DeleteColumnAsync(Guid groupId, Guid columnId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureLeaderAsync(groupId, currentUserId, ct);
-        await EnsureColumnInGroupAsync(groupId, columnId, ct);
-        var name = await read.GetColumnNameAsync(columnId, ct);
-        // Tệp của các công việc trong cột bị xóa dây chuyền ở DB; lấy khóa trước để dọn nội dung trên đĩa.
-        var storedFiles = await taskFiles.ListStorageKeysAsync(null, columnId, ct);
-        await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteColumnAsync(columnId, ct), ct);
-        await taskFileService.DeleteStoredContentAsync(storedFiles, ct);
+        var name = await workspaceWrites.ExecuteAsync(groupId, async () =>
+        {
+            await EnsureColumnInGroupAsync(groupId, columnId, ct);
+            var columnName = await read.GetColumnNameAsync(columnId, ct);
+            await repo.DeleteColumnAsync(columnId, ct);
+            return columnName;
+        }, ct);
         await PublishAsync(groupId, currentUserId, "column", "COLUMN_DELETED", columnId, $"đã xóa cột '{name}'.", null, ct);
     }
 
@@ -125,11 +126,21 @@ public sealed class KanbanService(
             await NotifyAssignedAsync(groupId, currentUserId, taskId, title, req.AssigneeIds.Except(task.AssigneeIds).ToList(), ct);
     }
 
+    public async Task UnlinkBacklogAsync(Guid groupId, Guid taskId, Guid backlogItemId, Guid currentUserId, CancellationToken ct)
+    {
+        await workspaceWrites.ExecuteAsync(groupId, async () =>
+        {
+            await EnsureMemberAsync(groupId, currentUserId, ct);
+            await repo.UnlinkBacklogAsync(groupId, taskId, backlogItemId, ct);
+        }, ct);
+        await PublishAsync(groupId, currentUserId, "task", "TASK_UPDATED", taskId, null, null, ct);
+    }
+
     public async Task DeleteTaskAsync(Guid groupId, Guid taskId, Guid currentUserId, CancellationToken ct)
     {
         await EnsureMemberAsync(groupId, currentUserId, ct);
         var task = await GetTaskInGroupAsync(groupId, taskId, ct);
-        var storedFiles = await taskFiles.ListStorageKeysAsync(taskId, null, ct);
+        var storedFiles = await taskFiles.ListStorageKeysAsync(taskId, ct);
         await workspaceWrites.ExecuteAsync(groupId, () => repo.DeleteTaskAsync(taskId, ct), ct);
         await taskFileService.DeleteStoredContentAsync(storedFiles, ct);
         await PublishAsync(groupId, currentUserId, "task", "TASK_DELETED", taskId, $"đã xóa công việc '{task.Title}'.", task.AssigneeIds, ct);

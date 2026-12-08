@@ -182,6 +182,11 @@ export default function BacklogTab({ page, readOnly = false }) {
                         <ArrowRightCircle size={15} /> Đưa vào bảng
                       </button>
                     )}
+                    {item.linkedTaskId && (
+                      <button type="button" onClick={() => b.unlinkTask(item)} className="btn-outline">
+                        Gỡ liên kết công việc
+                      </button>
+                    )}
                     <button type="button" onClick={() => b.openEdit(item)} aria-label="Sửa" className="rounded-lg p-1.5 text-ink-faint hover:bg-sunken">
                       <Pencil size={15} />
                     </button>

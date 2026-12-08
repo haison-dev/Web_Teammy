@@ -157,7 +157,7 @@ function Column({ column, board, members, readOnly, canManage, onOpen, onMove, o
   const remove = async () => {
     const ok = await confirm({
       title: `Xóa cột "${column.meta?.title}"?`,
-      content: "Cácông việc trong cột sẽ bị xóa theo. Hành động này không thể hoàn tác.",
+      content: "Chỉ có thể xóa cột trống. Hãy chuyển hoặc xóa hết công việc trong cột trước.",
       okText: "Xóa cột",
       cancelText: "Hủy",
       danger: true,
