@@ -5,6 +5,7 @@ using Teammy.Application.Auth.Services;
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
 using Teammy.Application.Common.Interfaces;
+using Teammy.Application.Connectivity.Services;
 using Teammy.Application.Dashboard.Services;
 using Teammy.Application.MentorRequests.Services;
 using Teammy.Application.Groups.Services;
@@ -32,6 +33,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<INetworkOutageService, NetworkOutageService>();
         services.AddScoped<IActivityLogService, ActivityLogService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IMentorDirectoryService, MentorDirectoryService>();

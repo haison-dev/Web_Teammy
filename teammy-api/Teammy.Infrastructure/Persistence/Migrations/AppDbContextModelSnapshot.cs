@@ -1350,6 +1350,33 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("milestone_items", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.NetworkOutage", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("OutageId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("outage_id");
+
+                    b.Property<DateTime>("DisconnectedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("disconnected_at");
+
+                    b.Property<DateTime>("ReconnectedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("reconnected_at");
+
+                    b.HasKey("UserId", "OutageId")
+                        .HasName("network_outages_pkey");
+
+                    b.ToTable("network_outages", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_network_outages_interval", "[reconnected_at] >= [disconnected_at]");
+                        });
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Permission", b =>
                 {
                     b.Property<string>("PermissionKey")
@@ -3193,6 +3220,14 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("BacklogItem");
 
                     b.Navigation("Milestone");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.NetworkOutage", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.PositionList", b =>

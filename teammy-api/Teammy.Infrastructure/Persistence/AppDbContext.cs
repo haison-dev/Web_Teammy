@@ -12,6 +12,8 @@ public partial class AppDbContext : DbContext
     {
     }
 
+    public DbSet<NetworkOutage> NetworkOutages => Set<NetworkOutage>();
+
     public virtual DbSet<ActivityLog> ActivityLogs { get; set; }
     public virtual DbSet<Announcement> Announcements { get; set; }
 
@@ -102,6 +104,14 @@ public partial class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<NetworkOutage>(entity =>
+        {
+            entity.ToTable("network_outages", "teammy", t => t.HasCheckConstraint(
+                "ck_network_outages_interval", "[reconnected_at] >= [disconnected_at]"));
+            entity.HasKey(o => new { o.UserId, o.OutageId }).HasName("network_outages_pkey");
+            entity.HasOne<User>().WithMany().HasForeignKey(o => o.UserId);
+        });
+
         modelBuilder.Entity<ActivityLog>(entity =>
         {
             entity.HasKey(e => e.ActivityId).HasName("activity_logs_pkey");
