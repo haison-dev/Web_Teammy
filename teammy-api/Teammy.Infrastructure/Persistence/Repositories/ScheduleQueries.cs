@@ -37,6 +37,9 @@ public sealed class ScheduleQueries(AppDbContext db) : IScheduleQueries
     public async Task<IReadOnlyList<ScheduleSlotRow>> ListGroupSlotsForImportAsync(Guid milestoneId, Guid[] groupIds, CancellationToken ct)
         => await Slots(db.ScheduleSessions.AsNoTracking().Where(s => s.MilestoneId == milestoneId && groupIds.Contains(s.GroupId))).ToListAsync(ct);
 
+    public Task<bool> HasDeliverablesAsync(Guid milestoneId, CancellationToken ct)
+        => db.DeliverableRequirements.AnyAsync(r => r.MilestoneId == milestoneId, ct);
+
     public async Task<(DateTime FirstStartUtc, DateTime LastStartUtc)?> GetSessionRangeAsync(Guid milestoneId, CancellationToken ct)
     {
         var range = await db.ScheduleSessions.AsNoTracking().Where(s => s.MilestoneId == milestoneId)

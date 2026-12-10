@@ -7,6 +7,7 @@ using Teammy.Application.Chat.Services;
 using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Connectivity.Services;
 using Teammy.Application.Dashboard.Services;
+using Teammy.Application.Deliverables.Services;
 using Teammy.Application.MentorRequests.Services;
 using Teammy.Application.Groups.Services;
 using Teammy.Application.Invitations.Services;
@@ -65,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<ITaskFileService, TaskFileService>();
         services.AddScoped<IMajorService, MajorService>();
         services.AddScoped<IMentorRequestService, MentorRequestService>();
+        services.AddScoped<IDeliverableService, DeliverableService>();
         services.AddScoped<IPositionService, PositionService>();
         services.AddScoped<IProfilePostService, ProfilePostService>();
         services.AddScoped<IProjectTrackingService, ProjectTrackingService>();

@@ -55,14 +55,3 @@ export const toUtcIso = (date, time, endOfDay = false) => {
 
 export const toFormDate = (value) => schoolTime(value).format("YYYY-MM-DD");
 export const toFormTime = (value) => schoolTime(value).format("HH:mm:ss");
-
-/** Gom danh sách theo khóa, giữ thứ tự xuất hiện. */
-export const groupBy = (items, keyOf) => {
-  const map = new Map();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(item);
-  }
-  return map;
-};

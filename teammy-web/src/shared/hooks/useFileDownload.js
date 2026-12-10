@@ -1,8 +1,8 @@
 ﻿import { useState } from "react";
-import { notify } from "@/shared/feedback/feedbackStore";
 import { downloadBlob } from "@/shared/utils/fileUtils";
+import { notifyError } from "@/shared/utils/notifyError";
 
-/** Tải một tệp từ API về máy, ví dụ tệp mẫu import. */
+/** Tải một tệp từ API về máy, ví dụ tệp mẫu import hoặc tệp bài nộp. */
 export const useFileDownload = (request, fallbackName) => {
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -10,8 +10,8 @@ export const useFileDownload = (request, fallbackName) => {
     setIsDownloading(true);
     try {
       downloadBlob(await request(), fallbackName);
-    } catch {
-      notify.error("Tải mẫu thất bại");
+    } catch (error) {
+      notifyError(error, "Tải tệp thất bại.");
     } finally {
       setIsDownloading(false);
     }

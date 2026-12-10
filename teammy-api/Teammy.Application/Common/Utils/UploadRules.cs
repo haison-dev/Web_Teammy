@@ -6,6 +6,7 @@ namespace Teammy.Application.Common.Utils;
 public static class UploadRules
 {
     public const long MaxFileSize = 10 * 1024 * 1024;
+    public const int MaxFilesPerSubmission = 5;
 
     // Chỉ nhận tài liệu, ảnh và tệp nén thường dùng trong đồ án; không nhận tệp chạy được.
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)

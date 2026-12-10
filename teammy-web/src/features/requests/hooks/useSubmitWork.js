@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { requestApi } from "@/features/requests/api/requestApi";
 import { requestKeys } from "@/features/requests/api/requestQueries";
-import { MAX_FILES, MAX_FILE_SIZE } from "@/features/requests/utils/requestUtils";
+import { useFilePicker } from "@/shared/hooks/useFilePicker";
 import { useFormState } from "@/shared/hooks/useFormState";
 import { notify } from "@/shared/feedback/feedbackStore";
 import { notifyError } from "@/shared/utils/notifyError";
@@ -12,7 +12,8 @@ const EMPTY = { note: "", linkUrl: "" };
 /** Form nhóm nộp bài (hoặc nộp lại) cho một yêu cầu: tệp đính kèm, link và ghi chú; cần ít nhất tệp hoặc link. */
 export const useSubmitWork = ({ groupId, request, onDone }) => {
   const queryClient = useQueryClient();
-  const [files, setFiles] = useState([]);
+  const picker = useFilePicker();
+  const { files } = picker;
   const [submitting, setSubmitting] = useState(false);
   const form = useFormState({
     initialValues: EMPTY,
@@ -22,19 +23,9 @@ export const useSubmitWork = ({ groupId, request, onDone }) => {
     },
   });
 
-  const addFiles = (fileList) => {
-    const picked = Array.from(fileList || []);
-    const tooBig = picked.find((file) => file.size > MAX_FILE_SIZE);
-    if (tooBig) return notify.warning("Tệp quá lớn", `"${tooBig.name}" vượt quá 10 MB.`);
-    if (files.length + picked.length > MAX_FILES) return notify.warning("Quá nhiều tệp", `Mỗi lần nộp tối đa ${MAX_FILES} tệp.`);
-    setFiles((current) => [...current, ...picked]);
-  };
-
-  const removeFile = (index) => setFiles((current) => current.filter((_, i) => i !== index));
-
   const close = () => {
     form.resetFields(EMPTY);
-    setFiles([]);
+    picker.reset();
     onDone?.();
   };
 
@@ -68,5 +59,5 @@ export const useSubmitWork = ({ groupId, request, onDone }) => {
     }
   };
 
-  return { form, files, addFiles, removeFile, submitting, submit, close };
+  return { form, picker, submitting, submit, close };
 };

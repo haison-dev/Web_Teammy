@@ -2,7 +2,8 @@
 import { Download, ExternalLink, Paperclip } from "lucide-react";
 import Avatar from "@/shared/components/Avatar";
 import { Badge } from "@/shared/components/admin/AdminUi";
-import { DECISION_LABEL, formatFileSize } from "@/features/requests/utils/requestUtils";
+import { DECISION_LABEL } from "@/features/requests/utils/requestUtils";
+import { formatFileSize } from "@/shared/utils/fileUtils";
 import RatingStars from "@/features/requests/components/RatingStars";
 
 // Một lần nộp của nhóm (ghi chú, link, tệp) kèm kết quả duyệt của mentor nếu có. Dùng ở dòng thời gian và hộp duyệt bài.

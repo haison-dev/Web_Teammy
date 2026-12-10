@@ -7,3 +7,14 @@ export const moveNewItemsFirst = (items, knownIds, getId) => {
   const isKnown = (item) => knownIds.has(getId(item));
   return [...items.filter((item) => !isKnown(item)), ...items.filter(isKnown)];
 };
+
+/** Gom danh sách theo khóa, giữ thứ tự xuất hiện. */
+export const groupBy = (items, keyOf) => {
+  const map = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
+  }
+  return map;
+};

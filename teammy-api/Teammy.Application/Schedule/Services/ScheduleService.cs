@@ -91,6 +91,8 @@ public sealed class ScheduleService(
             await LockMilestoneAsync(milestone, ct);
             if (await queries.GetSessionRangeAsync(milestoneId, ct) is not null)
                 throw new ConflictException("Mốc đã có buổi. Hãy xóa các buổi trước khi xóa mốc.");
+            if (await queries.HasDeliverablesAsync(milestoneId, ct))
+                throw new ConflictException("Mốc đã có yêu cầu nộp sản phẩm, không xóa được.");
             await repository.DeleteMilestoneAsync(milestoneId, ct);
         }, ct);
     }
