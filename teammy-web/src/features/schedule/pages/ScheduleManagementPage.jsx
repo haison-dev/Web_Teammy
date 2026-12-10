@@ -4,6 +4,10 @@ import SessionCard from "@/features/schedule/components/SessionCard";
 import SessionFormModal from "@/features/schedule/components/SessionFormModal";
 import { useScheduleManagement } from "@/features/schedule/hooks/useScheduleManagement";
 import { MILESTONE_KINDS, formatDateRange } from "@/features/schedule/utils/scheduleUtils";
+import DeliverableOverviewTable from "@/features/deliverables/components/DeliverableOverviewTable";
+import RequirementFormModal from "@/features/deliverables/components/RequirementFormModal";
+import RequirementSection from "@/features/deliverables/components/RequirementSection";
+import { useDeliverableOverview } from "@/features/deliverables/hooks/useDeliverableOverview";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import Badge from "@/shared/components/ui/Badge";
 import Field from "@/shared/components/ui/Field";
@@ -13,6 +17,7 @@ import { GUIDES } from "@/shared/constants/guides";
 // Không có quyền schedule.manage (admin xem chỉ đọc) thì ẩn mọi nút sửa. Logic: useScheduleManagement.
 export default function ScheduleManagementPage() {
   const p = useScheduleManagement();
+  const d = useDeliverableOverview(p.semesterId);
   const m = p.milestone;
 
   return (
@@ -34,7 +39,7 @@ export default function ScheduleManagementPage() {
             ))}
           </select>
         </Field>
-        {p.milestones.length > 0 && (
+        {p.milestones.length > 0 && p.section === "schedule" && (
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Mốc">
             {p.milestones.map((item) => (
               <button key={item.milestoneId} type="button" role="tab" aria-selected={item.milestoneId === m?.milestoneId}
@@ -46,13 +51,25 @@ export default function ScheduleManagementPage() {
         )}
       </div>
 
-      {p.error && <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">{p.error}</p>}
-      {p.loading && <p className="text-sm text-ink-soft" role="status">Đang tải lịch…</p>}
-      {!p.loading && !p.error && p.milestones.length === 0 && (
+      <div className="flex gap-2" role="tablist" aria-label="Nội dung">
+        <button type="button" role="tab" aria-selected={p.section === "schedule"} className={p.section === "schedule" ? "btn-ink" : "btn-outline"} onClick={() => p.setSection("schedule")}>Lịch</button>
+        <button type="button" role="tab" aria-selected={p.section === "deliverables"} className={p.section === "deliverables" ? "btn-ink" : "btn-outline"} onClick={() => p.setSection("deliverables")}>Sản phẩm</button>
+      </div>
+
+      {p.section === "schedule" && p.error && <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">{p.error}</p>}
+      {p.section === "schedule" && p.loading && <p className="text-sm text-ink-soft" role="status">Đang tải lịch…</p>}
+      {p.section === "schedule" && !p.loading && !p.error && p.milestones.length === 0 && (
         <p className="text-sm text-ink-soft">Học kỳ chưa có mốc nào.{p.canEdit ? " Bấm Thêm mốc để tạo Review 1, Review 2, Bảo vệ." : ""}</p>
       )}
 
-      {m && (
+      {p.section === "deliverables" && (
+        <>
+          {d.error && <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">{d.error}</p>}
+          {d.loading ? <p className="text-sm text-ink-soft" role="status">Đang tải sản phẩm…</p> : <DeliverableOverviewTable rows={d.rows} requirements={d.requirements} />}
+        </>
+      )}
+
+      {p.section === "schedule" && m && (
         <>
           <div className="card-raised space-y-3 p-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +84,7 @@ export default function ScheduleManagementPage() {
               )}
             </div>
             {m.description && <p className="whitespace-pre-line text-sm text-ink-soft">{m.description}</p>}
+            <RequirementSection milestone={m} p={d} />
             {p.canEdit && (
               <div className="flex flex-wrap gap-2 border-t border-line pt-3">
                 <button type="button" className="btn-primary" disabled={!p.sessionGroups.length} onClick={() => p.openSession()}><Plus size={16} /> Xếp buổi</button>
@@ -129,6 +147,10 @@ export default function ScheduleManagementPage() {
       {p.milestoneModal && (
         <MilestoneFormModal semesterId={p.semesterId} milestone={p.milestoneModal.milestone} nextOrder={p.milestones.length + 1}
           onClose={p.closeMilestone} onSaved={async () => { p.closeMilestone(); await p.refresh(); }} />
+      )}
+      {d.modal && (
+        <RequirementFormModal milestone={d.modal.milestone} requirement={d.modal.requirement} nextOrder={d.modal.nextOrder}
+          onClose={d.closeRequirement} onSaved={d.closeRequirement} />
       )}
       {p.sessionModal && m && (
         <SessionFormModal milestone={m} session={p.sessionModal.session} groupId={p.sessionModal.groupId} groups={p.sessionGroups}

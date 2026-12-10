@@ -11,7 +11,6 @@ namespace Teammy.Api.Controllers;
 [Authorize]
 public sealed class MentorRequestsController(IMentorRequestService service) : BaseApiController
 {
-    private const int MaxFilesPerSubmission = 5;
 
     [HttpGet]
     public async Task<ActionResult<ResponseData<IReadOnlyList<MentorRequestDto>>>> List(Guid groupId, CancellationToken ct)
@@ -26,7 +25,7 @@ public sealed class MentorRequestsController(IMentorRequestService service) : Ba
         => Success(new CreatedDto(await service.CreateAsync(groupId, CurrentUserId, req, ct)));
 
     [HttpPost("{requestId:guid}/submissions")]
-    [RequestSizeLimit(MaxFilesPerSubmission * UploadRules.MaxFileSize + 1_000_000)]
+    [RequestSizeLimit(UploadRules.MaxFilesPerSubmission * UploadRules.MaxFileSize + 1_000_000)]
     public async Task<ActionResult<ResponseData<CreatedDto>>> Submit(Guid groupId, Guid requestId, [FromForm] string? note,
         [FromForm] string? linkUrl, List<IFormFile>? files, CancellationToken ct)
     {

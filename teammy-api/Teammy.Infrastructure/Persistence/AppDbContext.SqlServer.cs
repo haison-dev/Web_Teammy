@@ -155,6 +155,7 @@ public partial class AppDbContext
         Check<ScheduleMilestone>(modelBuilder, "ck_schedule_milestones_kind", "[kind] IN ('review','defense')");
         Check<ScheduleMilestone>(modelBuilder, "ck_schedule_milestones_dates", "[end_date] >= [start_date]");
         Check<ScheduleSession>(modelBuilder, "ck_schedule_sessions_time", "[end_utc] > [start_utc]");
+        Check<DeliverableRequirement>(modelBuilder, "ck_deliverable_requirements_kind", "[kind] IN ('file','link','any')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_status", "[status] IN ('open','closed','expired','removed')");
         Check<RecruitmentPost>(modelBuilder, "ck_recruitment_posts_kind",
             "([post_type] = 'group_hiring' AND [group_id] IS NOT NULL AND [user_id] IS NULL) OR ([post_type] = 'individual' AND [user_id] IS NOT NULL AND [group_id] IS NULL)");

@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IGroupReadOnlyQueries, GroupReadOnlyQueries>();
         services.AddScoped<IMentorRequestRepository, MentorRequestRepository>();
         services.AddScoped<IMentorRequestQueries, MentorRequestQueries>();
+        services.AddScoped<IDeliverableRepository, DeliverableRepository>();
+        services.AddScoped<IDeliverableQueries, DeliverableQueries>();
         services.AddScoped<IMeetingQueries, MeetingQueries>();
         services.AddScoped<IMeetingRepository, MeetingRepository>();
         services.AddScoped<IScheduleQueries, ScheduleQueries>();
