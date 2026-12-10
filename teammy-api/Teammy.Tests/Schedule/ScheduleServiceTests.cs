@@ -57,6 +57,7 @@ public sealed class ScheduleServiceTests
                     .Where(s => s.MilestoneId == (Guid)a[0]! && ((Guid[])a[1]!).Contains(s.GroupId)).ToList()),
                 ("GetImportUserIdsAsync", a => ((string[])a[0]!).ToDictionary(k => k, _ => LecturerA)),
                 ("GetSessionRangeAsync", _ => SessionRange),
+                ("HasDeliverablesAsync", _ => false),
                 ("ListOverlappingAsync", a => (IReadOnlyList<ScheduleSlotRow>)Existing
                     .Where(s => s.StartUtc < (DateTime)a[2]! && (DateTime)a[1]! < s.EndUtc).ToList()),
                 ("ListGroupSlotsAsync", a => (IReadOnlyList<ScheduleSlotRow>)Existing.Where(s => s.GroupId == (Guid)a[1]!).ToList())),

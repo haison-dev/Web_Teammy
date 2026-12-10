@@ -42,6 +42,9 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<MentorRequest> MentorRequests { get; set; }
     public virtual DbSet<RequestSubmission> RequestSubmissions { get; set; }
     public virtual DbSet<RequestSubmissionFile> RequestSubmissionFiles { get; set; }
+    public virtual DbSet<DeliverableRequirement> DeliverableRequirements { get; set; }
+    public virtual DbSet<DeliverableSubmission> DeliverableSubmissions { get; set; }
+    public virtual DbSet<DeliverableFile> DeliverableFiles { get; set; }
     public virtual DbSet<MentorAvailability> MentorAvailabilities { get; set; }
     public virtual DbSet<MeetingBooking> MeetingBookings { get; set; }
     public virtual DbSet<ScheduleMilestone> ScheduleMilestones { get; set; }
@@ -656,6 +659,75 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.GroupId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("schedule_sessions_group_id_fkey");
+        });
+
+        modelBuilder.Entity<DeliverableRequirement>(entity =>
+        {
+            entity.HasKey(e => e.RequirementId).HasName("deliverable_requirements_pkey");
+
+            entity.ToTable("deliverable_requirements", "teammy");
+
+            entity.HasIndex(e => new { e.MilestoneId, e.Name }, "ux_deliverable_requirements_name").IsUnique();
+
+            entity.Property(e => e.RequirementId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Kind).HasMaxLength(10);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Milestone).WithMany()
+                .HasForeignKey(d => d.MilestoneId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("deliverable_requirements_milestone_id_fkey");
+        });
+
+        modelBuilder.Entity<DeliverableSubmission>(entity =>
+        {
+            entity.HasKey(e => e.SubmissionId).HasName("deliverable_submissions_pkey");
+
+            entity.ToTable("deliverable_submissions", "teammy");
+
+            entity.HasIndex(e => new { e.RequirementId, e.GroupId, e.Version }, "ux_deliverable_submissions_version").IsUnique();
+            entity.HasIndex(e => e.GroupId, "ix_deliverable_submissions_group");
+
+            entity.Property(e => e.SubmissionId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.LinkUrl).HasMaxLength(1000);
+            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.SubmittedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(d => d.Requirement).WithMany(p => p.Submissions)
+                .HasForeignKey(d => d.RequirementId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("deliverable_submissions_requirement_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany()
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("deliverable_submissions_group_id_fkey");
+
+            entity.HasOne(d => d.Submitter).WithMany()
+                .HasForeignKey(d => d.SubmittedBy)
+                .HasConstraintName("deliverable_submissions_submitted_by_fkey");
+        });
+
+        modelBuilder.Entity<DeliverableFile>(entity =>
+        {
+            entity.HasKey(e => e.FileId).HasName("deliverable_files_pkey");
+
+            entity.ToTable("deliverable_files", "teammy");
+
+            entity.HasIndex(e => e.SubmissionId, "ix_deliverable_files_submission");
+
+            entity.Property(e => e.FileId).HasDefaultValueSql("NEWID()");
+            entity.Property(e => e.FileName).HasMaxLength(255);
+            entity.Property(e => e.StorageKey).HasMaxLength(200);
+            entity.Property(e => e.ContentType).HasMaxLength(100);
+
+            entity.HasOne(d => d.Submission).WithMany(p => p.Files)
+                .HasForeignKey(d => d.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("deliverable_files_submission_id_fkey");
         });
 
         modelBuilder.Entity<ScheduleSessionLecturer>(entity =>

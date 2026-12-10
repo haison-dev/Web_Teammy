@@ -22,7 +22,6 @@ public sealed class MentorRequestService(
     private const int MaxDescriptionLength = 4000;
     private const int MaxNoteLength = 2000;
     private const int MaxLinkLength = 500;
-    private const int MaxFilesPerSubmission = 5;
 
     public async Task<IReadOnlyList<MentorRequestDto>> ListAsync(Guid groupId, Guid currentUserId, CancellationToken ct)
     {
@@ -58,8 +57,8 @@ public sealed class MentorRequestService(
         var link = Clean(input.LinkUrl, MaxLinkLength, "Link");
         if (link is not null && !(Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
             throw new BadRequestException("Link bài nộp phải bắt đầu bằng http:// hoặc https://.");
-        if (input.Files.Count > MaxFilesPerSubmission)
-            throw new BadRequestException($"Mỗi lần nộp tối đa {MaxFilesPerSubmission} tệp.");
+        if (input.Files.Count > UploadRules.MaxFilesPerSubmission)
+            throw new BadRequestException($"Mỗi lần nộp tối đa {UploadRules.MaxFilesPerSubmission} tệp.");
         if (input.Files.Count == 0 && link is null)
             throw new BadRequestException("Vui lòng đính kèm tệp hoặc dán link bài nộp.");
         var rules = input.Files.Select(f => UploadRules.Validate(f.FileName, f.Length)).ToList();

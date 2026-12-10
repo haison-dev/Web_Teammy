@@ -665,6 +665,166 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.ToTable("comments", "teammy");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableFile", b =>
+                {
+                    b.Property<Guid>("FileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("FileId")
+                        .HasName("deliverable_files_pkey");
+
+                    b.HasIndex(new[] { "SubmissionId" }, "ix_deliverable_files_submission");
+
+                    b.ToTable("deliverable_files", "teammy");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableRequirement", b =>
+                {
+                    b.Property<Guid>("RequirementId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("requirement_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<bool>("AllowResubmit")
+                        .HasColumnType("bit")
+                        .HasColumnName("allow_resubmit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime>("DueUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("due_utc");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("MilestoneId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("milestone_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("RequirementId")
+                        .HasName("deliverable_requirements_pkey");
+
+                    b.HasIndex(new[] { "MilestoneId", "Name" }, "ux_deliverable_requirements_name")
+                        .IsUnique();
+
+                    b.ToTable("deliverable_requirements", "teammy", t =>
+                        {
+                            t.HasCheckConstraint("ck_deliverable_requirements_kind", "[kind] IN ('file','link','any')");
+                        });
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableSubmission", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submission_id")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("link_url");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RequirementId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("requirement_id");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("submitted_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int")
+                        .HasColumnName("version");
+
+                    b.HasKey("SubmissionId")
+                        .HasName("deliverable_submissions_pkey");
+
+                    b.HasIndex("SubmittedBy");
+
+                    b.HasIndex(new[] { "GroupId" }, "ix_deliverable_submissions_group");
+
+                    b.HasIndex(new[] { "RequirementId", "GroupId", "Version" }, "ux_deliverable_submissions_version")
+                        .IsUnique();
+
+                    b.ToTable("deliverable_submissions", "teammy");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -2980,6 +3140,59 @@ namespace Teammy.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableFile", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.DeliverableSubmission", "Submission")
+                        .WithMany("Files")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("deliverable_files_submission_id_fkey");
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableRequirement", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.ScheduleMilestone", "Milestone")
+                        .WithMany()
+                        .HasForeignKey("MilestoneId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("deliverable_requirements_milestone_id_fkey");
+
+                    b.Navigation("Milestone");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableSubmission", b =>
+                {
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("deliverable_submissions_group_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.DeliverableRequirement", "Requirement")
+                        .WithMany("Submissions")
+                        .HasForeignKey("RequirementId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("deliverable_submissions_requirement_id_fkey");
+
+                    b.HasOne("Teammy.Infrastructure.Persistence.Models.User", "Submitter")
+                        .WithMany()
+                        .HasForeignKey("SubmittedBy")
+                        .IsRequired()
+                        .HasConstraintName("deliverable_submissions_submitted_by_fkey");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Requirement");
+
+                    b.Navigation("Submitter");
+                });
+
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>
                 {
                     b.HasOne("Teammy.Infrastructure.Persistence.Models.Major", "Major")
@@ -3671,6 +3884,16 @@ namespace Teammy.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Column", b =>
                 {
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableRequirement", b =>
+                {
+                    b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.DeliverableSubmission", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("Teammy.Infrastructure.Persistence.Models.Group", b =>

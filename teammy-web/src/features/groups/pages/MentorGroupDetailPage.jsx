@@ -1,7 +1,8 @@
-﻿import { ArrowLeft, BookOpen, CalendarClock, Check, ClipboardList, Crown, GraduationCap, KanbanSquare, LayoutGrid, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
+﻿import { ArrowLeft, PackageCheck, BookOpen, CalendarClock, Check, ClipboardList, Crown, GraduationCap, KanbanSquare, LayoutGrid, TrendingUp, Trophy, UserRound, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMentorGroupDetail } from "@/features/groups/hooks/useMentorGroupDetail";
 import ReadOnlyWorkspace from "@/features/workspace/components/ReadOnlyWorkspace";
+import GroupDeliverablesPanel from "@/features/deliverables/components/GroupDeliverablesPanel";
 import RequestsPanel from "@/features/requests/components/RequestsPanel";
 import Avatar from "@/shared/components/Avatar";
 import { Badge, DataTable, EmptyBlock, Panel, ProgressBar } from "@/shared/components/admin/AdminUi";
@@ -21,6 +22,7 @@ const TABS = [
   { key: "contributions", label: "Đánh giá", icon: Trophy },
   { key: "workspace", label: "Không gian làm việc", icon: KanbanSquare },
   { key: "requests", label: "Yêu cầu", icon: ClipboardList },
+  { key: "deliverables", label: "Sản phẩm", icon: PackageCheck },
 ];
 
 const progressTone = (v) => (v >= 60 ? "emerald" : v >= 30 ? "blue" : "amber");
@@ -183,6 +185,7 @@ export default function MentorGroupDetailPage() {
       {p.activeTab === "contributions" && <Contributions p={p} />}
       {p.activeTab === "workspace" && <ReadOnlyWorkspace groupId={p.groupId} group={p.groupDetail} board={p.board} tab={p.activeWorkspaceTab} onTabChange={p.setActiveWorkspaceTab} includeClosed />}
       {p.activeTab === "requests" && <RequestsPanel groupId={p.groupId} isMentor={p.isMentor} groupDetail={p.groupDetail} />}
+      {p.activeTab === "deliverables" && <GroupDeliverablesPanel groupId={p.groupId} />}
     </div>
   );
 }

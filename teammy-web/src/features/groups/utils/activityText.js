@@ -27,6 +27,7 @@ const NOTIFICATION_TITLES = {
   MENTOR_REQUEST_CREATED: "Mentor giao yêu cầu mới",
   MENTOR_REQUEST_SUBMITTED: "Nhóm đã nộp bài",
   MENTOR_REQUEST_REVIEWED: "Mentor đã duyệt bài nộp",
+  DELIVERABLE_SUBMITTED: "Nhóm đã nộp sản phẩm",
   MEETING_REQUESTED: "Yêu cầu đặt lịch hẹn",
   MEETING_CONFIRMED: "Lịch hẹn được xác nhận",
   MEETING_REJECTED: "Lịch hẹn bị từ chối",

@@ -75,7 +75,7 @@ export const useGroupDetailPage = () => {
   const tabs = useMemo(() => {
     const list = ["overview", "members"];
     if (isLeader && !isReadOnly) list.push("invitations");
-    if (canViewRequests) list.push("requests");
+    if (canViewRequests) list.push("requests", "deliverables");
     return list;
   }, [isLeader, isReadOnly, canViewRequests]);
 

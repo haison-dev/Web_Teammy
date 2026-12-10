@@ -12,7 +12,7 @@ import { notify } from "@/shared/feedback/feedbackStore";
 import logger from "@/shared/utils/logger";
 import { isPendingCloseStatus } from "@/features/groups/utils/groupStatusUtils";
 
-export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "requests"];
+export const MENTOR_GROUP_TABS = ["overview", "contributions", "workspace", "requests", "deliverables"];
 export const MENTOR_WORKSPACE_TABS = ["overview", "kanban", "backlog", "milestones", "reports"];
 const CLOSE_ACTIONS = ["close_requested", "close_confirmed", "close_rejected"];
 

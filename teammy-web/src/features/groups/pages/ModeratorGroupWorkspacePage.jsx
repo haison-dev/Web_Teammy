@@ -8,6 +8,7 @@ import TimelineTab from "@/features/workspace/components/TimelineTab";
 import MemberPerformancePanel from "@/features/workspace/components/MemberPerformancePanel";
 import ActivityTab from "@/features/workspace/components/ActivityTab";
 import GroupMembersPanel from "@/features/groups/components/GroupMembersPanel";
+import GroupDeliverablesPanel from "@/features/deliverables/components/GroupDeliverablesPanel";
 import RequestsPanel from "@/features/requests/components/RequestsPanel";
 import PageHeader from "@/shared/components/ui/PageHeader";
 import { getErrorMessage } from "@/shared/api/apiError";
@@ -15,7 +16,7 @@ import { GUIDES } from "@/shared/constants/guides";
 
 const TABS = [
   ["workspace", "Công việc"], ["timeline", "Dòng thời gian"], ["performance", "Đánh giá"],
-  ["requests", "Yêu cầu"], ["members", "Thành viên"], ["activity", "Nhật ký"],
+  ["requests", "Yêu cầu"], ["deliverables", "Sản phẩm"], ["members", "Thành viên"], ["activity", "Nhật ký"],
 ];
 
 function GroupWorkspace({ groupId, group }) {
@@ -38,6 +39,7 @@ function GroupWorkspace({ groupId, group }) {
       {tab === "timeline" && <TimelineTab page={{ groupId }} />}
       {tab === "performance" && <MemberPerformancePanel groupId={groupId} />}
       {tab === "requests" && <RequestsPanel groupId={groupId} groupDetail={group} />}
+      {tab === "deliverables" && <GroupDeliverablesPanel groupId={groupId} />}
       {tab === "members" && <GroupMembersPanel groupId={groupId} group={group} />}
       {tab === "activity" &&<ActivityTab page={{ groupId }} />}
     </>

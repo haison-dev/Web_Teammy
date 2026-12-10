@@ -2,13 +2,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
 import { scheduleKeys, scheduleQueries } from "@/features/schedule/api/scheduleQueries";
-import { formatDate, groupBy, showScheduleWarnings, toFormDate } from "@/features/schedule/utils/scheduleUtils";
+import { formatDate, showScheduleWarnings, toFormDate } from "@/features/schedule/utils/scheduleUtils";
 import { useSemesterSelection } from "@/features/semesters/hooks/useSemesterSelection";
 import { usePermission } from "@/features/auth/hooks/usePermission";
 import { getErrorMessage } from "@/shared/api/apiError";
 import { confirm, notify } from "@/shared/feedback/feedbackStore";
 import { useExcelImport } from "@/shared/hooks/useExcelImport";
 import { useFileDownload } from "@/shared/hooks/useFileDownload";
+import { groupBy } from "@/shared/utils/collection";
 
 const NONE = [];
 
@@ -24,6 +25,8 @@ export const useScheduleManagement = () => {
   const groups = useQuery(scheduleQueries.groups(semesterId, canEdit));
   const [chosenMilestoneId, setMilestoneId] = useState("");
   const [view, setView] = useState("day");
+  // "schedule": lịch mốc và buổi; "deliverables": bảng sản phẩm của nhóm.
+  const [section, setSection] = useState("schedule");
   const [milestoneModal, setMilestoneModal] = useState(null);
   const [sessionModal, setSessionModal] = useState(null);
   const template = useFileDownload(scheduleApi.downloadTemplate, "lich-do-an.xlsx");
@@ -83,6 +86,8 @@ export const useScheduleManagement = () => {
     milestones,
     milestone,
     chooseMilestone: setMilestoneId,
+    section,
+    setSection,
     view,
     setView,
     groupedSessions,
