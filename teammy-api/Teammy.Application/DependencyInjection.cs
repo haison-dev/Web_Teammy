@@ -4,7 +4,6 @@ using Teammy.Application.Announcements.Services;
 using Teammy.Application.Auth.Services;
 using Teammy.Application.Authorization.Services;
 using Teammy.Application.Chat.Services;
-using Teammy.Application.Common.Interfaces;
 using Teammy.Application.Connectivity.Services;
 using Teammy.Application.Dashboard.Services;
 using Teammy.Application.Deliverables.Services;
