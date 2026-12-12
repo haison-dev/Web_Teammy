@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Teammy.Application;
@@ -33,7 +33,7 @@ public sealed class SemesterStudentMajorTests
             services.AddMemoryCache();
             services.AddApplication();
             services.AddInfrastructure(config);
-            services.AddSingleton(new TemporaryPasswordOptions());
+            services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new TemporaryPasswordOptions()));
             services.AddSingleton<IAccountSessionNotifier, Notifications>();
             services.AddSingleton<IActivityLogNotifier, Notifications>();
             await using var provider = services.BuildServiceProvider();

@@ -1,6 +1,6 @@
 ﻿using Teammy.Application.Topics.Dtos;
 
-namespace Teammy.Application.Common.Interfaces;
+namespace Teammy.Application.Topics.Services;
 
 public interface ITopicImportService
 {
