@@ -20,7 +20,7 @@ builder.Services.AddMemoryCache();
 var temporaryPasswordOptions = builder.Configuration.GetSection("Auth:TemporaryPassword").Get<TemporaryPasswordOptions>() ?? new();
 if (temporaryPasswordOptions.LifetimeDays is < 1 or > 365)
     throw new InvalidOperationException("Thời hạn mật khẩu tạm phải từ 1 đến 365 ngày.");
-builder.Services.AddSingleton(temporaryPasswordOptions);
+builder.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(temporaryPasswordOptions));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSingleton<AccountConnections>();
 builder.Services.AddSingleton<IAccountSessionNotifier>(services => services.GetRequiredService<AccountConnections>());

@@ -1,0 +1,77 @@
+{
+  "src/app/layouts/hooks/useGroupActivityNotifications.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/groups/components/GroupMembersPanel.jsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/features/groups/hooks/useGroupDetailPage.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/groups/hooks/useMentorGroupDetail.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/groups/pages/ModeratorGroupWorkspacePage.jsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/features/posts/components/PostCard.jsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/features/posts/components/RecommendedPosts.jsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/features/posts/hooks/useForumPosts.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/todos/components/DashboardTodos.jsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/hooks/useBoardCanvas.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/hooks/useKanbanBoardData.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/hooks/useWorkspacePage.js": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/shared/hooks/usePersistentToggle.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/shared/stores/themeStore.js": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/shared/utils/formatUtils.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  }
+}

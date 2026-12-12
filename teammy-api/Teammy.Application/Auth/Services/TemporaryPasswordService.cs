@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
 using Teammy.Application.Common.Interfaces;
 
 namespace Teammy.Application.Auth.Services;
@@ -7,7 +8,7 @@ namespace Teammy.Application.Auth.Services;
 public sealed class TemporaryPasswordService(
     IPasswordService passwords,
     ISpreadsheetService spreadsheets,
-    TemporaryPasswordOptions options) : ITemporaryPasswordService
+    IOptions<TemporaryPasswordOptions> options) : ITemporaryPasswordService
 {
     private const string Uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private const string Lowercase = "abcdefghijkmnpqrstuvwxyz";
@@ -26,7 +27,7 @@ public sealed class TemporaryPasswordService(
         RandomNumberGenerator.Shuffle(characters.AsSpan());
         var value = new string(characters);
         return new TemporaryPassword(value,
-            new TemporaryCredentialWrite(passwords.Hash(value), DateTime.UtcNow.AddDays(options.LifetimeDays)));
+            new TemporaryCredentialWrite(passwords.Hash(value), DateTime.UtcNow.AddDays(options.Value.LifetimeDays)));
     }
 
     public byte[] Export(IReadOnlyList<TemporaryPasswordRow> rows)
