@@ -3,6 +3,17 @@
 Backend for managing student project groups: forming groups, recruitment posts and invitations,
 topics and mentors, Kanban boards and backlog, chat (SignalR), announcements, feedback and reports.
 
+## Contents
+
+- [Stack](#stack)
+- [Conventions](#conventions)
+- [Layout](#layout)
+- [Run locally](#run-locally)
+  - [Using a SQL Server login](#using-a-sql-server-login)
+- [Database changes](#database-changes)
+- [Sign-in](#sign-in)
+- [Configuration](#configuration)
+
 ## Stack
 
 - .NET 8, ASP.NET Core, SignalR

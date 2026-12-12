@@ -3,6 +3,16 @@
 Nền tảng capstone dành cho sinh viên: ghép nhóm, tìm mentor, quản lý dự án và giao tiếp trong suốt quá trình thực hiện.
 Hỗ trợ bốn vai trò: Student, Mentor, Moderator, Admin.
 
+## Mục lục
+
+- [Công nghệ](#công-nghệ)
+- [Cài đặt và chạy](#cài-đặt-và-chạy)
+- [Biến môi trường](#biến-môi-trường)
+- [Đăng nhập](#đăng-nhập)
+- [Trạng thái giao diện](#trạng-thái-giao-diện)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Triển khai](#triển-khai)
+
 ## Công nghệ
 
 - React 18 + Vite
@@ -40,7 +50,7 @@ Nếu không đặt, trình duyệt gọi `/api/` trên cùng origin. Vite chuy�
 ## Đăng nhập
 
 Trang đăng nhập dùng **email và mật khẩu** của tài khoản do backend cấp. Phiên đăng nhập là cookie `HttpOnly`
-do backend đặt; localStorage chỉ giữ thông tin người dùng (`teammy-auth`) và ngôn ngữ (`teammy-language`).
+do backend đặt; localStorage chỉ giữ thông tin người dùng (`teammy-auth`) và tùy chọn giao diện.
 
 ## Trạng thái giao diện
 
