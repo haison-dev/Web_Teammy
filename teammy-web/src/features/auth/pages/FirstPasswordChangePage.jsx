@@ -2,13 +2,13 @@
 import { useFirstPasswordChange } from "@/features/auth/hooks/useFirstPasswordChange";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { getHomePath } from "@/features/auth/utils/roleUtils";
-import { ROUTER_URL } from "@/shared/constants/routes";
+import { LOGIN_ROUTE_STATE, ROUTER_URL } from "@/shared/constants/routes";
 import Field from "@/shared/components/ui/Field";
 
 export default function FirstPasswordChangePage() {
   const user = useAuthStore((state) => state.userInfo);
   const { busy, error, submit, signOut } = useFirstPasswordChange();
-  if (!user) return <Navigate to={ROUTER_URL.COMMON.LOGIN} replace />;
+  if (!user) return <Navigate to={ROUTER_URL.COMMON.HOME} state={LOGIN_ROUTE_STATE} replace />;
   if (!user.mustChangePassword) return <Navigate to={getHomePath(user.role)} replace />;
 
   return (

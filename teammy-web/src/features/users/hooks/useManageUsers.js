@@ -131,7 +131,7 @@ export const useManageUsers = () => {
       const session = useAuthStore.getState();
       if (session.userInfo?.userId === userId) {
         session.logout();
-        navigate(ROUTER_URL.COMMON.LOGIN, { replace: true });
+        navigate(ROUTER_URL.COMMON.HOME, { replace: true });
       }
       notify.success("Đã đăng xuất tài khoản khỏi mọi thiết bị.");
     } catch (error) {

@@ -9,6 +9,6 @@ configureHttpClient({
   },
   onUnauthorized: () => {
     useAuthStore.getState().logout();
-    window.location.assign(ROUTER_URL.COMMON.LOGIN);
+    window.location.assign(ROUTER_URL.COMMON.HOME);
   },
 });

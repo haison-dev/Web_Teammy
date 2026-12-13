@@ -1,4 +1,5 @@
 ﻿import { Link, Outlet } from "react-router-dom";
+import { LOGIN_ROUTE_STATE, ROUTER_URL } from "@/shared/constants/routes";
 import { UserRoundCheck } from "lucide-react";
 import AppShell from "./AppShell";
 import { getRoleMenus } from "./roleMenus";
@@ -41,7 +42,7 @@ function GuestShell({ children }) {
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link to="/login" className="btn-primary px-4 py-2 text-sm">
+            <Link to={ROUTER_URL.COMMON.HOME} state={LOGIN_ROUTE_STATE} className="btn-primary px-4 py-2 text-sm">
               Đăng nhập
             </Link>
           </div>
