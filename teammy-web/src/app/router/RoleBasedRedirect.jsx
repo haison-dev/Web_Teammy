@@ -39,7 +39,7 @@ const RoleBasedRedirect = ({ children }) => {
         currentPath.startsWith(path)
       );
 
-      if (!isAllowed && currentPath !== "/login" && currentPath !== "/") {
+      if (!isAllowed && currentPath !== "/") {
         navigate(roleConfig.defaultPath, { replace: true });
       }
     }

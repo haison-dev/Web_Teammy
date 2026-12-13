@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { LOGIN_ROUTE_STATE, ROUTER_URL } from "@/shared/constants/routes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { profileKeys, profileQueries } from "@/features/profile/api/profileQueries";
@@ -38,7 +39,7 @@ export const useProfilePage = () => {
     if (!isAuthenticated || userInfo) return;
     refreshUser().catch(() => {
       notify.error("Không tải được hồ sơ", "Vui lòng đăng nhập lại.");
-      navigate("/login");
+      navigate(ROUTER_URL.COMMON.HOME, { state: LOGIN_ROUTE_STATE });
     });
   }, [isAuthenticated, userInfo, refreshUser, navigate]);
 

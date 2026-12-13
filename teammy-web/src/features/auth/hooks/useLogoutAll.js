@@ -22,7 +22,7 @@ export function useLogoutAll() {
     try {
       await authApi.logoutAll();
       logout();
-      navigate(ROUTER_URL.COMMON.LOGIN, { replace: true });
+      navigate(ROUTER_URL.COMMON.HOME, { replace: true });
     } catch (error) {
       notify.error("Không thể đăng xuất", getErrorMessage(error, "Vui lòng thử lại."));
       setPending(false);

@@ -5,6 +5,7 @@ import Logo from "@/shared/components/Logo";
 import ThemeToggle from "@/shared/components/ThemeToggle";
 import LoginModal from "@/features/auth/components/LoginModal";
 import { useLoginModalStore } from "@/features/auth/store/loginModalStore";
+import { useLoginFromRoute } from "@/features/auth/hooks/useLoginFromRoute";
 
 const PRIMARY_BUTTON =
   "btn-primary px-4 py-2 text-sm";
@@ -16,12 +17,13 @@ const SECTIONS = [
   { href: "#vai-tro", label: "Vai trò" },
 ];
 
-// Header cho trang giới thiệu và đăng nhập (không có menu ứng dụng). Sau khi đăng nhập dùng MainLayout/DashboardLayout.
+// Header cho trang giới thiệu (không có menu ứng dụng). Sau khi đăng nhập dùng MainLayout/DashboardLayout.
 export default function PublicLayout({ children }) {
   const { isAuthenticated, role } = useSession();
   const { pathname } = useLocation();
   const appPath = getHomePath(role);
   const showLogin = useLoginModalStore((state) => state.show);
+  useLoginFromRoute();
 
   return (
     <div className="min-h-screen bg-surface text-ink">
@@ -49,12 +51,9 @@ export default function PublicLayout({ children }) {
                 Vào ứng dụng
               </Link>
             ) : (
-              // Trang /login đã có form nên không cần nút đăng nhập trên header.
-              pathname !== "/login" && (
-                <button type="button" onClick={showLogin} className={PRIMARY_BUTTON}>
-                  Đăng nhập
-                </button>
-              )
+              <button type="button" onClick={showLogin} className={PRIMARY_BUTTON}>
+                Đăng nhập
+              </button>
             )}
           </div>
         </div>

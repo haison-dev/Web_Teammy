@@ -3,7 +3,7 @@
 const INPUT =
   "mt-2 w-full rounded-md border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400 focus:ring-1 focus:ring-brand-200 dark:focus:border-brand-400 dark:focus:ring-brand-200";
 
-// Form đăng nhập dùng chung cho trang /login và modal đăng nhập. Logic: useLoginForm.
+// Form trong modal đăng nhập. Logic: useLoginForm.
 export default function LoginForm({ onSuccess, autoFocus = false }) {
   const { form, loading, submit } = useLoginForm({ onSuccess });
 
