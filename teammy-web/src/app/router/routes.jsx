@@ -40,7 +40,6 @@ const MySchedulePage = lazy(() => import("@/features/schedule/pages/MySchedulePa
 const ScheduleManagementPage = lazy(() => import("@/features/schedule/pages/ScheduleManagementPage"));
 const ForumPage = lazy(() => import("@/features/posts/pages/ForumPage"));
 const WorkspacePage = lazy(() => import("@/features/workspace/pages/WorkspacePage"));
-const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
 const FirstPasswordChangePage = lazy(() => import("@/features/auth/pages/FirstPasswordChangePage"));
 const MessagesPage = lazy(() => import("@/features/chat/pages/MessagesPage"));
 
@@ -60,12 +59,11 @@ const ModeratorAnnouncementsPage = lazy(() => import("@/features/announcements/p
 const ImportTopicsPage = lazy(() => import("@/features/topics/pages/ImportTopicsPage"));
 
 const routes = [
-  // Trang giới thiệu và đăng nhập: chỉ có header công khai
+  // Trang giới thiệu (đăng nhập bằng modal): chỉ có header công khai
   {
     element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
-      { path: "/login", element: <LoginPage /> },
       { path: ROUTER_URL.COMMON.FIRST_PASSWORD_CHANGE, element: <FirstPasswordChangePage /> },
     ],
   },

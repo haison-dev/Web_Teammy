@@ -1,7 +1,9 @@
-﻿export const ROUTER_URL = {
+﻿// State gửi kèm khi chuyển về trang chủ để mở modal đăng nhập (đọc ở useLoginFromRoute).
+export const LOGIN_ROUTE_STATE = { login: true };
+
+export const ROUTER_URL = {
   COMMON: {
     HOME: "/",
-    LOGIN: "/login",
     FIRST_PASSWORD_CHANGE: "/doi-mat-khau-lan-dau",
     DISCOVER: "/discover",
     FORUM: "/forum",

@@ -40,7 +40,7 @@ export function useFirstPasswordChange() {
 
   function signOut() {
     logout();
-    navigate(ROUTER_URL.COMMON.LOGIN, { replace: true });
+    navigate(ROUTER_URL.COMMON.HOME, { replace: true });
   }
 
   return { busy, error, submit, signOut };

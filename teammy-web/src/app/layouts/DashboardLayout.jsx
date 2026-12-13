@@ -24,7 +24,7 @@ export default function DashboardLayout({ role: areaRole }) {
       profilePath="/profile"
       userInfo={{ ...userInfo, avatarUrl: avatarUrl || userInfo?.avatarUrl }}
       role={role}
-      onSignOut={() => signOut("/login")}
+      onSignOut={() => signOut()}
       bell={{ count: unreadCount, onOpen: markAllRead, content: <NotificationList items={notifications} /> }}
     >
       {readOnlyVisit && (

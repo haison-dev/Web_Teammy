@@ -4,6 +4,7 @@ import { authApi } from "@/features/auth/api/authApi";
 import { normalizeRole } from "@/features/auth/utils/roleUtils";
 import { queryClient } from "@/shared/api/queryClient";
 import { authKeys } from "@/features/auth/api/authQueries";
+import { useLoginModalStore } from "@/features/auth/store/loginModalStore";
 
 // Token nằm trong cookie HttpOnly nên frontend không giữ và không đọc được. Chỉ nhớ đã đăng nhập hay chưa.
 const SIGNED_OUT = { isAuthenticated: false, role: null, userInfo: null };
@@ -62,6 +63,7 @@ export const useAuthStore = create(
 
       logout() {
         set(SIGNED_OUT);
+        useLoginModalStore.setState({ signedOut: true });
         // Dữ liệu đệm phụ thuộc người đăng nhập (vai trò trong nhóm...): xóa để tài khoản sau không thấy.
         queryClient.clear();
         // Báo máy chủ xóa cookie; lỗi mạng không được chặn việc đăng xuất ở giao diện.

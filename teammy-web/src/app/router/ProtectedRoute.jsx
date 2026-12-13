@@ -1,5 +1,6 @@
 ﻿// ProtectedRoute.jsx
 import { Navigate, Outlet } from "react-router-dom";
+import { LOGIN_ROUTE_STATE, ROUTER_URL } from "@/shared/constants/routes";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { normalizeRole, toRoleList } from "@/features/auth/utils/roleUtils";
 
@@ -13,7 +14,7 @@ const ProtectedRoute = ({ allowedRoles = [], permission, rolePermissions = {} })
   const userRoles = toRoleList(role);
 
   if (userRoles.length === 0)
-    return <Navigate to="/login" replace />;
+    return <Navigate to={ROUTER_URL.COMMON.HOME} state={LOGIN_ROUTE_STATE} replace />;
 
   const allowed = allowedRoles.map(normalizeRole);
 
