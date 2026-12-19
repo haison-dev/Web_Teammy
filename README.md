@@ -23,11 +23,14 @@ Teammy gom toàn bộ hành trình đồ án capstone vào một nơi:
 
 Hệ thống có bốn vai trò: **sinh viên**, **mentor**, **điều phối viên** (moderator) và **quản trị viên** (admin).
 
-Tài khoản demo: 
-Student: Email: sv02@teammy PW: Teammy@123
-Mentor: Email: mentor@teammy PW: Teammy@123
-Moderator: Email: moderator@teammy PW: Teammy@123
-Admin: Email: admin@teammy PW: Teammy@123
+### Tài khoản demo
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Student | `sv02@teammy` | `Teammy@123` |
+| Mentor | `mentor@teammy` | `Teammy@123` |
+| Moderator | `moderator@teammy` | `Teammy@123` |
+| Admin | `admin@teammy` | `Teammy@123` |
 
 
 ## Hình ảnh
