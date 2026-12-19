@@ -42,17 +42,3 @@ Hệ thống có bốn vai trò: **sinh viên**, **mentor**, **điều phối vi
 
 Backend theo Clean Architecture (Api → Application → Domain, Infrastructure). Quy tắc kiến trúc được kiểm tự động
 bằng test kiến trúc (backend) và ESLint (frontend).
-
-## Chạy thử
-
-1. **Backend:** làm theo [teammy-api/README.md](teammy-api/README.md). API chạy ở <http://localhost:5126>, Swagger ở
-   `/swagger`. Ở môi trường Development, backend tự tạo dữ liệu mẫu (học kỳ, đề tài, mentor, sinh viên).
-2. **Frontend:**
-
-   ```bash
-   cd teammy-web
-   npm install
-   npm run dev
-   ```
-
-   Mở <http://localhost:5173>. Vite chuyển tiếp `/api` tới backend local.
